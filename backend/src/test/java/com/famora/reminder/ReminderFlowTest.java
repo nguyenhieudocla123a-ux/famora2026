@@ -65,6 +65,11 @@ class ReminderFlowTest extends IntegrationTest {
         ownerId = ((Number) TestApi.read(api.get(owner, "/api/users/me"), "$.id")).longValue();
         memberId = ((Number) TestApi.read(api.get(member, "/api/users/me"), "$.id")).longValue();
 
+        // this class counts reminders only: the member does not want "new event" notifications here
+        api.put(member, "/api/users/me/settings", """
+                {"remindTime": "08:00", "deathAnniversaryExtra": false, "notifyNewEvents": false, "calendarView": "SOLAR"}
+                """).andExpect(status().isOk());
+
         today = LocalDate.now(ClockConfig.VIETNAM);
         eventId = ((Number) TestApi.read(api.post(owner, base() + "/events", """
                 {"type": "FAMILY_EVENT", "title": "Họp mặt gia đình", "calendarType": "SOLAR",

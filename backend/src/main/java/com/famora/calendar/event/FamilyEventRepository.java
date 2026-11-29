@@ -33,6 +33,12 @@ interface FamilyEventRepository extends JpaRepository<FamilyEvent, Long> {
             """)
     List<FamilyEvent> allLive();
 
+    @Query("""
+            select e from FamilyEvent e, com.famora.family.Family f
+            where f.id = e.familyId and f.deletedAt is null and e.deletedAt is null and e.familyId = :familyId
+            """)
+    List<FamilyEvent> allLiveIn(@org.springframework.data.repository.query.Param("familyId") Long familyId);
+
     /** A relative's profile was deleted: the events stay, only the link to them goes. */
     @Modifying
     @Query(value = "delete from event_persons where person_id = :personId", nativeQuery = true)

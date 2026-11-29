@@ -35,7 +35,8 @@ public class ReminderSetting {
     @Column(name = "offset_days", nullable = false, columnDefinition = "integer[]")
     private Integer[] offsetDays;
 
-    @Column(name = "remind_time", nullable = false)
+    /** Null: at each person's usual reminder time (their settings). */
+    @Column(name = "remind_time")
     private LocalTime remindTime;
 
     @Column(name = "updated_at", nullable = false)

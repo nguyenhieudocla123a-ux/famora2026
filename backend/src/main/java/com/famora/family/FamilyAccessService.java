@@ -47,6 +47,18 @@ public class FamilyAccessService {
         return members.listActive(familyId).stream().map(com.famora.family.dto.MemberResponse::userId).toList();
     }
 
+    /** Everyone currently in the family, with names and nicknames. */
+    @Transactional(readOnly = true)
+    public java.util.List<com.famora.family.dto.MemberResponse> activeMembers(long familyId) {
+        return members.listActive(familyId);
+    }
+
+    /** Ids of the live families the user is currently in. */
+    @Transactional(readOnly = true)
+    public java.util.List<Long> activeFamilyIds(long userId) {
+        return members.listFamiliesOf(userId).stream().map(com.famora.family.dto.FamilySummary::id).toList();
+    }
+
     /** Still an active member of a family that still exists (checked again right before sending). */
     @Transactional(readOnly = true)
     public boolean isActiveUser(long familyId, long userId) {

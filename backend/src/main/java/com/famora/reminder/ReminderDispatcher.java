@@ -81,10 +81,15 @@ public class ReminderDispatcher {
             case 1 -> "Ngày mai";
             default -> "Còn " + offsetDays + " ngày";
         };
+        return when + ": " + describe(date, e);
+    }
+
+    /** "Chủ nhật 29/11/2026 (21/10 âm) lúc 10:00": the day, its lunar date, and the time if the event has one. */
+    static String describe(LocalDate date, EventSnapshot e) {
         LunarDate l = LunarCalendar.toLunar(date);
         String lunar = l.day() + "/" + l.month() + (l.leap() ? " nhuận" : "") + " âm";
         String time = e.startTime() == null ? "" : " lúc " + e.startTime().format(TIME);
-        return when + ": " + weekday(date.getDayOfWeek()) + " " + date.format(DATE) + " (" + lunar + ")" + time;
+        return weekday(date.getDayOfWeek()) + " " + date.format(DATE) + " (" + lunar + ")" + time;
     }
 
     private static String weekday(DayOfWeek d) {

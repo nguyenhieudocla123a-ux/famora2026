@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /** Same rules as the backend Bean Validation on /api/auth/* (Phase 4). */
 const email = z.email({ error: 'Email chưa đúng định dạng' });
-const password = z
+export const password = z
   .string()
   .min(8, { error: 'Mật khẩu cần ít nhất 8 ký tự' })
   .max(72, { error: 'Mật khẩu tối đa 72 ký tự' })

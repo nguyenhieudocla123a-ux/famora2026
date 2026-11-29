@@ -14,6 +14,8 @@ import { EventDetailScreen } from '../../features/calendar/screens/EventDetailSc
 import { CreateEventScreen } from '../../features/calendar/screens/CreateEventScreen';
 import { NotificationCenterScreen, renderMarkAllRead } from '../../features/notification/screens/NotificationCenterScreen';
 import { SettingsScreen } from '../../features/profile/screens/SettingsScreen';
+import { EditProfileScreen } from '../../features/profile/screens/EditProfileScreen';
+import { ChangePasswordScreen } from '../../features/profile/screens/ChangePasswordScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -65,6 +67,8 @@ export function RootNavigator() {
           <Stack.Screen name="CreateEvent" component={CreateEventScreen} options={{ title: 'Thêm sự kiện' }} />
           <Stack.Screen name="Notifications" component={NotificationCenterScreen} options={{ title: 'Thông báo', headerRight: renderMarkAllRead }} />
           <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Cài đặt' }} />
+          <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Thông tin cá nhân' }} />
+          <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: 'Đổi mật khẩu' }} />
         </>
       )}
     </Stack.Navigator>

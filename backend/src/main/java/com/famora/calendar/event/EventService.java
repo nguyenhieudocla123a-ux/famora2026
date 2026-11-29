@@ -62,6 +62,7 @@ public class EventService {
         linkPersons(event, familyId, req.personIds());
         FamilyEvent saved = events.saveAndFlush(event);
         publisher.publishEvent(new EventChanged(saved.getId()));
+        publisher.publishEvent(new EventCreated(saved.getId(), userId));
         return EventResponse.from(saved);
     }
 
@@ -108,6 +109,12 @@ public class EventService {
     @Transactional(readOnly = true)
     public List<EventSnapshot> liveSnapshots() {
         return events.allLive().stream().map(EventSnapshot::of).toList();
+    }
+
+    /** The live events of one family (a person's reminder settings changed: their events are re-planned). */
+    @Transactional(readOnly = true)
+    public List<EventSnapshot> liveSnapshots(long familyId) {
+        return events.allLiveIn(familyId).stream().map(EventSnapshot::of).toList();
     }
 
     /** Every occurrence in [from, to], sorted by date then time; optionally one type only. */

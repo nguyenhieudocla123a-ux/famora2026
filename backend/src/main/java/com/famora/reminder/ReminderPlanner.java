@@ -6,9 +6,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,12 +20,16 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.famora.calendar.event.EventChanged;
+import com.famora.calendar.event.EventEnums.EventType;
 import com.famora.calendar.event.EventService;
 import com.famora.calendar.event.EventSnapshot;
 import com.famora.calendar.occurrence.OccurrenceCalculator;
 import com.famora.common.config.ClockConfig;
 import com.famora.family.FamilyAccessService;
 import com.famora.notification.NotificationService;
+import com.famora.user.settings.UserSettingsChanged;
+import com.famora.user.settings.UserSettingsService;
+import com.famora.user.settings.UserSettingsService.Prefs;
 
 /**
  * Plans reminders ahead: for each event and each family member, which reminders fire in the next
@@ -45,15 +51,18 @@ public class ReminderPlanner {
     private final ReminderSettingRepository settings;
     private final ReminderScheduleRepository schedules;
     private final NotificationService notifications;
+    private final UserSettingsService userSettings;
     private final Clock clock;
 
     public ReminderPlanner(EventService events, FamilyAccessService access, ReminderSettingRepository settings,
-            ReminderScheduleRepository schedules, NotificationService notifications, Clock clock) {
+            ReminderScheduleRepository schedules, NotificationService notifications, UserSettingsService userSettings,
+            Clock clock) {
         this.events = events;
         this.access = access;
         this.settings = settings;
         this.schedules = schedules;
         this.notifications = notifications;
+        this.userSettings = userSettings;
         this.clock = clock;
     }
 
@@ -62,6 +71,17 @@ public class ReminderPlanner {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onEventChanged(EventChanged changed) {
         replan(changed.eventId());
+    }
+
+    /** Someone changed their reminder time or death-anniversary setting: re-plan every event of their families. */
+    @TransactionalEventListener(fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onUserSettingsChanged(UserSettingsChanged changed) {
+        for (long familyId : access.activeFamilyIds(changed.userId())) {
+            for (EventSnapshot e : events.liveSnapshots(familyId)) {
+                replan(e.id());
+            }
+        }
     }
 
     @Transactional
@@ -106,8 +126,10 @@ public class ReminderPlanner {
             }
         }
         int queued = 0;
-        for (long userId : access.activeUserIds(e.familyId())) {
-            Effective rule = Effective.of(personal.getOrDefault(userId, family));
+        List<Long> userIds = access.activeUserIds(e.familyId());
+        Map<Long, Prefs> prefs = userSettings.forUsers(userIds);
+        for (long userId : userIds) {
+            Effective rule = Effective.of(personal.getOrDefault(userId, family), prefs.get(userId), e.type());
             for (OccurrenceCalculator.Occurrence o : occurrences) {
                 for (int offset : rule.offsets()) {
                     LocalDate fireDay = o.date().minusDays(offset);
@@ -125,13 +147,29 @@ public class ReminderPlanner {
         return queued;
     }
 
-    /** The setting that applies: personal, else the event's family-wide one, else the app default. */
+    /**
+     * What applies to one person for one event:
+     * <ul>
+     * <li>days: their own setting, else the event's family-wide one, else 7 and 1 days before;</li>
+     * <li>a death anniversary also reminds 7 and 3 days before when they asked for extra reminders, unless the
+     * days they chose are none at all (reminders off stays off);</li>
+     * <li>time: the setting's own time if it has one, else their usual reminder time.</li>
+     * </ul>
+     */
     record Effective(Integer[] offsets, LocalTime time) {
 
-        static final Effective DEFAULT = new Effective(new Integer[] {7, 1}, LocalTime.of(8, 0));
+        static final Integer[] DEFAULT_OFFSETS = {7, 1};
+        static final Integer[] DEATH_EXTRA = {7, 3};
 
-        static Effective of(ReminderSetting s) {
-            return s == null ? DEFAULT : new Effective(s.getOffsetDays(), s.getRemindTime());
+        static Effective of(ReminderSetting s, Prefs prefs, EventType type) {
+            Integer[] offsets = s == null ? DEFAULT_OFFSETS : s.getOffsetDays();
+            if (prefs.deathAnniversaryExtra() && type == EventType.DEATH_ANNIVERSARY && offsets.length > 0) {
+                TreeSet<Integer> all = new TreeSet<>(Arrays.asList(offsets));
+                all.addAll(Arrays.asList(DEATH_EXTRA));
+                offsets = all.descendingSet().toArray(Integer[]::new);
+            }
+            LocalTime time = s != null && s.getRemindTime() != null ? s.getRemindTime() : prefs.remindTime();
+            return new Effective(offsets, time);
         }
     }
 }

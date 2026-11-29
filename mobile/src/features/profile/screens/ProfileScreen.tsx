@@ -59,7 +59,7 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
           <ListRow
             title="Sửa thông tin cá nhân"
             leading={<Pencil size={iconSize.md} color={colors.primary} />}
-            onPress={() => notConnected('Sửa thông tin cá nhân')}
+            onPress={() => navigation.navigate('EditProfile')}
           />
           {/* an account that only signs in with Google has no password to change */}
           {user?.hasPassword && (
@@ -68,7 +68,7 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
               <ListRow
                 title="Đổi mật khẩu"
                 leading={<KeyRound size={iconSize.md} color={colors.primary} />}
-                onPress={() => notConnected('Đổi mật khẩu')}
+                onPress={() => navigation.navigate('ChangePassword')}
               />
             </>
           )}

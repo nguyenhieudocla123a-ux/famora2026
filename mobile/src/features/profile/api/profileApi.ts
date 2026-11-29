@@ -1,0 +1,68 @@
+import { baseApi } from '../../../shared/api/baseApi';
+import type { IsoDate, UserProfile } from '../../../shared/types/domain';
+import { toUser, userUpdated, UserDto } from '../../auth/authSlice';
+
+/* ---------- settings ---------- */
+
+export type CalendarView = 'SOLAR' | 'LUNAR';
+
+/** The person's own settings (PUT /api/users/me/settings always sends the whole set). */
+export interface MySettings {
+  /** "08:00", Vietnam time */
+  remindTime: string;
+  /** Death anniversaries also remind 7 and 3 days before. */
+  deathAnniversaryExtra: boolean;
+  /** Hear when someone adds an event to a family calendar. */
+  notifyNewEvents: boolean;
+  /** Which date the month grid shows large. */
+  calendarView: CalendarView;
+}
+
+interface SettingsDto extends Omit<MySettings, 'remindTime'> {
+  remindTime: string; // "08:00:00"
+}
+
+export const toSettings = (s: SettingsDto): MySettings => ({ ...s, remindTime: s.remindTime.slice(0, 5) });
+
+export const DEFAULT_SETTINGS: MySettings = {
+  remindTime: '08:00',
+  deathAnniversaryExtra: false,
+  notifyNewEvents: true,
+  calendarView: 'SOLAR',
+};
+
+/**
+ * The signed-in person's own account: profile, password, settings.
+ */
+export const profileApi = baseApi.injectEndpoints({
+  endpoints: build => ({
+    updateProfile: build.mutation<UserProfile, { fullName: string; dateOfBirth?: IsoDate }>({
+      query: body => ({ url: '/api/users/me', method: 'PUT', body }),
+      transformResponse: (u: UserDto) => toUser(u),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        const { data } = await queryFulfilled;
+        dispatch(userUpdated(data)); // the greeting, the profile card and member lists use the new name
+        dispatch(baseApi.util.invalidateTags(['Members', 'Families']));
+      },
+    }),
+    /** Every session is signed out by the server afterwards, this one too: the caller signs in again. */
+    changePassword: build.mutation<void, { currentPassword: string; newPassword: string }>({
+      query: body => ({ url: '/api/users/me/password', method: 'PUT', body }),
+    }),
+
+    getMySettings: build.query<MySettings, void>({
+      query: () => '/api/users/me/settings',
+      transformResponse: toSettings,
+      providesTags: ['Settings'],
+    }),
+    updateMySettings: build.mutation<MySettings, MySettings>({
+      query: body => ({ url: '/api/users/me/settings', method: 'PUT', body }),
+      transformResponse: toSettings,
+      // the reminder time shown on each event follows the new usual time
+      invalidatesTags: ['Settings', 'Reminders'],
+    }),
+  }),
+});
+
+export const { useUpdateProfileMutation, useChangePasswordMutation, useGetMySettingsQuery, useUpdateMySettingsMutation } =
+  profileApi;

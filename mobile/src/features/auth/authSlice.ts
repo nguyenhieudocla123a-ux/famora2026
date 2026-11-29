@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { apiClient, TokenPair } from '../../shared/api/client';
 import { tokenStore } from '../../shared/api/tokenStore';
 import { ApiError, toApiError } from '../../shared/api/apiError';
@@ -17,7 +17,7 @@ export interface AuthState {
 
 const initialState: AuthState = { status: 'booting', user: null };
 
-interface UserDto {
+export interface UserDto {
   id: number;
   email: string;
   fullName: string;
@@ -26,7 +26,7 @@ interface UserDto {
   hasPassword: boolean;
 }
 
-const toUser = (u: UserDto): UserProfile => ({
+export const toUser = (u: UserDto): UserProfile => ({
   id: String(u.id),
   email: u.email,
   fullName: u.fullName,
@@ -137,6 +137,10 @@ const authSlice = createSlice({
   reducers: {
     /** The refresh token was refused (expired, revoked, reused): back to the sign-in screen. */
     sessionExpired: () => ({ status: 'signedOut' as const, user: null }),
+    /** The profile was saved: show the new name and birthday everywhere at once. */
+    userUpdated: (state, { payload }: PayloadAction<UserProfile>) => {
+      state.user = payload;
+    },
   },
   extraReducers: builder => {
     builder
@@ -151,5 +155,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { sessionExpired } = authSlice.actions;
+export const { sessionExpired, userUpdated } = authSlice.actions;
 export const authReducer = authSlice.reducer;

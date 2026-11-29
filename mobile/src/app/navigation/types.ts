@@ -26,6 +26,8 @@ export type RootStackParamList = {
   CreateEvent: { date?: IsoDate; eventId?: string } | undefined;
   Notifications: undefined;
   Settings: undefined;
+  EditProfile: undefined;
+  ChangePassword: undefined;
 };
 
 export type RootScreenProps<T extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, T>;

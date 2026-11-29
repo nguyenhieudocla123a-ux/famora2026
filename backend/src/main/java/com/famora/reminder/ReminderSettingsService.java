@@ -13,6 +13,7 @@ import com.famora.calendar.event.EventSnapshot;
 import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
 import com.famora.family.FamilyAccessService;
+import com.famora.user.settings.UserSettingsService;
 
 /**
  * Reading and changing an event's reminder settings. Everyone in the family sets their own; the family-wide
@@ -25,23 +26,29 @@ public class ReminderSettingsService {
     private final ReminderPlanner planner;
     private final EventService events;
     private final FamilyAccessService access;
+    private final UserSettingsService userSettings;
 
     public ReminderSettingsService(ReminderSettingRepository settings, ReminderPlanner planner, EventService events,
-            FamilyAccessService access) {
+            FamilyAccessService access, UserSettingsService userSettings) {
         this.settings = settings;
         this.planner = planner;
         this.events = events;
         this.access = access;
+        this.userSettings = userSettings;
     }
 
     @Transactional(readOnly = true)
     public SettingsView get(long familyId, long userId, long eventId) {
         access.requireMember(familyId, userId);
-        event(familyId, eventId);
-        SettingView family = settings.findByEventIdAndUserIdIsNull(eventId).map(SettingView::of).orElse(null);
-        SettingView mine = settings.findByEventIdAndUserId(eventId, userId).map(SettingView::of).orElse(null);
-        SettingView effective = mine != null ? mine : family != null ? family : SettingView.DEFAULT;
-        return new SettingsView(family, mine, effective);
+        EventSnapshot e = event(familyId, eventId);
+        ReminderSetting familyRow = settings.findByEventIdAndUserIdIsNull(eventId).orElse(null);
+        ReminderSetting mineRow = settings.findByEventIdAndUserId(eventId, userId).orElse(null);
+        // exactly what the planner uses for me: my usual time, the death-anniversary extra days included
+        ReminderPlanner.Effective applied = ReminderPlanner.Effective.of(mineRow != null ? mineRow : familyRow,
+                userSettings.get(userId), e.type());
+        return new SettingsView(familyRow == null ? null : SettingView.of(familyRow),
+                mineRow == null ? null : SettingView.of(mineRow),
+                new SettingView(Arrays.asList(applied.offsets()), applied.time()));
     }
 
     @Transactional
@@ -79,7 +86,7 @@ public class ReminderSettingsService {
     private void save(ReminderSetting s, List<Integer> offsets, LocalTime time) {
         // sorted, no duplicates: [1, 7, 7] is stored as [7, 1]
         Integer[] clean = new TreeSet<>(offsets).descendingSet().toArray(Integer[]::new);
-        s.set(clean, time == null ? SettingView.DEFAULT.time() : time);
+        s.set(clean, time); // null: each person's usual reminder time
         settings.saveAndFlush(s);
     }
 
@@ -88,10 +95,8 @@ public class ReminderSettingsService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.EVENT_NOT_FOUND));
     }
 
-    /** {@code offsets} empty = reminders off. */
+    /** {@code offsets} empty = reminders off; {@code time} absent = at the usual reminder time. */
     public record SettingView(List<Integer> offsets, LocalTime time) {
-
-        static final SettingView DEFAULT = new SettingView(List.of(7, 1), LocalTime.of(8, 0));
 
         static SettingView of(ReminderSetting s) {
             return new SettingView(Arrays.asList(s.getOffsetDays()), s.getRemindTime());
