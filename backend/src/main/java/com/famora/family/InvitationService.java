@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
+import com.famora.common.security.RateLimiterService;
 import com.famora.family.dto.FamilyRequests;
 import com.famora.family.dto.FamilySummary;
 import com.famora.family.dto.InvitationResponse;
@@ -25,20 +26,25 @@ public class InvitationService {
     private static final int CODE_LENGTH = 8;
     private static final int DEFAULT_MAX_USES = 5;
     private static final int DEFAULT_VALID_DAYS = 7;
+    private static final int JOIN_MAX_FAILURES = 5;
+    private static final Duration JOIN_WINDOW = Duration.ofMinutes(15);
 
     private final FamilyInvitationRepository invitations;
     private final FamilyRepository families;
     private final FamilyMemberRepository members;
     private final FamilyAccessService access;
+    private final RateLimiterService rateLimiter;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public InvitationService(FamilyInvitationRepository invitations, FamilyRepository families,
-            FamilyMemberRepository members, FamilyAccessService access, Clock clock) {
+            FamilyMemberRepository members, FamilyAccessService access, RateLimiterService rateLimiter,
+            Clock clock) {
         this.invitations = invitations;
         this.families = families;
         this.members = members;
         this.access = access;
+        this.rateLimiter = rateLimiter;
         this.clock = clock;
     }
 
@@ -79,21 +85,29 @@ public class InvitationService {
      */
     @Transactional
     public FamilySummary join(long userId, FamilyRequests.Join req) {
+        String rateKey = Long.toString(userId);
+        rateLimiter.checkAllowed("join", rateKey, JOIN_MAX_FAILURES);
         Instant now = Instant.now(clock);
         FamilyInvitation inv = invitations.findByCode(normalise(req.code()))
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVITATION_INVALID));
+                .orElseThrow(() -> invalidCode(rateKey));
         Family family = families.findByIdAndDeletedAtIsNull(inv.getFamilyId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVITATION_INVALID));
+                .orElseThrow(() -> invalidCode(rateKey));
         if (members.findActive(family.getId(), userId).isPresent()) {
             throw new BusinessException(ErrorCode.ALREADY_MEMBER);
         }
         if (invitations.useOnce(inv.getId(), now) == 0) {
-            throw new BusinessException(ErrorCode.INVITATION_INVALID);
+            throw invalidCode(rateKey);
         }
+        rateLimiter.reset("join", rateKey);
         members.save(new FamilyMember(family.getId(), userId, inv.getDefaultRole(),
                 FamilyService.blankToNull(req.nickname()), now));
         return new FamilySummary(family.getId(), family.getName(), family.getDescription(), inv.getDefaultRole(),
                 members.countActive(family.getId()), family.isMemberCanCreateEvents());
+    }
+
+    private BusinessException invalidCode(String rateKey) {
+        rateLimiter.recordFailure("join", rateKey, JOIN_WINDOW);
+        return new BusinessException(ErrorCode.INVITATION_INVALID);
     }
 
     /** People type codes with spaces, dashes and lower case: "k7mq 2xhp" is K7MQ2XHP. */

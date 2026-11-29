@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import com.famora.calendar.CalendarViews.Cell;
@@ -47,6 +48,7 @@ public class CalendarService {
         return fromSolar(solar);
     }
 
+    @Cacheable(cacheNames = "lunar-month-v2", key = "#year + '-' + #month")
     public Month month(int year, int month) {
         checkYear(year);
         if (month < 1 || month > 12) {

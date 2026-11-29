@@ -57,6 +57,6 @@ public class AuthController {
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody RefreshRequest req) {
-        auth.logout(CurrentUser.id(jwt), req.refreshToken());
+        auth.logout(CurrentUser.id(jwt), jwt.getId(), jwt.getExpiresAt(), req.refreshToken());
     }
 }

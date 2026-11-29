@@ -10,6 +10,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5434/famora}
     username: ${POSTGRES_USER:famora}
     password: ${POSTGRES_PASSWORD:}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
   jpa:
     open-in-view: false
     hibernate:

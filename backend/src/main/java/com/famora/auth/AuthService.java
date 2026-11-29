@@ -1,6 +1,8 @@
 package com.famora.auth;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -13,6 +15,8 @@ import com.famora.auth.dto.RegisterRequest;
 import com.famora.auth.dto.TokenResponse;
 import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
+import com.famora.common.security.RateLimiterService;
+import com.famora.common.security.TokenBlacklistService;
 import com.famora.common.security.TokenService;
 import com.famora.user.User;
 import com.famora.user.UserRepository;
@@ -24,20 +28,26 @@ public class AuthService {
 
     /** BCrypt only reads the first 72 bytes; Vietnamese letters take up to 3 bytes each. */
     public static final int BCRYPT_MAX_BYTES = 72;
+    private static final int LOGIN_MAX_FAILURES = 5;
+    private static final Duration LOGIN_WINDOW = Duration.ofMinutes(15);
 
     private final UserRepository users;
     private final PasswordEncoder passwords;
     private final TokenService accessTokens;
     private final RefreshTokenService refreshTokens;
+    private final TokenBlacklistService blacklist;
+    private final RateLimiterService rateLimiter;
     /** Compared against when the email is unknown, so a wrong email takes as long as a wrong password. */
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder passwords, TokenService accessTokens,
-            RefreshTokenService refreshTokens) {
+            RefreshTokenService refreshTokens, TokenBlacklistService blacklist, RateLimiterService rateLimiter) {
         this.users = users;
         this.passwords = passwords;
         this.accessTokens = accessTokens;
         this.refreshTokens = refreshTokens;
+        this.blacklist = blacklist;
+        this.rateLimiter = rateLimiter;
         this.dummyHash = passwords.encode("famora-timing-guard");
     }
 
@@ -62,16 +72,21 @@ public class AuthService {
     /** One answer for "no such email" and "wrong password", so the API never tells which emails exist. */
     @Transactional
     public TokenResponse login(LoginRequest req) {
+        String email = normalise(req.email());
+        rateLimiter.checkAllowed("login", email, LOGIN_MAX_FAILURES);
         if (tooLongForBcrypt(req.password())) {
+            rateLimiter.recordFailure("login", email, LOGIN_WINDOW);
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
-        User user = users.findByEmail(normalise(req.email())).orElse(null);
+        User user = users.findByEmail(email).orElse(null);
         // no account, or a Google-only account without a password: still spend the same BCrypt time
         boolean hasPassword = user != null && user.hasPassword();
         boolean matches = passwords.matches(req.password(), hasPassword ? user.getPasswordHash() : dummyHash);
         if (!hasPassword || !matches || user.getStatus() != UserStatus.ACTIVE) {
+            rateLimiter.recordFailure("login", email, LOGIN_WINDOW);
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
+        rateLimiter.reset("login", email);
         return issueTokens(user);
     }
 
@@ -91,9 +106,10 @@ public class AuthService {
         return pair(user, rotated.token());
     }
 
-    /** Ends this device's session. The access token still works until it expires (at most 15 minutes). */
-    public void logout(long userId, String refreshToken) {
+    /** Ends this device's session and blacklists the current access token until it expires. */
+    public void logout(long userId, String jti, Instant accessExpiresAt, String refreshToken) {
         refreshTokens.revoke(refreshToken, userId);
+        blacklist.blacklist(jti, accessExpiresAt);
     }
 
     private TokenResponse pair(User user, RefreshTokenService.Issued refresh) {
