@@ -30,8 +30,8 @@ export const iconSize = {
   lg: 28,
 } as const;
 
-/** One soft, blue-tinted lift for cards; Android uses elevation. */
+/** One soft, warm-tinted lift for cards; Android uses elevation. */
 export const shadow = {
-  card: { shadowColor: '#1A66C9', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
-  float: { shadowColor: '#1A66C9', shadowOpacity: 0.22, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
+  card: { shadowColor: '#4A2E1B', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  float: { shadowColor: '#4A2E1B', shadowOpacity: 0.22, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
 } as const;

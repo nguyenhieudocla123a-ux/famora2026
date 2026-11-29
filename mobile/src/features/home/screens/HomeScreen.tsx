@@ -1,11 +1,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Bell,
   CalendarDays,
   CalendarPlus,
   ChevronRight,
+  Flame,
+  Heart,
+  Moon,
+  Sparkles,
+  Sun,
   Users,
   Volume2,
   VolumeX,
@@ -16,7 +21,6 @@ import { Candle } from '../../../shared/ui/family/Ambient';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { Appear } from '../../../shared/ui/soft/Appear';
 import { PressScale } from '../../../shared/ui/soft/PressScale';
-import { stickers, type StickerName } from '../../../shared/ui/soft/art';
 import {
   colors,
   fonts,
@@ -26,6 +30,7 @@ import {
   radius,
   shadow,
   spacing,
+  usePreferences,
 } from '../../../shared/theme';
 import type { DayMood } from '../../../shared/theme';
 import { EventOccurrence, IsoDate } from '../../../shared/types/domain';
@@ -58,27 +63,27 @@ function greeting(h: number): string {
   return 'Chào buổi tối';
 }
 
-/** A sticker that fits the day; none on a ngày giỗ. */
-function stickerFor(mood: DayMood, h: number): StickerName | null {
+function moodBadgeFor(mood: DayMood, h: number): { icon: LucideIcon; label: string; tint: string } {
   switch (mood) {
     case 'memorial':
-      return null;
+      return { icon: Flame, label: 'Tưởng nhớ', tint: colors.goldText };
     case 'birthday':
-      return 'yeah';
+      return { icon: Sparkles, label: 'Sinh nhật', tint: colors.goldText };
     case 'wedding':
-      return 'yeuThuong';
+      return { icon: Heart, label: 'Kỷ niệm', tint: colors.primary };
     case 'holiday':
-      return 'om';
+      return { icon: Sparkles, label: 'Ngày lễ', tint: colors.primary };
     default:
-      if (h >= 21 || h < 5) {
-        return 'nguNgon';
+      if (h >= 20 || h < 5) {
+        return { icon: Moon, label: 'Bình an', tint: colors.goldText };
       }
-      return h < 11 ? 'coLen' : h < 17 ? 'tuyetVoi' : 'om';
+      return { icon: Sun, label: 'Ấm áp', tint: colors.goldText };
   }
 }
 
 export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   const insets = useSafeAreaInsets();
+  const { effectsEnabled, palette } = usePreferences();
   const {
     user,
     activeFamily,
@@ -115,7 +120,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     [lunarOf, soon],
   );
   const mood = moodOf(soon.filter(e => e.date === today).map(e => e.type));
-  const sticker = stickerFor(mood, h);
+  const moodBadge = moodBadgeFor(mood, h);
   const nextMemorial = soon.find(e => e.type === 'DEATH_ANNIVERSARY');
   const in30 = addDays(today, 30);
   const others = soon
@@ -135,8 +140,8 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     {
       icon: Users,
       label: 'Thành\nviên',
-      tint: colors.primaryDeep,
-      soft: '#E4ECFB',
+      tint: colors.leaf,
+      soft: colors.successSoft,
       onPress: () => navigation.navigate('FamilyMembers', { familyId }),
     },
     {
@@ -156,7 +161,8 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   ];
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: palette.background }]}>
+      <SkyBackground height={460 + insets.top} />
       <ScrollView
         contentContainerStyle={[
           styles.content,
@@ -164,7 +170,6 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <SkyBackground height={460 + insets.top} />
 
         <Appear style={styles.header}>
           <Avatar name={user?.fullName ?? ''} face="bo" size={52} ring />
@@ -235,18 +240,15 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
               Vuốt lên để xé sang ngày mai
             </AppText>
           </View>
-          {sticker && (
-            <Image
-              source={stickers[sticker]}
-              style={styles.sticker}
-              resizeMode="contain"
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            />
+          {effectsEnabled && (
+            <View style={styles.moodChip}>
+              <moodBadge.icon size={15} color={moodBadge.tint} />
+              <AppText style={[styles.moodChipText, { color: moodBadge.tint }]}>{moodBadge.label}</AppText>
+            </View>
           )}
         </Appear>
         <Appear index={4} style={styles.sheet}>
-          <TearOffSheet startDate={today} getDay={getDay} onChange={setSheetDate} />
+          <TearOffSheet startDate={today} getDay={getDay} onChange={setSheetDate} onEventPress={open} />
         </Appear>
 
         {nextMemorial && (
@@ -426,7 +428,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   content: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
+    paddingBottom: 110,
     gap: spacing.lg,
   },
   flex: { flex: 1 },
@@ -494,7 +496,18 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginTop: spacing.sm,
   },
-  sticker: { width: 64, height: 64 },
+  moodChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255, 245, 235, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 235, 220, 0.14)',
+  },
+  moodChipText: { fontFamily: fonts.sansSemiBold, fontSize: 12 },
   sheet: { marginHorizontal: spacing.xs },
   link: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44 },
   memorial: {

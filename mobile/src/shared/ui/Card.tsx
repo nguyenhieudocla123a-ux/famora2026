@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View, ViewProps, ViewStyle } from 'react-native';
-import { colors, radius, shadow, spacing } from '../theme';
+import { radius, shadow, spacing, usePreferences } from '../theme';
 import { PressScale } from './soft/PressScale';
 
 interface CardProps extends ViewProps {
@@ -10,15 +10,16 @@ interface CardProps extends ViewProps {
   style?: ViewStyle;
 }
 
-const tones = {
-  default: { backgroundColor: colors.surface, borderColor: colors.border },
-  highlight: { backgroundColor: colors.highlightSoft, borderColor: colors.highlight },
-  primary: { backgroundColor: colors.primary, borderColor: colors.primary },
-};
-
-/** The app's one card style: white, 24 dp corners, a soft blue lift; it sinks a little when pressed. A card with onPress becomes a single button for screen readers. */
 export function Card({ onPress, accessibilityLabel, tone = 'default', style, children, ...rest }: CardProps) {
-  const base = [styles.card, tones[tone], style];
+  const { palette } = usePreferences();
+  const toneStyle =
+    tone === 'highlight'
+      ? { backgroundColor: palette.highlightSoft, borderColor: palette.highlight }
+      : tone === 'primary'
+        ? { backgroundColor: palette.primary, borderColor: palette.primary }
+        : { backgroundColor: palette.surface, borderColor: palette.border };
+
+  const base = [styles.card, toneStyle, style];
   if (!onPress) {
     return (
       <View style={base} {...rest}>

@@ -1,10 +1,12 @@
-import React, { useCallback, useState } from 'react';
-import { ImageBackground, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
+  Extrapolation,
   interpolate,
   runOnJS,
+  type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -12,7 +14,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import { RotateCcw } from 'lucide-react-native';
 import { AppText } from '../../../shared/ui';
 import { colors, eventTypeStyles, fonts, moods, moodOf, radius, spacing } from '../../../shared/theme';
 import type { DayMood } from '../../../shared/theme';
@@ -44,109 +46,177 @@ export interface SheetDay {
 interface Props {
   startDate: IsoDate;
   getDay: (date: IsoDate) => SheetDay;
-  /** Called with the date that is now on top, after a tear. */
+  /** Called with the date that is now on top, after a tear or reset. */
   onChange?: (date: IsoDate) => void;
+  /** Optional handler when tapping the day's event pill. */
+  onEventPress?: (event: EventOccurrence) => void;
 }
 
 const TEAR_UP = -90;
 const TEAR_DOWN = 150;
 
 /**
- * Tờ lịch bóc — the tear-off calendar. Drag the top sheet away (up, or pull down) to tear it off;
- * the next day's sheet is already printed underneath. Tap for a small lift and the day's sound.
+ * Tờ lịch bóc — Modern Heritage tear-off calendar.
+ * Each day sheet is keyed by its offset so tearing unmounts the old sheet while the already-rendered
+ * next sheet stays in place at (0, 0) with zero flicker.
  */
-export function TearOffSheet({ startDate, getDay, onChange }: Props) {
+export function TearOffSheet({ startDate, getDay, onChange, onEventPress }: Props) {
   const [offset, setOffset] = useState(0);
+  const dragProgress = useSharedValue(0);
+
+  const advance = useCallback(() => {
+    setOffset(prev => prev + 1);
+  }, []);
+
+  const resetToday = useCallback(() => {
+    setOffset(0);
+  }, []);
+
+  useLayoutEffect(() => {
+    dragProgress.value = 0;
+  }, [offset, dragProgress]);
+
+  useEffect(() => {
+    onChange?.(addDays(startDate, offset));
+  }, [offset, onChange, startDate]);
+
+  // Render back-to-front: next sheet (offset + 1) underneath, current sheet (offset) on top.
+  const indices = [offset + 1, offset];
+
+  return (
+    <View style={styles.wrap}>
+      <View style={[styles.edge, styles.edge3]} />
+      <View style={[styles.edge, styles.edge2]} />
+      <View style={[styles.edge, styles.edge1]} />
+      {indices.map(idx => {
+        const isTop = idx === offset;
+        const day = getDay(addDays(startDate, idx));
+        return (
+          <SheetCard
+            key={idx}
+            day={day}
+            isTop={isTop}
+            showReset={isTop && offset !== 0}
+            dragProgress={dragProgress}
+            onAdvance={advance}
+            onReset={resetToday}
+            onEventPress={onEventPress}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+interface SheetCardProps {
+  day: SheetDay;
+  isTop: boolean;
+  showReset: boolean;
+  dragProgress: SharedValue<number>;
+  onAdvance: () => void;
+  onReset: () => void;
+  onEventPress?: (event: EventOccurrence) => void;
+}
+
+function SheetCard({ day, isTop, showReset, dragProgress, onAdvance, onReset, onEventPress }: SheetCardProps) {
   const reduced = useReducedMotion();
+  const isTopSV = useSharedValue(isTop);
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
   const lift = useSharedValue(0);
   const gone = useSharedValue(0);
 
-  const current = getDay(addDays(startDate, offset));
-  const next = getDay(addDays(startDate, offset + 1));
-  const mood = moodOf(current.events.map(e => e.type));
+  useEffect(() => {
+    isTopSV.value = isTop;
+  }, [isTop, isTopSV]);
 
-  const advance = useCallback(() => {
-    const nextOffset = offset + 1;
-    setOffset(nextOffset);
-    onChange?.(addDays(startDate, nextOffset));
-    tx.value = 0;
-    ty.value = 0;
-    gone.value = 0;
-  }, [offset, onChange, startDate, tx, ty, gone]);
-
+  const mood = moodOf(day.events.map(e => e.type));
   const tearSound = useCallback(() => playSound('tear', 0.9), []);
   const tapSound = useCallback(() => playSound(SOUND_OF[moods[mood].sound], 0.7), [mood]);
 
   const pan = Gesture.Pan()
+    .enabled(isTop)
     .activeOffsetY([-12, 12])
     .onUpdate(e => {
       tx.value = e.translationX;
       ty.value = e.translationY;
+      dragProgress.value = Math.min(1, Math.hypot(e.translationX, e.translationY) / 180);
     })
     .onEnd(e => {
       const up = e.translationY < TEAR_UP || e.velocityY < -900;
       const down = e.translationY > TEAR_DOWN || e.velocityY > 1200;
       if (up || down) {
         runOnJS(tearSound)();
-        const duration = reduced ? 1 : 420;
-        tx.value = withTiming(tx.value + (e.translationX >= 0 ? 160 : -160), { duration });
-        ty.value = withTiming(up ? -620 : 620, { duration, easing: Easing.in(Easing.quad) });
+        const duration = reduced ? 1 : 380;
+        dragProgress.value = withTiming(1, { duration });
+        tx.value = withTiming(tx.value + (e.translationX >= 0 ? 150 : -150), { duration });
+        ty.value = withTiming(up ? -600 : 600, { duration, easing: Easing.in(Easing.quad) });
         gone.value = withTiming(1, { duration }, done => {
           if (done) {
-            runOnJS(advance)();
+            runOnJS(onAdvance)();
           }
         });
       } else {
+        dragProgress.value = withSpring(0, { damping: 14, stiffness: 180 });
         tx.value = withSpring(0, { damping: 14, stiffness: 180 });
         ty.value = withSpring(0, { damping: 14, stiffness: 180 });
       }
     });
 
-  const tap = Gesture.Tap().onEnd(() => {
-    runOnJS(tapSound)();
-    if (!reduced) {
-      lift.value = withSequence(withTiming(1, { duration: 120 }), withSpring(0, { damping: 8, stiffness: 160 }));
+  const tap = Gesture.Tap()
+    .enabled(isTop)
+    .onEnd(() => {
+      runOnJS(tapSound)();
+      if (!reduced) {
+        lift.value = withSequence(withTiming(1, { duration: 120 }), withSpring(0, { damping: 8, stiffness: 160 }));
+      }
+    });
+
+  const cardStyle = useAnimatedStyle(() => {
+    if (!isTopSV.value) {
+      return {
+        opacity: interpolate(dragProgress.value, [0, 1], [0.9, 1], Extrapolation.CLAMP),
+        transform: [{ scale: interpolate(dragProgress.value, [0, 1], [0.97, 1], Extrapolation.CLAMP) }],
+      };
     }
+    return {
+      opacity: interpolate(gone.value, [0, 0.72, 1], [1, 1, 0]),
+      transform: [
+        { perspective: 1000 },
+        { translateX: tx.value },
+        { translateY: ty.value - lift.value * 8 },
+        { rotateX: `${interpolate(ty.value, [-240, 0, 240], [10, 0, -6], Extrapolation.CLAMP)}deg` },
+        {
+          rotate: `${interpolate(tx.value, [-220, 220], [-12, 12]) + interpolate(ty.value, [-300, 0, 300], [-8, 0, 5])}deg`,
+        },
+        { scale: 1 + lift.value * 0.015 },
+      ],
+    };
   });
 
-  const topStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(gone.value, [0, 0.7, 1], [1, 1, 0]),
-    transform: [
-      { translateX: tx.value },
-      { translateY: ty.value - lift.value * 8 },
-      { rotate: `${interpolate(tx.value, [-220, 220], [-14, 14]) + interpolate(ty.value, [-300, 0, 300], [-10, 0, 6])}deg` },
-      { scale: 1 + lift.value * 0.015 },
-    ],
-  }));
-
   return (
-    <View style={styles.wrap}>
-      {/* the block: page edges stacked under the sheets */}
-      <View style={[styles.edge, styles.edge3]} />
-      <View style={[styles.edge, styles.edge2]} />
-      <View style={[styles.edge, styles.edge1]} />
-      <View style={StyleSheet.absoluteFill}>
-        <Sheet day={next} />
-      </View>
-      <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
-        <Animated.View
-          style={[styles.top, topStyle]}
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={sheetLabel(current)}
-          accessibilityHint="Vuốt lên để xé sang ngày mai"
-          accessibilityActions={[{ name: 'increment', label: 'Xé sang ngày mai' }]}
-          onAccessibilityAction={() => {
-            tearSound();
-            advance();
-          }}
-        >
-          <Sheet day={current} />
-        </Animated.View>
-      </GestureDetector>
-    </View>
+    <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+      <Animated.View
+        style={[isTop ? styles.top : StyleSheet.absoluteFill, cardStyle]}
+        pointerEvents={isTop ? 'auto' : 'none'}
+        accessible={isTop}
+        importantForAccessibility={isTop ? 'yes' : 'no-hide-descendants'}
+        accessibilityRole={isTop ? 'adjustable' : undefined}
+        accessibilityLabel={isTop ? sheetLabel(day) : undefined}
+        accessibilityHint={isTop ? 'Vuốt lên để xé sang ngày mai' : undefined}
+        accessibilityActions={isTop ? [{ name: 'increment', label: 'Xé sang ngày mai' }] : undefined}
+        onAccessibilityAction={
+          isTop
+            ? () => {
+                tearSound();
+                onAdvance();
+              }
+            : undefined
+        }
+      >
+        <Sheet day={day} showReset={showReset} onReset={onReset} onEventPress={onEventPress} />
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
@@ -157,8 +227,31 @@ function sheetLabel(day: SheetDay) {
   return `${weekdayName(day.date)}, ${d} tháng ${m} năm ${y}${lunar}${ev}`;
 }
 
+function specialTag(lunar: LunarDate | null, isSunday: boolean): string | null {
+  if (lunar?.day === 1) {
+    return 'Mùng 1';
+  }
+  if (lunar?.day === 15) {
+    return 'Ngày Rằm';
+  }
+  if (isSunday) {
+    return 'Cuối tuần';
+  }
+  return null;
+}
+
 /** One printed sheet. */
-function Sheet({ day }: { day: SheetDay }) {
+function Sheet({
+  day,
+  showReset,
+  onReset,
+  onEventPress,
+}: {
+  day: SheetDay;
+  showReset: boolean;
+  onReset?: () => void;
+  onEventPress?: (event: EventOccurrence) => void;
+}) {
   const { d, m, y } = parseIso(day.date);
   const mood = moodOf(day.events.map(e => e.type));
   const style = moods[mood];
@@ -167,40 +260,72 @@ function Sheet({ day }: { day: SheetDay }) {
   const proverbs = PROVERBS[mood];
   const proverb = proverbs[(d + m) % proverbs.length];
   const main = day.events[0];
+  const extraCount = Math.max(0, day.events.length - 1);
+  const tag = specialTag(day.lunar, isSunday);
 
   return (
     <View style={styles.sheet}>
       <View style={[styles.binding, { backgroundColor: style.binding }]}>
-        <View style={styles.staple} />
-        <AppText style={[styles.bindingText, { color: style.onBinding }]}>Tháng {m}</AppText>
-        <AppText style={[styles.bindingText, { color: style.onBinding }]}>{y}</AppText>
-        <View style={[styles.staple, styles.stapleRight]} />
+        <AppText style={[styles.bindingText, { color: style.onBinding }]}>
+          Tháng {m} · {y}
+        </AppText>
+        {showReset && onReset ? (
+          <Pressable
+            onPress={onReset}
+            hitSlop={8}
+            style={({ pressed }) => [styles.resetBtn, pressed && { opacity: 0.75 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại hôm nay"
+          >
+            <RotateCcw size={12} color={style.onBinding} />
+            <AppText style={[styles.resetText, { color: style.onBinding }]}>Hôm nay</AppText>
+          </Pressable>
+        ) : (
+          <View style={styles.goldDot} />
+        )}
       </View>
-      <View style={styles.perforation}>
-        {Array.from({ length: 22 }, (_, i) => (
-          <View key={i} style={styles.hole} />
-        ))}
-      </View>
-      <ImageBackground source={PAPER} resizeMode="repeat" style={styles.paper} imageStyle={styles.paperTexture}>
-        <AppText style={[styles.weekday, { color: red ? colors.inkRed : colors.ink }]}>{weekdayName(day.date)}</AppText>
+      <View style={styles.stitchLine} />
+      <View style={styles.paper}>
+        <Image
+          source={PAPER}
+          resizeMode="repeat"
+          style={[StyleSheet.absoluteFill, styles.paperTexture]}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+        <View style={styles.weekdayRow}>
+          <AppText style={[styles.weekday, { color: red ? colors.inkRed : colors.ink }]}>{weekdayName(day.date)}</AppText>
+          {tag && (
+            <View style={[styles.tagPill, { backgroundColor: red ? colors.primarySoft : colors.goldSoft }]}>
+              <AppText style={[styles.tagText, { color: red ? colors.primaryDeep : colors.goldText }]}>{tag}</AppText>
+            </View>
+          )}
+        </View>
         <AppText style={[styles.day, { color: red ? colors.inkRed : colors.ink }]} maxFontSizeMultiplier={1}>
           {d}
         </AppText>
         {main ? (
-          <View style={[styles.eventPill, { backgroundColor: eventTypeStyles[main.type].soft }]}>
+          <Pressable
+            onPress={() => onEventPress?.(main)}
+            disabled={!onEventPress}
+            style={[styles.eventPill, { backgroundColor: eventTypeStyles[main.type].soft }]}
+          >
             <AppText variant="label" color={eventTypeStyles[main.type].color} numberOfLines={1}>
               {style.label ? `${style.label} · ` : ''}
               {main.title}
+              {extraCount > 0 ? ` (+${extraCount})` : ''}
             </AppText>
-          </View>
+          </Pressable>
         ) : (
           <View style={styles.eventSpacer} />
         )}
-        <View style={styles.lunarRow}>
+        <View style={styles.lunarCard}>
           <View style={styles.lunarCol}>
             <AppText style={styles.k}>Âm lịch</AppText>
             <AppText style={styles.lunarDay}>{day.lunar ? day.lunar.day : '–'}</AppText>
-            <AppText style={styles.s}>{day.lunar ? `tháng ${MONTH_NAMES[day.lunar.month - 1]}${day.lunar.leap ? ' nhuận' : ''}` : ''}</AppText>
+            <AppText style={styles.s}>
+              {day.lunar ? `tháng ${MONTH_NAMES[day.lunar.month - 1]}${day.lunar.leap ? ' nhuận' : ''}` : ''}
+            </AppText>
           </View>
           <View style={styles.rule} />
           <View style={styles.canChiCol}>
@@ -214,81 +339,104 @@ function Sheet({ day }: { day: SheetDay }) {
           </View>
         </View>
         <AppText style={styles.proverb}>“{proverb}”</AppText>
-        <Svg width={34} height={34} style={styles.curl} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Path d="M34 0 L34 34 L0 34 Z" fill={colors.background} />
-          <Path d="M34 0 L0 34 C 10 26 22 16 34 0 Z" fill={colors.surfaceSunken} />
-        </Svg>
-      </ImageBackground>
+      </View>
     </View>
   );
 }
 
-const SHEET_RADIUS = 6;
+const SHEET_RADIUS = 18;
 
 const styles = StyleSheet.create({
-  wrap: { minHeight: 452 },
+  wrap: { minHeight: 432 },
   edge: {
     position: 'absolute',
-    left: 4,
-    right: 4,
-    top: 6,
+    left: 6,
+    right: 6,
+    top: 10,
     bottom: 0,
     borderRadius: SHEET_RADIUS,
-    backgroundColor: '#EFE5D3',
+    backgroundColor: '#241216',
     borderWidth: 1,
-    borderColor: '#DCCDB3',
+    borderColor: '#45262C',
   },
-  edge1: { bottom: -3 },
-  edge2: { bottom: -6, left: 6, right: 6 },
-  edge3: { bottom: -9, left: 8, right: 8, backgroundColor: '#E6D9C2' },
+  edge1: { bottom: -4 },
+  edge2: { bottom: -8, left: 10, right: 10 },
+  edge3: { bottom: -12, left: 14, right: 14, backgroundColor: '#1E0E12' },
   top: { flex: 1 },
   sheet: {
     flex: 1,
     borderRadius: SHEET_RADIUS,
     overflow: 'hidden',
     backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     elevation: 6,
     shadowColor: colors.shadow,
-    shadowOpacity: 0.22,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
   },
   binding: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.xl + 8,
-    height: 48,
+    paddingHorizontal: spacing.lg,
+    height: 46,
   },
-  bindingText: { fontFamily: fonts.sansSemiBold, fontSize: 15, letterSpacing: 2.4, textTransform: 'uppercase' },
-  staple: { position: 'absolute', left: 14, top: 8, width: 4, height: 18, borderRadius: 2, backgroundColor: '#D9D2C6', opacity: 0.85 },
-  stapleRight: { left: undefined, right: 14 },
-  perforation: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6, marginTop: -4, height: 8, zIndex: 2 },
-  hole: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#E9DCC6' },
-  paper: { flex: 1, alignItems: 'center', paddingTop: spacing.sm, paddingHorizontal: spacing.lg, backgroundColor: colors.surface },
-  paperTexture: { opacity: 0.35 },
-  weekday: { fontFamily: fonts.sansSemiBold, fontSize: 17, letterSpacing: 5, textTransform: 'uppercase', marginTop: 4 },
-  day: { fontFamily: fonts.display, fontSize: 128, lineHeight: 140, letterSpacing: -3, includeFontPadding: false },
-  eventPill: { paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.pill, maxWidth: '100%', marginTop: -2 },
-  eventSpacer: { height: 30 },
-  lunarRow: {
+  bindingText: { fontFamily: fonts.sansSemiBold, fontSize: 14, letterSpacing: 2, textTransform: 'uppercase' },
+  resetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
+  resetText: { fontFamily: fonts.sansSemiBold, fontSize: 12 },
+  goldDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.goldBright, opacity: 0.9 },
+  stitchLine: { height: 2, backgroundColor: colors.gold, opacity: 0.65 },
+  paper: {
+    flex: 1,
+    alignItems: 'center',
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.surface,
+  },
+  paperTexture: { opacity: 0.08 },
+  weekdayRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  weekday: { fontFamily: fonts.sansSemiBold, fontSize: 16, letterSpacing: 4, textTransform: 'uppercase' },
+  tagPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
+  tagText: { fontFamily: fonts.sansSemiBold, fontSize: 11 },
+  day: { fontFamily: fonts.display, fontSize: 104, lineHeight: 114, letterSpacing: -2, includeFontPadding: false, marginTop: 2 },
+  eventPill: { paddingHorizontal: spacing.md, paddingVertical: 5, borderRadius: radius.pill, maxWidth: '100%', marginTop: 2 },
+  eventSpacer: { height: 28 },
+  lunarCard: {
     flexDirection: 'row',
     alignSelf: 'stretch',
     alignItems: 'center',
     marginTop: spacing.md,
-    paddingVertical: spacing.sm,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#DCCDB3',
-    borderStyle: 'dashed',
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: '#361B21',
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   lunarCol: { flex: 1, alignItems: 'center' },
-  canChiCol: { flex: 1.3, paddingLeft: spacing.md },
-  rule: { width: 1, alignSelf: 'stretch', backgroundColor: '#DCCDB3' },
-  k: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.accentText },
-  lunarDay: { fontFamily: fonts.display, fontSize: 34, lineHeight: 40, color: colors.primaryDeep },
-  s: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSecondary },
-  canChi: { fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 23, color: colors.text },
-  proverb: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 23, color: colors.textSecondary, marginTop: spacing.md, textAlign: 'center' },
-  curl: { position: 'absolute', right: 0, bottom: 0 },
+  canChiCol: { flex: 1.35, paddingLeft: spacing.md },
+  rule: { width: 1, alignSelf: 'stretch', backgroundColor: colors.border },
+  k: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.accentText },
+  lunarDay: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38, color: colors.primaryDeep },
+  s: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSecondary },
+  canChi: { fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 22, color: colors.text },
+  proverb: {
+    fontFamily: fonts.heading,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.textSecondary,
+    marginTop: spacing.md,
+    textAlign: 'center',
+  },
 });

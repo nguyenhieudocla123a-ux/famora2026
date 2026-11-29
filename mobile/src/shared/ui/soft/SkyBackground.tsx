@@ -1,33 +1,89 @@
-import React, { useState } from 'react';
-import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
-import Svg, { Defs, Ellipse, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { colors } from '../../theme';
+import React, { useEffect, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
+import { usePreferences } from '../../theme';
+
+function DriftingPetal({ index, color, height }: { index: number; color: string; height: number }) {
+  const progress = useSharedValue(0);
+  const seed = useMemo(
+    () => ({
+      left: (index * 31 + 12) % 88,
+      size: 10 + ((index * 5) % 6),
+      sway: 14 + ((index * 9) % 16),
+      dur: 8000 + ((index * 1103) % 3500),
+    }),
+    [index],
+  );
+
+  useEffect(() => {
+    progress.value = withDelay(
+      index * 950,
+      withRepeat(withTiming(1, { duration: seed.dur, easing: Easing.linear }), -1, false),
+    );
+  }, [index, progress, seed.dur]);
+
+  const anim = useAnimatedStyle(() => {
+    const p = progress.value;
+    return {
+      opacity: (p < 0.12 ? p / 0.12 : p > 0.75 ? (1 - p) / 0.25 : 1) * 0.55,
+      transform: [
+        { translateY: -16 + p * (height * 0.72) },
+        { translateX: Math.sin(p * Math.PI * 2.5) * seed.sway },
+        { rotate: `${Math.sin(p * Math.PI * 2) * 35}deg` },
+      ],
+    };
+  });
+
+  return (
+    <Animated.View style={[styles.petal, { left: `${seed.left}%` }, anim]}>
+      <Svg width={seed.size} height={seed.size} viewBox="0 0 24 24">
+        <Path d="M12 2C16.5 6 18 12.5 12 21C6 12.5 7.5 6 12 2Z" fill={color} />
+      </Svg>
+    </Animated.View>
+  );
+}
 
 /**
- * The soft sky behind the main screens: a blue-to-white gradient with two quiet clouds at the top.
- * Purely decorative; it sits under the content and never takes touches.
+ * Pure transparent ambient overlay: avoids 8-bit dark gradient banding on Android while
+ * rendering gentle drifting blossom petals when effects are enabled.
  */
-export function SkyBackground({ height = 420 }: { height?: number }) {
-  const [w, setW] = useState(400);
-  const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
+export function SkyBackground({ height = 520 }: { height?: number }) {
+  const { palette, effectsEnabled } = usePreferences();
+  const reduced = useReducedMotion();
+
+  if (!effectsEnabled || reduced) {
+    return null;
+  }
+
   return (
-    <View style={[styles.wrap, { height }]} onLayout={onLayout} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Svg width={w} height={height}>
-        <Defs>
-          <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={colors.skyTop} />
-            <Stop offset="1" stopColor={colors.skyBottom} />
-          </LinearGradient>
-        </Defs>
-        <Rect x={0} y={0} width={w} height={height} fill="url(#sky)" />
-        <Ellipse cx={w * 0.82} cy={height * 0.16} rx={w * 0.2} ry={height * 0.05} fill={colors.cloud} opacity={0.7} />
-        <Ellipse cx={w * 0.72} cy={height * 0.19} rx={w * 0.14} ry={height * 0.04} fill={colors.cloud} opacity={0.7} />
-        <Ellipse cx={w * 0.12} cy={height * 0.3} rx={w * 0.16} ry={height * 0.035} fill={colors.cloud} opacity={0.55} />
-      </Svg>
+    <View
+      style={[styles.wrap, { height }]}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {Array.from({ length: 6 }, (_, i) => (
+        <DriftingPetal
+          key={i}
+          index={i}
+          color={i % 2 === 0 ? palette.goldBright : palette.coral}
+          height={height}
+        />
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, top: 0 },
+  wrap: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
+  petal: { position: 'absolute', top: 0 },
 });

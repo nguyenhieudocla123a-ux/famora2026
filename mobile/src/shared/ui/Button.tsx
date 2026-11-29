@@ -1,7 +1,8 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { colors, iconSize, radius, spacing, touch } from '../theme';
+import { iconSize, radius, spacing, touch, usePreferences } from '../theme';
+import { playSound } from '../sound/soundEngine';
 import { AppText } from './AppText';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
@@ -18,16 +19,6 @@ interface ButtonProps {
   accessibilityHint?: string;
 }
 
-const palette: Record<Variant, { bg: string; pressed: string; fg: string; border?: string }> = {
-  primary: { bg: colors.primary, pressed: colors.primaryPressed, fg: colors.textOnPrimary },
-  secondary: { bg: colors.surface, pressed: colors.surfaceSunken, fg: colors.primary, border: colors.borderStrong },
-  danger: { bg: colors.surface, pressed: colors.dangerSoft, fg: colors.danger, border: colors.danger },
-  ghost: { bg: 'transparent', pressed: colors.surfaceSunken, fg: colors.primary },
-};
-
-/**
- * The app's one button family. Press feedback is a color change only, so the layout never shifts.
- */
 export function Button({
   label,
   onPress,
@@ -39,11 +30,23 @@ export function Button({
   style,
   accessibilityHint,
 }: ButtonProps) {
-  const p = palette[variant];
+  const { palette } = usePreferences();
+  const p =
+    variant === 'primary'
+      ? { bg: palette.primary, pressed: palette.primaryPressed, fg: palette.textOnPrimary }
+      : variant === 'secondary'
+        ? { bg: palette.surface, pressed: palette.surfaceSunken, fg: palette.primary, border: palette.borderStrong }
+        : variant === 'danger'
+          ? { bg: palette.surface, pressed: palette.dangerSoft, fg: palette.danger, border: palette.danger }
+          : { bg: 'transparent', pressed: palette.surfaceSunken, fg: palette.primary };
   const inactive = disabled || loading;
+  const handlePress = () => {
+    playSound('tap', 0.55);
+    onPress();
+  };
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       disabled={inactive}
       accessibilityRole="button"
       accessibilityLabel={label}

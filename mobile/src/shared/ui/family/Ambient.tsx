@@ -59,6 +59,59 @@ export function FallingHearts({ color, height, count = 7 }: { color: string; hei
   );
 }
 
+function FloatingSpark({ index, color, height }: { index: number; color: string; height: number }) {
+  const progress = useSharedValue(0);
+  const seed = useMemo(
+    () => ({
+      left: (index * 29 + 11) % 90,
+      size: 4 + ((index * 3) % 5),
+      sway: 10 + ((index * 7) % 14),
+      dur: 5500 + ((index * 839) % 3000),
+    }),
+    [index],
+  );
+  useEffect(() => {
+    progress.value = withDelay(index * 450, withRepeat(withTiming(1, { duration: seed.dur, easing: Easing.linear }), -1, false));
+  }, [index, progress, seed.dur]);
+
+  const style = useAnimatedStyle(() => {
+    const p = progress.value;
+    return {
+      opacity: (p < 0.15 ? p / 0.15 : p > 0.75 ? (1 - p) / 0.25 : 1) * 0.65,
+      transform: [
+        { translateY: height * 0.9 - p * (height * 0.85) },
+        { translateX: Math.sin(p * Math.PI * 2.5) * seed.sway },
+        { scale: 0.75 + Math.sin(p * Math.PI * 2) * 0.35 },
+      ],
+    };
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.spark,
+        { left: `${seed.left}%`, width: seed.size, height: seed.size, borderRadius: seed.size / 2, backgroundColor: color },
+        style,
+      ]}
+    />
+  );
+}
+
+/** Warm floating golden lantern-dust particles for ambient depth. */
+export function GoldDust({ color = '#F5C251', height = 320, count = 12 }: { color?: string; height?: number; count?: number }) {
+  const reduced = useReducedMotion();
+  if (reduced) {
+    return null;
+  }
+  return (
+    <View style={[styles.dustWrap, { height }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: count }, (_, i) => (
+        <FloatingSpark key={i} index={i} color={color} height={height} />
+      ))}
+    </View>
+  );
+}
+
 /** A small candle whose flame flickers softly — the quiet sign of a ngày giỗ. */
 export function Candle({ size = 34 }: { size?: number }) {
   const reduced = useReducedMotion();
@@ -99,4 +152,6 @@ export function Candle({ size = 34 }: { size?: number }) {
 const styles = StyleSheet.create({
   item: { position: 'absolute', top: 0 },
   flame: { alignItems: 'center', justifyContent: 'flex-end', transformOrigin: 'bottom' },
+  dustWrap: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
+  spark: { position: 'absolute', top: 0 },
 });

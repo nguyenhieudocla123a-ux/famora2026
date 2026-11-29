@@ -4,18 +4,19 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ChevronDown, ChevronRight } from 'lucide-react-native';
 import { AppText, Avatar } from '../../../shared/ui';
 import { Candle, FallingHearts } from '../../../shared/ui/family/Ambient';
-import { art } from '../../../shared/ui/soft/art';
-import { colors, fonts, iconSize, moods, radius, shadow, spacing } from '../../../shared/theme';
+import { colors, fonts, iconSize, moods, radius, shadow, spacing, usePreferences } from '../../../shared/theme';
 import type { DayMood } from '../../../shared/theme';
 import type { FamilyMember } from '../../../shared/types/domain';
 
-/** Top and bottom of the hero's gradient for each kind of day. */
+const HERO_DARK = require('../../../assets/brand/family-hero-dark.jpg');
+
+/** Top and bottom of the hero's gradient for each kind of day (Dark Lacquer Glass). */
 const SKY: Record<DayMood, [string, string]> = {
-  ordinary: ['#CFE3FF', '#EEF6FF'],
-  birthday: ['#FFE3A6', '#FFF6E2'],
-  wedding: ['#FFD5D0', '#FFF1EF'],
-  holiday: ['#FFD9B3', '#FFF3E6'],
-  memorial: ['#3E4C66', '#56647D'],
+  ordinary: ['#33191F', '#241116'],
+  birthday: ['#3B2814', '#26180C'],
+  wedding: ['#421D24', '#291116'],
+  holiday: ['#451D1B', '#2B1110'],
+  memorial: ['#2B201D', '#1D1513'],
 };
 
 const MOOD_LINE: Record<DayMood, string> = {
@@ -44,15 +45,16 @@ const STRIP = 58;
  * family illustration on the right, its sky tinted by the day (hearts on festive days, a candle on a giỗ).
  */
 export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFamily, onOpenMembers }: Props) {
+  const { effectsEnabled } = usePreferences();
   const [w, setW] = useState(360);
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
   const m = moods[mood];
   const dark = mood === 'memorial';
-  const ink = dark ? m.onBand : colors.text;
-  const muted = dark ? m.onBandMuted : colors.textSecondary;
+  const ink = m.onBand;
+  const muted = m.onBandMuted;
   const [top, bottom] = SKY[mood];
-  const artH = HEIGHT - STRIP - 4;
-  const artW = (artH * 984) / 852;
+  const artH = HEIGHT - STRIP;
+  const artW = Math.round(w * 0.62);
   const faces = members.slice(0, 4);
 
   return (
@@ -67,22 +69,24 @@ export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFam
         <Rect x={0} y={0} width={w} height={HEIGHT} fill="url(#hero)" />
       </Svg>
 
-      {m.effect === 'petals' && <FallingHearts color={m.petal} height={HEIGHT} count={6} />}
+      {effectsEnabled && m.effect === 'petals' && <FallingHearts color={m.petal} height={HEIGHT} count={6} />}
       {dark ? (
-        <View style={styles.candle} pointerEvents="none">
-          <Candle size={40} />
-        </View>
+        effectsEnabled && (
+          <View style={styles.candle} pointerEvents="none">
+            <Candle size={40} />
+          </View>
+        )
       ) : (
         <Image
-          source={art.heroFamily}
+          source={HERO_DARK}
           style={[styles.art, { width: artW, height: artH }]}
-          resizeMode="contain"
+          resizeMode="cover"
           accessibilityElementsHidden
-          importantForAccessibility="no"
+          importantForAccessibility="no-hide-descendants"
         />
       )}
 
-      <View style={[styles.text, { width: dark ? w - 100 : w - artW + 8 }]}>
+      <View style={[styles.text, { width: dark ? w - 100 : Math.round(w * 0.56) }]}>
         <Pressable onPress={onSwitchFamily} accessibilityRole="button" accessibilityLabel={`Gia đình đang xem: ${familyName}. Đổi gia đình`} hitSlop={8} style={styles.nameRow}>
           <AppText style={[styles.name, { color: ink }]} numberOfLines={2}>
             {familyName}
@@ -94,12 +98,12 @@ export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFam
         </AppText>
       </View>
 
-      {/* members strip: a frosted band across the bottom, clear of the illustration */}
+      {/* members strip: dark frosted glass band across the bottom */}
       <Pressable
         onPress={onOpenMembers}
         accessibilityRole="button"
         accessibilityLabel={`Xem ${memberCount} thành viên`}
-        style={({ pressed }) => [styles.strip, dark && styles.stripDark, pressed && styles.stripPressed]}
+        style={({ pressed }) => [styles.strip, pressed && styles.stripPressed]}
       >
         <View style={styles.stack}>
           {faces.map((f, i) => (
@@ -108,18 +112,25 @@ export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFam
             </View>
           ))}
         </View>
-        <AppText variant="label" color={dark ? m.onBand : colors.primaryDeep} style={styles.flex}>
+        <AppText variant="label" color={colors.text} style={styles.flex}>
           {memberCount} thành viên
         </AppText>
-        <ChevronRight size={iconSize.sm} color={dark ? m.onBand : colors.primaryDeep} />
+        <ChevronRight size={iconSize.sm} color={colors.textSecondary} />
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { height: HEIGHT, borderRadius: radius.xxl, overflow: 'hidden', backgroundColor: colors.sky },
-  art: { position: 'absolute', right: -4, bottom: STRIP },
+  card: {
+    height: HEIGHT,
+    borderRadius: radius.xxl,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  art: { position: 'absolute', right: 0, bottom: STRIP },
   candle: { position: 'absolute', right: 36, top: 36 },
   text: { height: HEIGHT - STRIP, paddingLeft: spacing.xl, paddingRight: spacing.sm, gap: spacing.xs, justifyContent: 'center' },
   flex: { flex: 1 },
@@ -133,9 +144,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    backgroundColor: 'rgba(255,255,255,0.88)',
+    backgroundColor: 'rgba(18, 8, 10, 0.62)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 235, 220, 0.1)',
   },
-  stripDark: { backgroundColor: 'rgba(255,255,255,0.12)' },
   stripPressed: { opacity: 0.8 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   name: { fontFamily: fonts.display, fontSize: 21, lineHeight: 27, flexShrink: 1 },

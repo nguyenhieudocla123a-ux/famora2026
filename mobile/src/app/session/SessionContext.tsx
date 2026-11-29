@@ -1,28 +1,25 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 import { FamilySummary, UserProfile } from '../../shared/types/domain';
-import { setSoundEnabled } from '../../shared/sound/soundEngine';
+import { setMusicEnabled, setSoundEnabled } from '../../shared/sound/soundEngine';
 import { useAppDispatch, useAppSelector } from '../store';
 import { logout } from '../../features/auth/authSlice';
 import { useGetFamiliesQuery } from '../../features/family/api/familyApi';
 import { useGetUnreadCountQuery } from '../../features/notification/api/notificationApi';
 import { useNotificationSocket } from '../../features/notification/realtime/useNotificationSocket';
 
-/**
- * What every screen needs about the session: the user (auth slice), the families and the unread count (API).
- * While signed in it also keeps the realtime notification connection open.
- */
 interface SessionValue {
   user: UserProfile | null;
   families: FamilySummary[];
   familiesLoading: boolean;
   activeFamily: FamilySummary | null;
-  /** The bell badge. */
   unreadCount: number;
   signOut: () => void;
   setActiveFamily: (id: string) => void;
-  /** UI sounds (mõ, chuông, tiếng xé giấy). */
   soundOn: boolean;
   toggleSound: () => void;
+  musicOn: boolean;
+  toggleMusic: () => void;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -37,16 +34,35 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const signedIn = status === 'signedIn';
   const { data: unreadCount = 0 } = useGetUnreadCountQuery(undefined, { skip: !signedIn });
   useNotificationSocket(signedIn);
+
   const [soundOn, setSoundOn] = useState(true);
+  const [musicOn, setMusicOn] = useState(true);
+  const [appActive, setAppActive] = useState(() => AppState.currentState === 'active');
+
   const toggleSound = useCallback(() => setSoundOn(on => !on), []);
-  useEffect(() => setSoundEnabled(soundOn), [soundOn]);
+  const toggleMusic = useCallback(() => setMusicOn(on => !on), []);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', next => {
+      setAppActive(next === 'active');
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    setSoundEnabled(soundOn);
+  }, [soundOn]);
+
+  useEffect(() => {
+    // Play warm background music while app is in foreground and both sound & music are enabled
+    setMusicEnabled(appActive && soundOn && musicOn);
+  }, [appActive, soundOn, musicOn]);
 
   const signOut = useCallback(() => {
     setActiveFamilyId(null);
     dispatch(logout());
   }, [dispatch]);
 
-  // the chosen family, or the first one; a family that disappeared (left, dissolved) falls back to the first
   const activeFamily = families.find(f => f.id === activeFamilyId) ?? families[0] ?? null;
 
   const value = useMemo<SessionValue>(
@@ -60,8 +76,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setActiveFamily: setActiveFamilyId,
       soundOn,
       toggleSound,
+      musicOn,
+      toggleMusic,
     }),
-    [user, families, familiesLoading, activeFamily, unreadCount, signOut, soundOn, toggleSound],
+    [user, families, familiesLoading, activeFamily, unreadCount, signOut, soundOn, toggleSound, musicOn, toggleMusic],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

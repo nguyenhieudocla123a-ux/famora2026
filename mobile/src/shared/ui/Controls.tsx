@@ -1,7 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Check } from 'lucide-react-native';
-import { colors, radius, spacing, touch } from '../theme';
+import { radius, spacing, touch, usePreferences } from '../theme';
+import { playSound } from '../sound/soundEngine';
 import { AppText } from './AppText';
 
 interface Option<T extends string | number> {
@@ -18,20 +19,28 @@ interface SegmentedProps<T extends string | number> {
 
 /** Two to three mutually exclusive choices (e.g. Dương lịch / Âm lịch). */
 export function Segmented<T extends string | number>({ options, value, onChange, accessibilityLabel }: SegmentedProps<T>) {
+  const { palette } = usePreferences();
   return (
-    <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+    <View
+      style={[styles.segment, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}
+    >
       {options.map(o => {
         const selected = o.value === value;
         return (
           <Pressable
             key={String(o.value)}
-            onPress={() => onChange(o.value)}
+            onPress={() => {
+              playSound('tap', 0.45);
+              onChange(o.value);
+            }}
             accessibilityRole="radio"
             accessibilityState={{ selected }}
             accessibilityLabel={o.label}
-            style={[styles.segmentItem, selected && styles.segmentSelected]}
+            style={[styles.segmentItem, selected && { backgroundColor: palette.primary }]}
           >
-            <AppText variant="label" color={selected ? colors.textOnPrimary : colors.primary}>
+            <AppText variant="label" color={selected ? palette.textOnPrimary : palette.textSecondary}>
               {o.label}
             </AppText>
           </Pressable>
@@ -50,20 +59,25 @@ interface ChipProps {
 
 /** Toggleable chip; selection is shown by fill AND a check mark. */
 export function Chip({ label, selected, onPress, icon }: ChipProps) {
+  const { palette } = usePreferences();
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        playSound('tap', 0.45);
+        onPress();
+      }}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
       style={({ pressed }) => [
         styles.chip,
-        selected && styles.chipSelected,
-        pressed && !selected && styles.chipPressed,
+        { borderColor: palette.borderStrong, backgroundColor: palette.surface },
+        selected && { backgroundColor: palette.primary, borderColor: palette.primary },
+        pressed && !selected && { backgroundColor: palette.surfaceSunken },
       ]}
     >
-      {selected ? <Check size={16} color={colors.textOnPrimary} strokeWidth={2.5} /> : icon}
-      <AppText variant="label" color={selected ? colors.textOnPrimary : colors.text}>
+      {selected ? <Check size={16} color={palette.textOnPrimary} strokeWidth={2.5} /> : icon}
+      <AppText variant="label" color={selected ? palette.textOnPrimary : palette.text}>
         {label}
       </AppText>
     </Pressable>
@@ -78,9 +92,13 @@ interface SwitchRowProps {
 }
 
 export function SwitchRow({ label, description, value, onChange }: SwitchRowProps) {
+  const { palette } = usePreferences();
   return (
     <Pressable
-      onPress={() => onChange(!value)}
+      onPress={() => {
+        playSound('tap', 0.45);
+        onChange(!value);
+      }}
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
       accessibilityLabel={label}
@@ -90,7 +108,7 @@ export function SwitchRow({ label, description, value, onChange }: SwitchRowProp
       <View style={styles.flex}>
         <AppText variant="bodyStrong">{label}</AppText>
         {description && (
-          <AppText variant="caption" color={colors.textSecondary}>
+          <AppText variant="caption" color={palette.textSecondary}>
             {description}
           </AppText>
         )}
@@ -98,8 +116,8 @@ export function SwitchRow({ label, description, value, onChange }: SwitchRowProp
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: colors.borderStrong, true: colors.primary }}
-        thumbColor={colors.surface}
+        trackColor={{ false: palette.borderStrong, true: palette.primary }}
+        thumbColor={palette.surface}
         importantForAccessibility="no"
       />
     </Pressable>
@@ -109,10 +127,8 @@ export function SwitchRow({ label, description, value, onChange }: SwitchRowProp
 const styles = StyleSheet.create({
   segment: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.border,
     padding: 4,
   },
   segmentItem: {
@@ -123,7 +139,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
-  segmentSelected: { backgroundColor: colors.primary },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -132,11 +147,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md + 2,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
   },
-  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipPressed: { backgroundColor: colors.surfaceSunken },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

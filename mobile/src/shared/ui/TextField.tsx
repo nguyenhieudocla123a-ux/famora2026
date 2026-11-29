@@ -1,6 +1,6 @@
 import React, { forwardRef, useState } from 'react';
 import { StyleSheet, TextInput, TextInputInstance, TextInputProps, View } from 'react-native';
-import { colors, radius, spacing, touch, typography } from '../theme';
+import { radius, spacing, touch, typography, usePreferences } from '../theme';
 import { AppText } from './AppText';
 
 interface TextFieldProps extends Omit<TextInputProps, 'style'> {
@@ -14,19 +14,20 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
   { label, error, hint, multiline, onFocus, onBlur, ...rest },
   ref,
 ) {
+  const { palette } = usePreferences();
   const [focused, setFocused] = useState(false);
-  const borderColor = error ? colors.danger : focused ? colors.primary : colors.borderStrong;
+  const borderColor = error ? palette.danger : focused ? palette.primary : palette.borderStrong;
   return (
     <View style={styles.wrap}>
-      <AppText variant="label" color={colors.text}>
+      <AppText variant="label" color={palette.text}>
         {label}
       </AppText>
       <TextInput
         ref={ref}
         accessibilityLabel={label}
         accessibilityHint={error ?? hint}
-        placeholderTextColor={colors.textSecondary}
-        selectionColor={colors.primary}
+        placeholderTextColor={palette.placeholder}
+        selectionColor={palette.primary}
         multiline={multiline}
         maxFontSizeMultiplier={1.6}
         onFocus={e => {
@@ -39,18 +40,18 @@ export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function 
         }}
         style={[
           styles.input,
-          { borderColor },
+          { color: palette.text, backgroundColor: palette.surface, borderColor },
           focused || error ? styles.inputActive : null,
           multiline && styles.multiline,
         ]}
         {...rest}
       />
       {error ? (
-        <AppText variant="caption" color={colors.danger} accessibilityLiveRegion="polite">
+        <AppText variant="caption" color={palette.danger} accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : hint ? (
-        <AppText variant="caption" color={colors.textSecondary}>
+        <AppText variant="caption" color={palette.textSecondary}>
           {hint}
         </AppText>
       ) : null}
@@ -62,13 +63,11 @@ const styles = StyleSheet.create({
   wrap: { gap: spacing.xs + 2 },
   input: {
     ...typography.body,
-    color: colors.text,
     minHeight: touch.minHeight + 4,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderWidth: 1,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
   },
   inputActive: { borderWidth: 2 },
   multiline: { minHeight: 104, textAlignVertical: 'top' },

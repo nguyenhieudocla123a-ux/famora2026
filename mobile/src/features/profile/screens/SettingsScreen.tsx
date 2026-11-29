@@ -1,42 +1,169 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Button, Card, Divider, Screen, SectionHeader, Segmented, SwitchRow } from '../../../shared/ui';
-import { colors, spacing } from '../../../shared/theme';
-import { notConnected } from '../../../shared/utils/notConnected';
+import { Check } from 'lucide-react-native';
+import {
+  AppText,
+  Button,
+  Card,
+  Divider,
+  ErrorState,
+  LoadingState,
+  Screen,
+  SectionHeader,
+  Segmented,
+  SwitchRow,
+} from '../../../shared/ui';
+import {
+  colors,
+  spacing,
+  usePreferences,
+  type AppLanguage,
+  type FontScale,
+  type ThemeMode,
+  type WeekStart,
+} from '../../../shared/theme';
+import { runAction } from '../../../shared/api/runAction';
+import { useSession } from '../../../app/session/SessionContext';
+import type { RootScreenProps } from '../../../app/navigation/types';
+import { MySettings, useGetMySettingsQuery, useUpdateMySettingsMutation } from '../api/profileApi';
 
-/** Phase 7: these settings are saved through PUT /api/users/me/settings. */
-export function SettingsScreen() {
-  const [remindHour, setRemindHour] = useState(8);
-  const [inApp, setInApp] = useState(true);
-  const [deathFirst, setDeathFirst] = useState(true);
-  const [newEvents, setNewEvents] = useState(true);
-  const [calendar, setCalendar] = useState<'SOLAR' | 'LUNAR'>('SOLAR');
-  const [dirty, setDirty] = useState(false);
-  const touch =
-    <T,>(set: (v: T) => void) =>
-    (v: T) => {
-      set(v);
-      setDirty(true);
-    };
+const TIMES = ['06:00', '08:00', '19:00'];
+
+export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
+  const { soundOn, toggleSound, musicOn, toggleMusic } = useSession();
+  const {
+    themeMode,
+    setThemeMode,
+    language,
+    setLanguage,
+    fontScale,
+    setFontScale,
+    weekStartsOn,
+    setWeekStartsOn,
+    effectsEnabled,
+    setEffectsEnabled,
+    t,
+  } = usePreferences();
+
+  const { data, isLoading, isError, refetch } = useGetMySettingsQuery();
+  const [save, { isLoading: saving }] = useUpdateMySettingsMutation();
+  const [draft, setDraft] = useState<MySettings | null>(null);
+
+  useEffect(() => {
+    if (data && !draft) {
+      setDraft(data);
+    }
+  }, [data, draft]);
+
+  if (isLoading || (data && !draft)) {
+    return <LoadingState />;
+  }
+  if (isError || !draft) {
+    return <ErrorState onRetry={refetch} />;
+  }
+
+  const dirty = data !== undefined && JSON.stringify(draft) !== JSON.stringify(data);
+  const set = <K extends keyof MySettings>(key: K) => (value: MySettings[K]) => setDraft({ ...draft, [key]: value });
+  const times = TIMES.includes(draft.remindTime) ? TIMES : [...TIMES, draft.remindTime].sort();
+
+  const onSave = async () => {
+    if (await runAction(() => save(draft).unwrap().then(() => true))) {
+      navigation.goBack();
+    }
+  };
 
   return (
     <Screen
-      footer={dirty ? <Button label="Lưu cài đặt" onPress={() => notConnected('Lưu cài đặt')} fullWidth /> : undefined}
+      footer={dirty ? <Button label="Lưu cài đặt" icon={Check} onPress={onSave} loading={saving} fullWidth /> : undefined}
     >
       <View style={styles.section}>
-        <SectionHeader title="Nhắc nhở" />
+        <SectionHeader title={t('settingsAppearance')} />
         <Card style={styles.card}>
           <View style={styles.option}>
-            <AppText variant="bodyStrong">Giờ nhắc mỗi ngày</AppText>
-            <Segmented
-              accessibilityLabel="Giờ nhắc"
-              value={remindHour}
-              onChange={touch(setRemindHour)}
+            <AppText variant="bodyStrong">{t('settingsLanguage')}</AppText>
+            <Segmented<AppLanguage>
+              accessibilityLabel={t('settingsLanguage')}
+              value={language}
+              onChange={setLanguage}
               options={[
-                { value: 6, label: '6:00' },
-                { value: 8, label: '8:00' },
-                { value: 19, label: '19:00' },
+                { value: 'vi', label: 'Tiếng Việt' },
+                { value: 'en', label: 'English' },
               ]}
+            />
+          </View>
+          <Divider />
+          <View style={styles.option}>
+            <AppText variant="bodyStrong">{t('settingsTheme')}</AppText>
+            <Segmented<ThemeMode>
+              accessibilityLabel={t('settingsTheme')}
+              value={themeMode}
+              onChange={setThemeMode}
+              options={[
+                { value: 'dark', label: t('settingsThemeDark') },
+                { value: 'light', label: t('settingsThemeLight') },
+              ]}
+            />
+          </View>
+          <Divider />
+          <View style={styles.option}>
+            <AppText variant="bodyStrong">{t('settingsFontSize')}</AppText>
+            <Segmented<FontScale>
+              accessibilityLabel={t('settingsFontSize')}
+              value={fontScale}
+              onChange={setFontScale}
+              options={[
+                { value: 0.9, label: '0.9x' },
+                { value: 1.0, label: '1.0x' },
+                { value: 1.15, label: '1.15x' },
+              ]}
+            />
+          </View>
+          <Divider />
+          <SwitchRow
+            label={t('settingsEffects')}
+            description={t('settingsEffectsSub')}
+            value={effectsEnabled}
+            onChange={setEffectsEnabled}
+          />
+        </Card>
+      </View>
+
+      <View style={styles.section}>
+        <SectionHeader title={t('settingsCalendar')} />
+        <Card style={styles.card}>
+          <View style={styles.option}>
+            <AppText variant="bodyStrong">{t('settingsWeekStart')}</AppText>
+            <Segmented<WeekStart>
+              accessibilityLabel={t('settingsWeekStart')}
+              value={weekStartsOn}
+              onChange={setWeekStartsOn}
+              options={[
+                { value: 'MON', label: t('settingsWeekMon') },
+                { value: 'SUN', label: t('settingsWeekSun') },
+              ]}
+            />
+          </View>
+          <Divider />
+          <View style={styles.option}>
+            <AppText variant="bodyStrong">{t('settingsDefaultView')}</AppText>
+            <Segmented
+              accessibilityLabel={t('settingsDefaultView')}
+              value={draft.calendarView}
+              onChange={set('calendarView')}
+              options={[
+                { value: 'SOLAR', label: t('calendarSolar') },
+                { value: 'LUNAR', label: t('calendarLunar') },
+              ]}
+            />
+          </View>
+          <Divider />
+          <View style={styles.option}>
+            <AppText variant="bodyStrong">{t('settingsRemindTime')}</AppText>
+            <Segmented
+              accessibilityLabel={t('settingsRemindTime')}
+              value={draft.remindTime}
+              onChange={set('remindTime')}
+              options={times.map(tm => ({ value: tm, label: tm.replace(/^0/, '') }))}
             />
             <AppText variant="caption" color={colors.textSecondary}>
               Tính theo giờ Việt Nam, kể cả khi bạn đang ở nước ngoài.
@@ -44,52 +171,37 @@ export function SettingsScreen() {
           </View>
           <Divider />
           <SwitchRow
-            label="Nhắc kỹ ngày giỗ"
-            description="Luôn nhắc trước 7 ngày và 3 ngày cho mọi ngày giỗ"
-            value={deathFirst}
-            onChange={touch(setDeathFirst)}
+            label={t('settingsDeathExtra')}
+            description="Nhắc thêm trước 7 ngày và 3 ngày cho mọi ngày giỗ"
+            value={draft.deathAnniversaryExtra}
+            onChange={set('deathAnniversaryExtra')}
           />
-        </Card>
-      </View>
-
-      <View style={styles.section}>
-        <SectionHeader title="Thông báo" />
-        <Card style={styles.card}>
-          <SwitchRow label="Thông báo trong ứng dụng" value={inApp} onChange={touch(setInApp)} />
           <Divider />
           <SwitchRow
-            label="Khi có sự kiện mới"
+            label={t('settingsNewEvents')}
             description="Báo khi người thân thêm sự kiện vào lịch gia đình"
-            value={newEvents}
-            onChange={touch(setNewEvents)}
+            value={draft.notifyNewEvents}
+            onChange={set('notifyNewEvents')}
           />
-        </Card>
-      </View>
-
-      <View style={styles.section}>
-        <SectionHeader title="Lịch" />
-        <Card style={styles.card}>
-          <View style={styles.option}>
-            <AppText variant="bodyStrong">Số ngày hiển thị lớn</AppText>
-            <Segmented
-              accessibilityLabel="Lịch mặc định"
-              value={calendar}
-              onChange={touch(setCalendar)}
-              options={[
-                { value: 'SOLAR', label: 'Dương lịch' },
-                { value: 'LUNAR', label: 'Âm lịch' },
-              ]}
-            />
-          </View>
           <Divider />
-          <AppText variant="caption" color={colors.textSecondary} style={styles.note}>
-            Cỡ chữ theo cài đặt của điện thoại. Muốn chữ to hơn, hãy tăng cỡ chữ trong phần Cài đặt của máy.
-          </AppText>
+          <SwitchRow
+            label="Âm thanh trong ứng dụng"
+            description="Tiếng chạm nút, chuyển tab, tiếng chuông và xé lịch"
+            value={soundOn}
+            onChange={toggleSound}
+          />
+          <Divider />
+          <SwitchRow
+            label="Nhạc nền ấm áp"
+            description="Giai điệu piano & ngũ cung nhẹ nhàng khi mở app"
+            value={musicOn}
+            onChange={toggleMusic}
+          />
         </Card>
       </View>
 
       <AppText variant="caption" color={colors.textSecondary} align="center">
-        FamilyHub 0.1.0
+        Famora 0.1.0
       </AppText>
     </Screen>
   );
@@ -99,5 +211,4 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   card: { paddingVertical: spacing.sm },
   option: { gap: spacing.sm, paddingVertical: spacing.sm },
-  note: { paddingVertical: spacing.md },
 });

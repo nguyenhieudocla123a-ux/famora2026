@@ -1,34 +1,50 @@
 import React from 'react';
-import { Image, ImageStyle, StyleProp } from 'react-native';
+import { Image, StyleSheet, View, ViewStyle } from 'react-native';
+import { fonts, usePreferences } from '../../theme';
+import { AppText } from '../AppText';
 
-/** The Famora logo artwork supplied by the client (house, family, calendar, wordmark, tagline). */
-const LOGO = require('../../../assets/brand/famora-logo.png');
-/** The house-and-family part of the logo, without the wordmark. */
-const EMBLEM = require('../../../assets/brand/famora-emblem.png');
+const LOGO_DARK = require('../../../assets/brand/famora-logo-dark.jpg');
 
-const LOGO_RATIO = 1125 / 825;
-const EMBLEM_RATIO = 786 / 536;
-
-export function BrandLogo({ width, style }: { width: number; style?: StyleProp<ImageStyle> }) {
+/** Generated Dark Lacquer & Gold Leaf Famora emblem. */
+export function BrandEmblem({ height = 56, style }: { height?: number; style?: ViewStyle }) {
+  const { palette } = usePreferences();
+  const r = Math.round(height * 0.28);
   return (
-    <Image
-      source={LOGO}
-      style={[{ width, height: width / LOGO_RATIO }, style]}
-      resizeMode="contain"
-      accessibilityRole="image"
-      accessibilityLabel="Famora — Kết nối gia đình, sắp xếp cuộc sống"
-    />
+    <View
+      style={[
+        styles.emblemWrap,
+        { width: height, height, borderRadius: r, borderColor: palette.borderStrong },
+        style,
+      ]}
+      accessibilityLabel="Biểu tượng Famora"
+    >
+      <Image source={LOGO_DARK} style={{ width: height, height }} resizeMode="cover" />
+    </View>
   );
 }
 
-export function BrandEmblem({ height, style }: { height: number; style?: StyleProp<ImageStyle> }) {
+/** Full Famora brand lockup (generated emblem + crisp ivory wordmark). */
+export function BrandLogo({ width = 210, style }: { width?: number; style?: ViewStyle }) {
+  const { palette } = usePreferences();
+  const emblemSize = Math.round(width * 0.44);
   return (
-    <Image
-      source={EMBLEM}
-      style={[{ height, width: height * EMBLEM_RATIO }, style]}
-      resizeMode="contain"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    />
+    <View style={[styles.logoWrap, { width }, style]} accessibilityLabel="Famora">
+      <BrandEmblem height={emblemSize} />
+      <AppText
+        variant="display"
+        color={palette.text}
+        style={[styles.wordmark, { fontSize: Math.round(width * 0.16), lineHeight: Math.round(width * 0.2) }]}
+      >
+        Famora
+      </AppText>
+      <View style={[styles.smileLine, { backgroundColor: palette.gold }]} />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  emblemWrap: { overflow: 'hidden', borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  logoWrap: { alignItems: 'center', gap: 10 },
+  wordmark: { fontFamily: fonts.display, letterSpacing: 1.2 },
+  smileLine: { width: 44, height: 3.5, borderRadius: 2 },
+});

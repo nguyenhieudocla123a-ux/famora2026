@@ -1,9 +1,13 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import React, { useEffect } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarDays, House, type LucideIcon, UserRound, Users } from 'lucide-react-native';
-import { colors, fonts, shadow, spacing } from '../../shared/theme';
+import { AppText } from '../../shared/ui';
+import { colors, fonts, radius, spacing, usePreferences } from '../../shared/theme';
+import { playSound } from '../../shared/sound/soundEngine';
+import { todayVn } from '../../shared/utils/date';
 import { HomeScreen } from '../../features/home/screens/HomeScreen';
 import { CalendarScreen } from '../../features/calendar/screens/CalendarScreen';
 import { FamilyListScreen } from '../../features/family/screens/FamilyListScreen';
@@ -12,57 +16,227 @@ import type { MainTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-type TabIconProps = { color: string; size: number; focused: boolean };
-/** The active tab sits in a soft blue pill. */
-const tabIcon = (Icon: LucideIcon) =>
-  function TabIcon({ color, size, focused }: TabIconProps) {
-    return (
-      <View style={[styles.pill, focused && styles.pillOn]}>
-        <Icon color={color} size={size} strokeWidth={focused ? 2.4 : 2} />
-      </View>
-    );
-  };
+const TAB_ICONS: Record<keyof MainTabParamList, LucideIcon> = {
+  Home: House,
+  Calendar: CalendarDays,
+  Families: Users,
+  Profile: UserRound,
+};
 
-const HomeIcon = tabIcon(House);
-const CalendarIcon = tabIcon(CalendarDays);
-const FamiliesIcon = tabIcon(Users);
-const ProfileIcon = tabIcon(UserRound);
+const TAB_LABEL_KEYS: Record<keyof MainTabParamList, 'tabHome' | 'tabCalendar' | 'tabFamilies' | 'tabProfile'> = {
+  Home: 'tabHome',
+  Calendar: 'tabCalendar',
+  Families: 'tabFamilies',
+  Profile: 'tabProfile',
+};
 
-/** Height of the tappable part of the tab bar, above the system gesture area. */
-const TAB_CONTENT_HEIGHT = 64;
+function FloatingTabItem({
+  routeName,
+  label,
+  focused,
+  onPress,
+}: {
+  routeName: keyof MainTabParamList;
+  label: string;
+  focused: boolean;
+  onPress: () => void;
+}) {
+  const Icon = TAB_ICONS[routeName];
+  const reduce = useReducedMotion();
+  const scale = useSharedValue(1);
 
-/** Four tabs, icon + label always. Icons and labels sit fully above the gesture/home-indicator area. */
-export function MainTabs() {
+  useEffect(() => {
+    if (focused && !reduce) {
+      scale.value = 0.88;
+      scale.value = withSpring(1, { damping: 12, stiffness: 220 });
+    }
+  }, [focused, reduce, scale]);
+
+  const anim = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const { palette } = usePreferences();
+  const tint = focused ? palette.primary : palette.textSecondary;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.item, focused && { backgroundColor: palette.primarySoft }]}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}
+      accessibilityLabel={label}
+    >
+      <Animated.View style={[styles.itemInner, anim]}>
+        <Icon color={tint} size={20} strokeWidth={focused ? 2.3 : 1.9} />
+        <AppText style={[styles.label, { color: tint }]} numberOfLines={1} maxFontSizeMultiplier={1}>
+          {label}
+        </AppText>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { t, palette, themeMode } = usePreferences();
+  const today = todayVn();
+  const todayDay = Number(today.slice(8, 10));
+  const glassBg = themeMode === 'dark' ? 'rgba(43, 22, 27, 0.92)' : 'rgba(255, 253, 248, 0.95)';
+  const glassBorder = themeMode === 'dark' ? 'rgba(255, 235, 220, 0.14)' : palette.border;
+
+  return (
+    <View
+      style={[styles.barWrap, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}
+      pointerEvents="box-none"
+    >
+      <View style={[styles.pillBar, { backgroundColor: glassBg, borderColor: glassBorder }]}>
+        {state.routes.map((route, idx) => {
+          const name = route.name as keyof MainTabParamList;
+          const focused = state.index === idx;
+          return (
+            <FloatingTabItem
+              key={route.key}
+              routeName={name}
+              label={t(TAB_LABEL_KEYS[name])}
+              focused={focused}
+              onPress={() => {
+                playSound('tab', 0.55);
+                const event = navigation.emit({
+                  type: 'tabPress',
+                  target: route.key,
+                  canPreventDefault: true,
+                });
+                if (!focused && !event.defaultPrevented) {
+                  navigation.navigate(route.name);
+                }
+              }}
+            />
+          );
+        })}
+      </View>
+
+      <Pressable
+        onPress={() => {
+          playSound('tab', 0.6);
+          navigation.navigate('Calendar', { date: today });
+        }}
+        style={({ pressed }) => [
+          styles.todayCircle,
+          { backgroundColor: glassBg, borderColor: glassBorder },
+          pressed && { opacity: 0.8 },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="Về hôm nay"
+      >
+        <View style={[styles.todayInner, { borderColor: palette.text }]}>
+          <View style={[styles.todayTopBand, { backgroundColor: palette.primary }]} />
+          <AppText style={[styles.todayNum, { color: palette.text }]} maxFontSizeMultiplier={1}>
+            {todayDay}
+          </AppText>
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+const renderFloatingTabBar = (props: BottomTabBarProps) => <FloatingTabBar {...props} />;
+
+/** Floating glass pill bar + quick-jump Today circle on the right. */
+export function MainTabs() {
   return (
     <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopWidth: 0,
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
-          ...shadow.float,
-          height: TAB_CONTENT_HEIGHT + insets.bottom + spacing.sm,
-          paddingTop: spacing.sm,
-          paddingBottom: insets.bottom + spacing.sm,
-        },
-        tabBarLabelStyle: { fontFamily: fonts.sansMedium, fontSize: 13 },
-        tabBarAllowFontScaling: false,
-      }}
+      tabBar={renderFloatingTabBar}
+      screenOptions={{ headerShown: false }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Trang chủ', tabBarIcon: HomeIcon }} />
-      <Tab.Screen name="Calendar" component={CalendarScreen} options={{ title: 'Lịch', tabBarIcon: CalendarIcon }} />
-      <Tab.Screen name="Families" component={FamilyListScreen} options={{ title: 'Gia đình', tabBarIcon: FamiliesIcon }} />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Cá nhân', tabBarIcon: ProfileIcon }} />
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Calendar" component={CalendarScreen} />
+      <Tab.Screen name="Families" component={FamilyListScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  pillOn: { backgroundColor: colors.primarySoft },
+  barWrap: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  pillBar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(43, 22, 27, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 235, 220, 0.14)',
+    borderRadius: radius.pill,
+    padding: 5,
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  item: {
+    flex: 1,
+    height: 48,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  label: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  todayCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(43, 22, 27, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 235, 220, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  todayInner: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
+    borderWidth: 1.8,
+    borderColor: colors.text,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  todayTopBand: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 6,
+    backgroundColor: colors.primary,
+  },
+  todayNum: {
+    fontFamily: fonts.display,
+    fontSize: 12,
+    lineHeight: 15,
+    color: colors.text,
+    marginTop: 4,
+  },
 });

@@ -1,64 +1,119 @@
 /**
- * Famora — colours taken from the brand logo: the blue roof, the navy wordmark, the orange smile,
- * and the family's clothes (coral, green, yellow) on a warm white.
- * Screens use these semantic names only. Text pairs are checked by __tests__/contrast.test.ts.
+ * Famora — Dark Lacquer Glass ("Sơn Mài Đêm & Nhũ Vàng") as the default theme,
+ * with light Heritage ("Giấy Dó Sáng") available via PreferencesContext.
+ * Text pairs are checked by __tests__/contrast.test.ts.
  */
-export const colors = {
-  background: '#F3F7FE', // soft sky white
-  surface: '#FFFFFF',
-  surfaceSunken: '#F2F6FC',
-  border: '#E6EDF8',
-  borderStrong: '#C7D3E3',
+export const darkColors = {
+  background: '#1A0D10', // deep burgundy lacquer
+  surface: '#2B161B', // warm dark glass surface
+  surfaceSunken: '#221014',
+  border: '#4D2C33',
+  borderStrong: '#6E414A',
 
-  text: '#1B2B4B', // navy ink
-  textSecondary: '#55627A',
-  /** Placeholder: clearly lighter than typed text so an empty field never looks filled. */
-  placeholder: '#7A869B',
+  text: '#FAF2E8', // warm ivory
+  textSecondary: '#CBB8AD',
+  /** Placeholder: clearly lighter than background yet softer than typed text. */
+  placeholder: '#947E74',
+  textOnPrimary: '#1A0D10',
+  textInverse: '#1A0D10',
+
+  primary: '#E5A93B', // antique gold leaf
+  primaryDeep: '#F7CE76',
+  primaryPressed: '#C98E26',
+  primarySoft: '#3D2B12',
+  sky: '#33191F',
+  roof: '#E86F64',
+
+  accent: '#8C4B06', // deep amber
+  accentPressed: '#733D04',
+  accentSoft: '#3B2412',
+  accentText: '#F5B841',
+
+  gold: '#E5A93B',
+  goldBright: '#F5C251',
+  goldSoft: '#3B2912',
+  goldText: '#F5C251',
+
+  coral: '#F08A80',
+  leaf: '#6FD188',
+
+  highlight: '#F08A80',
+  highlightSoft: '#3B2912',
+  highlightText: '#F5C251',
+
+  ink: '#FAF2E8',
+  inkRed: '#F08A80',
+
+  success: '#6FD188',
+  successSoft: '#1B3624',
+  danger: '#F08A80',
+  dangerSoft: '#471D20',
+  dangerText: '#F7A69E',
+
+  sunday: '#F08A80',
+  /** Warm burgundy-amber ambient gradient behind main screens. */
+  skyTop: '#38171D',
+  skyBottom: '#1A0D10',
+  cloud: '#F29F3D',
+  scrim: 'rgba(12, 5, 7, 0.72)',
+  shadow: '#090305',
+} as const;
+
+export const lightColors = {
+  background: '#FBF6EC',
+  surface: '#FFFDF8',
+  surfaceSunken: '#F3EAD8',
+  border: '#E7DAC3',
+  borderStrong: '#CEBCA0',
+
+  text: '#2B1D14',
+  textSecondary: '#6A5649',
+  placeholder: '#8C786B',
   textOnPrimary: '#FFFFFF',
   textInverse: '#FFFFFF',
 
-  primary: '#1A66C9', // roof blue (deepened for white text)
-  primaryDeep: '#164F9E', // wordmark navy
-  primaryPressed: '#164F9E',
-  primarySoft: '#E3EEFC',
-  sky: '#EAF3FE', // header band on ordinary days
-  roof: '#2387E9', // the logo's own blue, decoration only
+  primary: '#B5382C',
+  primaryDeep: '#7D241C',
+  primaryPressed: '#942C22',
+  primarySoft: '#FCE9E6',
+  sky: '#F5E9D3',
+  roof: '#C9483B',
 
-  accent: '#FE9836', // the smile: warm highlights; navy text on it
-  accentPressed: '#E9831F',
-  accentSoft: '#FFF0DE',
-  accentText: '#A85400',
+  accent: '#F29F3D',
+  accentPressed: '#D98624',
+  accentSoft: '#FFF0D9',
+  accentText: '#8C4B00',
 
-  gold: '#FFB93B',
-  goldBright: '#FFB93B',
-  goldSoft: '#FFF1CF',
-  goldText: '#8A5A00',
+  gold: '#E5A93B',
+  goldBright: '#F5B841',
+  goldSoft: '#FFF2D2',
+  goldText: '#7A4E00',
 
-  coral: '#FE8B84',
-  leaf: '#8BE287',
+  coral: '#E87A70',
+  leaf: '#6BAE6E',
 
-  highlight: '#1A66C9', // today
-  highlightSoft: '#FFF1CF',
-  highlightText: '#8A5A00',
+  highlight: '#B5382C',
+  highlightSoft: '#FFF2D2',
+  highlightText: '#7A4E00',
 
-  /** Printed ink of a tear-off sheet (weekdays); Sundays and holidays print in red. */
-  ink: '#1B2B4B',
-  inkRed: '#D23A2F',
+  ink: '#2B1D14',
+  inkRed: '#B5382C',
 
-  success: '#2F7A3E',
-  successSoft: '#E2F5E0',
-  danger: '#C2483E',
-  dangerSoft: '#FDE6E3',
-  /** Error text on dangerSoft: 5.5:1 (danger itself is only 4.1:1 there). */
-  dangerText: '#A8352C',
+  success: '#2E6F40',
+  successSoft: '#E4F2E7',
+  danger: '#B5382C',
+  dangerSoft: '#FDE8E5',
+  dangerText: '#8F261C',
 
-  sunday: '#D23A2F',
-  /** Sky gradient behind every main screen, top to bottom. */
-  skyTop: '#D9EAFF',
-  skyBottom: '#F3F7FE',
-  cloud: '#FFFFFF',
-  scrim: 'rgba(27, 43, 75, 0.5)',
-  shadow: '#1B2B4B',
+  sunday: '#B5382C',
+  skyTop: '#F3E3C7',
+  skyBottom: '#FBF6EC',
+  cloud: '#FFFDF8',
+  scrim: 'rgba(43, 29, 20, 0.5)',
+  shadow: '#4A2E1B',
 } as const;
 
+export const colors = darkColors;
+
+export type ThemeColors = { [K in keyof typeof darkColors]: string };
 export type ColorToken = keyof typeof colors;

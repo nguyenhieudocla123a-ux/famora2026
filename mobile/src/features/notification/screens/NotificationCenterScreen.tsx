@@ -1,12 +1,14 @@
-import React from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
-import { Bell, BellRing } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Bell, BellRing, CalendarPlus, CheckCheck, EyeOff } from 'lucide-react-native';
 import { AppText, Button, EmptyState, ErrorState, LoadingState } from '../../../shared/ui';
-import { colors, iconSize, radius, spacing } from '../../../shared/theme';
+import { colors, fonts, iconSize, radius, spacing, usePreferences, type SpecialReminderPrefs } from '../../../shared/theme';
 import { AppNotification } from '../../../shared/types/domain';
 import { useSession } from '../../../app/session/SessionContext';
 import type { RootScreenProps } from '../../../app/navigation/types';
 import { useGetNotificationsQuery, useMarkAllReadMutation, useMarkReadMutation } from '../api/notificationApi';
+
+type TabKey = 'INBOX' | 'REMINDERS';
 
 function timeAgo(iso: string): string {
   const diffMin = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -34,12 +36,25 @@ function MarkAllReadButton() {
   return <Button label="Đọc hết" variant="ghost" onPress={() => markAllRead()} style={styles.headerBtn} />;
 }
 
-/** Passed to the stack's `headerRight` option (kept at module level so it is a stable component). */
 export const renderMarkAllRead = () => <MarkAllReadButton />;
+
+const IMPORTANT_LUNAR: { key: keyof SpecialReminderPrefs; title: string; sub: string; time: string }[] = [
+  { key: 'lunarFirst', title: 'Mùng 1 âm lịch', sub: '1 Âm lịch hàng tháng', time: '07:00' },
+  { key: 'lunarFull', title: 'Ngày Rằm', sub: '15 Âm lịch hàng tháng', time: '07:00' },
+];
+
+const TRADITIONAL_HOLIDAYS: { key: keyof SpecialReminderPrefs; title: string; sub: string; time: string }[] = [
+  { key: 'tet', title: 'Tết Nguyên Đán (Mùng 1–3)', sub: '01–03/01 Âm lịch', time: '07:00' },
+  { key: 'hungKing', title: 'Giỗ Tổ Hùng Vương', sub: '10/03 Âm lịch', time: '07:00' },
+  { key: 'vuLan', title: 'Lễ Vu Lan', sub: '15/07 Âm lịch', time: '07:00' },
+  { key: 'midAutumn', title: 'Tết Trung Thu', sub: '15/08 Âm lịch', time: '07:00' },
+  { key: 'kitchenGod', title: 'Ông Công Ông Táo', sub: '23/12 Âm lịch', time: '07:00' },
+];
 
 export function NotificationCenterScreen({ navigation }: RootScreenProps<'Notifications'>) {
   const { families, activeFamily, setActiveFamily } = useSession();
-  // new items arrive by STOMP (useNotificationSocket), which refetches this list
+  const { t, specialReminders, toggleSpecialReminder, setAllSpecialReminders } = usePreferences();
+  const [tab, setTab] = useState<TabKey>('INBOX');
   const { data, isLoading, isError, refetch, isFetching } = useGetNotificationsQuery();
   const [markRead] = useMarkReadMutation();
   const notifications = data?.items ?? [];
@@ -51,7 +66,6 @@ export function NotificationCenterScreen({ navigation }: RootScreenProps<'Notifi
     if (!n.eventId || !n.eventDate) {
       return;
     }
-    // the event screen reads the active family: switch to the notification's family if it is still ours
     if (n.familyId && n.familyId !== activeFamily?.id) {
       if (!families.some(f => f.id === n.familyId)) {
         return;
@@ -61,51 +75,147 @@ export function NotificationCenterScreen({ navigation }: RootScreenProps<'Notifi
     navigation.navigate('EventDetail', { eventId: n.eventId, date: n.eventDate });
   };
 
-  if (isLoading) {
+  if (isLoading && tab === 'INBOX') {
     return <LoadingState />;
   }
-  if (isError && !data) {
+  if (isError && !data && tab === 'INBOX') {
     return <ErrorState onRetry={refetch} />;
   }
 
   return (
-    <FlatList
-      style={styles.root}
-      refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => { refetch(); }} colors={[colors.accent]} />}
-      contentContainerStyle={notifications.length === 0 ? styles.emptyContent : styles.content}
-      data={notifications}
-      keyExtractor={n => n.id}
-      ItemSeparatorComponent={Separator}
-      ListEmptyComponent={
-        <EmptyState
-          icon={Bell}
-          title="Chưa có thông báo"
-          body="Khi sắp đến ngày giỗ, sinh nhật hay buổi họp mặt, nhắc nhở sẽ hiện ở đây."
-        />
-      }
-      renderItem={({ item }) => (
-        <Pressable
-          onPress={() => open(item)}
-          accessibilityRole="button"
-          accessibilityLabel={`${item.read ? '' : 'Chưa đọc. '}${item.title}. ${item.body}`}
-          style={({ pressed }) => [styles.item, !item.read && styles.unread, pressed && styles.pressed]}
-        >
-          <View style={[styles.icon, !item.read && styles.iconUnread]}>
-            <BellRing size={iconSize.md} color={item.read ? colors.textSecondary : colors.accent} />
-          </View>
-          <View style={styles.text}>
-            <AppText variant={item.read ? 'body' : 'bodyStrong'}>{item.title}</AppText>
-            <AppText variant="caption" color={colors.textSecondary}>
-              {item.body}
-            </AppText>
-            <AppText variant="caption" color={colors.textSecondary}>
-              {timeAgo(item.createdAt)}
-            </AppText>
-          </View>
-          {!item.read && <View style={styles.dot} />}
+    <View style={styles.root}>
+      <View style={styles.tabRow}>
+        <Pressable onPress={() => setTab('INBOX')} style={[styles.tabBtn, tab === 'INBOX' && styles.tabBtnActive]}>
+          <AppText style={[styles.tabText, tab === 'INBOX' && styles.tabTextActive]}>{t('notifTabInbox')}</AppText>
         </Pressable>
+        <Pressable onPress={() => setTab('REMINDERS')} style={[styles.tabBtn, tab === 'REMINDERS' && styles.tabBtnActive]}>
+          <AppText style={[styles.tabText, tab === 'REMINDERS' && styles.tabTextActive]}>
+            {t('notifTabSettings')}
+          </AppText>
+        </Pressable>
+      </View>
+
+      {tab === 'INBOX' ? (
+        <FlatList
+          style={styles.flex}
+          refreshControl={
+            <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => { refetch(); }} colors={[colors.primary]} />
+          }
+          contentContainerStyle={notifications.length === 0 ? styles.emptyContent : styles.content}
+          data={notifications}
+          keyExtractor={n => n.id}
+          ItemSeparatorComponent={Separator}
+          ListEmptyComponent={
+            <EmptyState
+              icon={Bell}
+              title={t('notifEmpty')}
+              body="Khi sắp đến ngày giỗ, sinh nhật hay buổi họp mặt, nhắc nhở sẽ hiện ở đây."
+            />
+          }
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() => open(item)}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.read ? '' : 'Chưa đọc. '}${item.title}. ${item.body}`}
+              style={({ pressed }) => [styles.item, !item.read && styles.unread, pressed && styles.pressed]}
+            >
+              <View style={[styles.icon, !item.read && styles.iconUnread]}>
+                {item.type === 'NEW_EVENT' ? (
+                  <CalendarPlus size={iconSize.md} color={item.read ? colors.textSecondary : colors.primary} />
+                ) : (
+                  <BellRing size={iconSize.md} color={item.read ? colors.textSecondary : colors.goldText} />
+                )}
+              </View>
+              <View style={styles.text}>
+                <AppText variant={item.read ? 'body' : 'bodyStrong'}>{item.title}</AppText>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {item.body}
+                </AppText>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {timeAgo(item.createdAt)}
+                </AppText>
+              </View>
+              {!item.read && <View style={styles.dot} />}
+            </Pressable>
+          )}
+        />
+      ) : (
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.bulkRow}>
+            <Pressable onPress={() => setAllSpecialReminders(false)} style={styles.bulkBtn}>
+              <EyeOff size={15} color={colors.textSecondary} />
+              <AppText variant="caption" color={colors.textSecondary}>
+                {t('notifDisableAll')}
+              </AppText>
+            </Pressable>
+            <Pressable onPress={() => setAllSpecialReminders(true)} style={styles.bulkBtn}>
+              <CheckCheck size={15} color={colors.primary} />
+              <AppText variant="caption" color={colors.primary}>
+                {t('notifEnableAll')}
+              </AppText>
+            </Pressable>
+          </View>
+
+          <AppText style={styles.sectionKicker}>{t('notifImportantLunar')}</AppText>
+          {IMPORTANT_LUNAR.map(item => (
+            <ReminderToggleRow
+              key={item.key}
+              title={item.title}
+              sub={item.sub}
+              time={item.time}
+              value={specialReminders[item.key]}
+              onToggle={() => toggleSpecialReminder(item.key)}
+            />
+          ))}
+
+          <AppText style={[styles.sectionKicker, styles.sectionSpaced]}>{t('notifTraditional')}</AppText>
+          {TRADITIONAL_HOLIDAYS.map(item => (
+            <ReminderToggleRow
+              key={item.key}
+              title={item.title}
+              sub={item.sub}
+              time={item.time}
+              value={specialReminders[item.key]}
+              onToggle={() => toggleSpecialReminder(item.key)}
+            />
+          ))}
+        </ScrollView>
       )}
-    />
+    </View>
+  );
+}
+
+function ReminderToggleRow({
+  title,
+  sub,
+  time,
+  value,
+  onToggle,
+}: {
+  title: string;
+  sub: string;
+  time: string;
+  value: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <View style={styles.remRow}>
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">{title}</AppText>
+        <AppText variant="caption" color={colors.textSecondary}>
+          ({sub})
+        </AppText>
+        <View style={styles.timeBadge}>
+          <AppText style={styles.timeText}>{time}</AppText>
+        </View>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onToggle}
+        trackColor={{ false: colors.border, true: colors.primary }}
+        thumbColor={value ? colors.textOnPrimary : colors.textSecondary}
+      />
+    </View>
   );
 }
 
@@ -115,7 +225,24 @@ function Separator() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg },
+  flex: { flex: 1 },
+  tabRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingHorizontal: spacing.lg,
+  },
+  tabBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabBtnActive: { borderBottomColor: colors.primary },
+  tabText: { fontFamily: fonts.sansMedium, fontSize: 15, color: colors.textSecondary },
+  tabTextActive: { fontFamily: fonts.sansSemiBold, color: colors.primary },
+  content: { padding: spacing.lg, gap: spacing.sm },
   emptyContent: { flexGrow: 1 },
   headerBtn: { minHeight: 40, paddingHorizontal: spacing.sm },
   item: {
@@ -127,7 +254,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  unread: { borderColor: colors.highlight, backgroundColor: colors.highlightSoft },
+  unread: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   pressed: { opacity: 0.75 },
   icon: {
     width: 44,
@@ -139,6 +266,29 @@ const styles = StyleSheet.create({
   },
   iconUnread: { backgroundColor: colors.surface },
   text: { flex: 1, gap: 2 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent, marginTop: 6 },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary, marginTop: 6 },
   separator: { height: spacing.sm },
+  bulkRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.lg, paddingBottom: spacing.xs },
+  bulkBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  sectionKicker: { fontFamily: fonts.sansSemiBold, fontSize: 12, letterSpacing: 1.2, color: colors.primary },
+  sectionSpaced: { marginTop: spacing.md },
+  remRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  timeBadge: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceSunken,
+  },
+  timeText: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.textSecondary },
 });

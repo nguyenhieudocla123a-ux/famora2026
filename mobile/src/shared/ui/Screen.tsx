@@ -9,7 +9,7 @@ import {
   StyleProp,
 } from 'react-native';
 import { Edge, SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from '../theme';
+import { spacing, usePreferences } from '../theme';
 
 interface ScreenProps {
   children: React.ReactNode;
@@ -20,8 +20,9 @@ interface ScreenProps {
   footer?: React.ReactNode;
 }
 
-/** Page wrapper: cream background, safe areas, keyboard avoidance, one horizontal gutter. */
+/** Page wrapper: theme background, safe areas, keyboard avoidance, one horizontal gutter. */
 export function Screen({ children, scroll = true, edges = [], contentStyle, footer }: ScreenProps) {
+  const { palette } = usePreferences();
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={[styles.content, contentStyle]}
@@ -34,20 +35,24 @@ export function Screen({ children, scroll = true, edges = [], contentStyle, foot
     <View style={[styles.content, styles.fill, contentStyle]}>{children}</View>
   );
   return (
-    <SafeAreaView style={styles.root} edges={edges}>
+    <SafeAreaView style={[styles.root, { backgroundColor: palette.background }]} edges={edges}>
       <KeyboardAvoidingView
         style={styles.fill}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {body}
-        {footer && <View style={styles.footer}>{footer}</View>}
+        {footer && (
+          <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
+            {footer}
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1 },
   fill: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
   footer: {
@@ -55,7 +60,5 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.background,
   },
 });

@@ -1,7 +1,11 @@
-export { colors } from './colors';
+export { colors, darkColors, lightColors } from './colors';
+export type { ColorToken, ThemeColors } from './colors';
 export { fonts, typography } from './typography';
 export type { TypographyVariant } from './typography';
 export { spacing, radius, touch, iconSize, shadow } from './spacing';
 export { eventTypeStyles, eventTypeOrder } from './eventTypes';
 export { moods, moodOf } from './moods';
 export type { DayMood, MoodStyle } from './moods';
+export { PreferencesProvider, usePreferences } from './preferences';
+export type { FontScale, SpecialReminderPrefs, ThemeMode, WeekStart } from './preferences';
+export type { AppLanguage, TranslationKey } from './i18n';

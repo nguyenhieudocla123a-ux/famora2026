@@ -9,20 +9,7 @@ import { SessionProvider } from './src/app/session/SessionContext';
 import { RootNavigator } from './src/app/navigation/RootNavigator';
 import { bootstrap, sessionExpired } from './src/features/auth/authSlice';
 import { apiClient } from './src/shared/api/client';
-import { colors } from './src/shared/theme';
-
-const navigationTheme: Theme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: colors.accent,
-    background: colors.background,
-    card: colors.background,
-    text: colors.text,
-    border: colors.border,
-    notification: colors.accent,
-  },
-};
+import { PreferencesProvider, usePreferences } from './src/shared/theme';
 
 /** Starts the session once: restore it from the secure store, and listen for it expiring. */
 function SessionBoot() {
@@ -34,18 +21,41 @@ function SessionBoot() {
   return null;
 }
 
+function AppShell() {
+  const { themeMode, palette } = usePreferences();
+  const theme: Theme = {
+    ...DefaultTheme,
+    colors: {
+      ...DefaultTheme.colors,
+      primary: palette.primary,
+      background: palette.background,
+      card: palette.background,
+      text: palette.text,
+      border: palette.border,
+      notification: palette.primary,
+    },
+  };
+  return (
+    <>
+      <StatusBar barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
+      <SessionBoot />
+      <SessionProvider>
+        <NavigationContainer theme={theme}>
+          <RootNavigator />
+        </NavigationContainer>
+      </SessionProvider>
+    </>
+  );
+}
+
 function App() {
   return (
     <Provider store={store}>
       <GestureHandlerRootView style={styles.root}>
         <SafeAreaProvider>
-          <StatusBar barStyle="dark-content" />
-          <SessionBoot />
-          <SessionProvider>
-            <NavigationContainer theme={navigationTheme}>
-              <RootNavigator />
-            </NavigationContainer>
-          </SessionProvider>
+          <PreferencesProvider>
+            <AppShell />
+          </PreferencesProvider>
         </SafeAreaProvider>
       </GestureHandlerRootView>
     </Provider>
