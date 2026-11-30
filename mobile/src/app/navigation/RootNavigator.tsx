@@ -12,6 +12,8 @@ import { InviteMemberScreen } from '../../features/family/screens/InviteMemberSc
 import { AddPersonScreen } from '../../features/family/screens/AddPersonScreen';
 import { EventDetailScreen } from '../../features/calendar/screens/EventDetailScreen';
 import { CreateEventScreen } from '../../features/calendar/screens/CreateEventScreen';
+import { RitualDetailScreen } from '../../features/utilities/screens/RitualDetailScreen';
+import { HolidayDetailScreen } from '../../features/utilities/screens/HolidayDetailScreen';
 import { NotificationCenterScreen, renderMarkAllRead } from '../../features/notification/screens/NotificationCenterScreen';
 import { SettingsScreen } from '../../features/profile/screens/SettingsScreen';
 import { EditProfileScreen } from '../../features/profile/screens/EditProfileScreen';
@@ -65,6 +67,8 @@ export function RootNavigator() {
           <Stack.Screen name="AddPerson" component={AddPersonScreen} options={{ title: 'Thêm người thân' }} />
           <Stack.Screen name="EventDetail" component={EventDetailScreen} options={{ title: 'Chi tiết sự kiện' }} />
           <Stack.Screen name="CreateEvent" component={CreateEventScreen} options={{ title: 'Thêm sự kiện' }} />
+          <Stack.Screen name="RitualDetail" component={RitualDetailScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="HolidayDetail" component={HolidayDetailScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Notifications" component={NotificationCenterScreen} options={{ title: 'Thông báo', headerRight: renderMarkAllRead }} />
           <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Cài đặt' }} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Thông tin cá nhân' }} />

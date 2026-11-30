@@ -1,19 +1,24 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Bell,
+  BookOpenText,
   CalendarDays,
   CalendarPlus,
   ChevronRight,
+  CloudSun,
+  Droplets,
   Flame,
   Heart,
+  MapPin,
   Moon,
   Sparkles,
   Sun,
   Users,
   Volume2,
   VolumeX,
+  Wind,
   type LucideIcon,
 } from 'lucide-react-native';
 import { AppText, Avatar, Card, Divider } from '../../../shared/ui';
@@ -45,6 +50,7 @@ import { WelcomeCard } from '../components/WelcomeCard';
 import { EventRow } from '../../calendar/components/EventRow';
 import { TearOffSheet, SheetDay } from '../components/TearOffSheet';
 import { FamilyHero } from '../components/FamilyHero';
+import { getMyLocationWeather, type WeatherSummary } from '../../utilities/api/weatherApi';
 
 function hourVn(): number {
   return new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
@@ -110,6 +116,21 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   // lunar dates come from the server, for the month on the sheet and the next one
   const [sheetDate, setSheetDate] = useState(today);
   const { lunarOf } = useLunarDays(sheetDate);
+  const [myWeather, setMyWeather] = useState<WeatherSummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getMyLocationWeather(false)
+      .then(res => {
+        if (active) setMyWeather(res);
+      })
+      .catch(() => {
+        // Weather is optional on Home; ignore offline failure
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const getDay = useCallback(
     (date: IsoDate): SheetDay => ({
@@ -231,6 +252,35 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
           </>
         )}
 
+        {myWeather ? (
+          <Appear index={3}>
+            <PressScale onPress={() => navigation.navigate('Utilities', { section: 'WEATHER' })}>
+              <Card style={{ ...styles.weatherHomeCard, borderColor: palette.borderStrong }}>
+                <View style={styles.weatherHomeLeft}>
+                  <View style={styles.weatherAddrRow}>
+                    <MapPin size={14} color={palette.primary} />
+                    <AppText variant="label" color={palette.primary} numberOfLines={1} style={styles.flex}>
+                      {myWeather.city.addressDetail ?? myWeather.city.name}
+                    </AppText>
+                  </View>
+                  <AppText variant="caption" color={palette.textSecondary} numberOfLines={1}>
+                    {myWeather.label} · Độ ẩm {myWeather.humidity}% · Gió {myWeather.windSpeed} km/h
+                  </AppText>
+                </View>
+                <View style={styles.weatherHomeRight}>
+                  <AppText style={[styles.weatherHomeTemp, { color: palette.primary }]}>
+                    {myWeather.currentTemp}°
+                  </AppText>
+                  <View style={styles.weatherMiniIcons}>
+                    <Droplets size={12} color={palette.textSecondary} />
+                    <Wind size={12} color={palette.textSecondary} />
+                  </View>
+                </View>
+              </Card>
+            </PressScale>
+          </Appear>
+        ) : null}
+
         <Appear index={3} style={styles.sectionHead}>
           <View style={styles.flex}>
             <AppText variant="title" accessibilityRole="header">
@@ -300,6 +350,41 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
               ))
             )}
           </Card>
+        </Appear>
+
+        <Appear index={8} style={styles.sectionHead}>
+          <AppText variant="title" accessibilityRole="header" style={styles.flex}>
+            Cẩm nang & Tiện ích
+          </AppText>
+        </Appear>
+        <Appear index={9} style={styles.utilityRow}>
+          <PressScale
+            style={[styles.utilityCard, { backgroundColor: palette.surface, borderColor: palette.border }]}
+            onPress={() => navigation.navigate('Utilities', { section: 'WEATHER' })}
+          >
+            <CloudSun size={20} color={palette.primary} />
+            <AppText variant="label" numberOfLines={1}>
+              Thời tiết
+            </AppText>
+          </PressScale>
+          <PressScale
+            style={[styles.utilityCard, { backgroundColor: palette.surface, borderColor: palette.border }]}
+            onPress={() => navigation.navigate('Utilities', { section: 'RITUALS' })}
+          >
+            <BookOpenText size={20} color={palette.primary} />
+            <AppText variant="label" numberOfLines={1}>
+              Văn khấn
+            </AppText>
+          </PressScale>
+          <PressScale
+            style={[styles.utilityCard, { backgroundColor: palette.surface, borderColor: palette.border }]}
+            onPress={() => navigation.navigate('Calendar', { tab: 'HOLIDAYS' })}
+          >
+            <Sparkles size={20} color={palette.primary} />
+            <AppText variant="label" numberOfLines={1}>
+              Ngày lễ
+            </AppText>
+          </PressScale>
         </Appear>
       </ScrollView>
     </View>
@@ -543,4 +628,25 @@ const styles = StyleSheet.create({
   countLbl: { fontFamily: fonts.sansMedium, fontSize: 11, color: colors.text },
   list: { paddingVertical: spacing.xs },
   empty: { paddingVertical: spacing.md },
+  utilityRow: { flexDirection: 'row', gap: spacing.sm },
+  utilityCard: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+  },
+  weatherHomeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  weatherHomeLeft: { flex: 1, gap: 4 },
+  weatherAddrRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  weatherHomeRight: { alignItems: 'flex-end', gap: 2 },
+  weatherHomeTemp: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32 },
+  weatherMiniIcons: { flexDirection: 'row', gap: 6 },
 });

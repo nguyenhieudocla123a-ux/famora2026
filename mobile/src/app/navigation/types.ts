@@ -1,12 +1,13 @@
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps, NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { IsoDate } from '../../shared/types/domain';
+import type { EventType, IsoDate } from '../../shared/types/domain';
 
 export type MainTabParamList = {
   Home: undefined;
-  Calendar: { date?: IsoDate } | undefined;
+  Calendar: { date?: IsoDate; tab?: 'MONTH' | 'UPCOMING' | 'HOLIDAYS' } | undefined;
   Families: undefined;
+  Utilities: { section?: 'WEATHER' | 'RITUALS' } | undefined;
   Profile: undefined;
 };
 
@@ -23,7 +24,9 @@ export type RootStackParamList = {
   InviteMember: { familyId: string };
   EventDetail: { eventId: string; date: IsoDate };
   /** With eventId: edit that event instead of creating one. */
-  CreateEvent: { date?: IsoDate; eventId?: string } | undefined;
+  CreateEvent: { date?: IsoDate; eventId?: string; title?: string; type?: EventType } | undefined;
+  RitualDetail: { ritualId: string };
+  HolidayDetail: { holidayKey: string; solarDate?: IsoDate; lunarLabel?: string; daysAway?: number };
   Notifications: undefined;
   Settings: undefined;
   EditProfile: undefined;

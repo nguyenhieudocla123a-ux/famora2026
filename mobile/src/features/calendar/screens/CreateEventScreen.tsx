@@ -69,6 +69,8 @@ export function CreateEventScreen({
   const familyId = activeFamily?.id ?? '';
   const editId = route.params?.eventId;
   const initial = parseIso(route.params?.date ?? todayVn());
+  const prefillTitle = route.params?.title ?? '';
+  const prefillType = route.params?.type ?? 'FAMILY_EVENT';
   const { data: persons = [] } = useGetPersonsQuery(familyId, {
     skip: !familyId,
   });
@@ -86,14 +88,14 @@ export function CreateEventScreen({
     useForm<CreateEventForm>({
       resolver: zodResolver(createEventSchema),
       defaultValues: {
-        title: '',
-        type: 'FAMILY_EVENT',
+        title: prefillTitle,
+        type: prefillType,
         calendarType: 'SOLAR',
         day: initial.d,
         month: initial.m,
         year: initial.y,
         leapMonth: false,
-        yearly: false,
+        yearly: YEARLY_BY_DEFAULT.includes(prefillType),
         startTime: '',
         location: '',
         description: '',

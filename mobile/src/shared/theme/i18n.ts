@@ -4,6 +4,7 @@ const vi = {
   tabHome: 'Trang chủ',
   tabCalendar: 'Lịch',
   tabFamilies: 'Gia đình',
+  tabUtilities: 'Tiện ích',
   tabProfile: 'Cá nhân',
 
   calendarMonthTitle: 'Tháng',
@@ -52,6 +53,7 @@ const en: Record<TranslationKey, string> = {
   tabHome: 'Home',
   tabCalendar: 'Calendar',
   tabFamilies: 'Family',
+  tabUtilities: 'Utilities',
   tabProfile: 'Profile',
 
   calendarMonthTitle: 'Month',

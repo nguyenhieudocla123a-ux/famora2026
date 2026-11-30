@@ -8,7 +8,12 @@ export const store = configureStore({
     auth: authReducer,
     [baseApi.reducerPath]: baseApi.reducer,
   },
-  middleware: getDefault => getDefault().concat(baseApi.middleware),
+  middleware: getDefault =>
+    getDefault({
+      // RTK Query stores plain JSON calendar grids; skip walking that cache in dev so UI stays snappy
+      serializableCheck: { ignoredPaths: [baseApi.reducerPath] },
+      immutableCheck: { ignoredPaths: [baseApi.reducerPath] },
+    }).concat(baseApi.middleware),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

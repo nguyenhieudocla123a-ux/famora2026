@@ -33,3 +33,48 @@ export function canChiMonth(lunarMonth: number, lunarYear: number): string {
 export function canChiYear(lunarYear: number): string {
   return `${CAN[(lunarYear + 6) % 10]} ${CHI[(lunarYear + 8) % 12]}`;
 }
+
+export interface ZodiacHour {
+  chi: string;
+  range: string;
+  auspicious: boolean;
+}
+
+const HOUR_RANGES = [
+  '23-1',
+  '1-3',
+  '3-5',
+  '5-7',
+  '7-9',
+  '9-11',
+  '11-13',
+  '13-15',
+  '15-17',
+  '17-19',
+  '19-21',
+  '21-23',
+];
+
+/**
+ * Classic Ngọc Hạp Thông Thư table: auspicious hours (Giờ Hoàng Đạo)
+ * keyed by the day's Địa Chi index (0 = Tý .. 11 = Hợi), paired mod 6.
+ */
+const AUSPICIOUS_BY_DAY_CHI_MOD6: ReadonlyArray<ReadonlySet<number>> = [
+  new Set([0, 1, 3, 6, 8, 9]), // Tý / Ngọ
+  new Set([2, 3, 5, 8, 10, 11]), // Sửu / Mùi
+  new Set([0, 1, 4, 5, 7, 10]), // Dần / Thân
+  new Set([0, 2, 3, 6, 7, 9]), // Mão / Dậu
+  new Set([2, 4, 5, 8, 9, 11]), // Thìn / Tuất
+  new Set([1, 4, 6, 7, 10, 11]), // Tỵ / Hợi
+];
+
+export function auspiciousHours(iso: IsoDate): ZodiacHour[] {
+  const jd = julianDay(iso);
+  const dayChiIdx = (jd + 1) % 12;
+  const goodSet = AUSPICIOUS_BY_DAY_CHI_MOD6[dayChiIdx % 6];
+  return CHI.map((chi, idx) => ({
+    chi,
+    range: HOUR_RANGES[idx],
+    auspicious: goodSet.has(idx),
+  }));
+}

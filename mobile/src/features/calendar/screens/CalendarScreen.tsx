@@ -1,7 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, List, CalendarDays, Plus } from 'lucide-react-native';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  List,
+  CalendarDays,
+  Plus,
+  Search,
+  Sparkles,
+} from 'lucide-react-native';
 import { AppText, Card, Divider, EmptyState, LoadingState } from '../../../shared/ui';
 import { colors, fonts, moodOf, moods, radius, spacing, usePreferences } from '../../../shared/theme';
 import { Candle, FallingHearts } from '../../../shared/ui/family/Ambient';
@@ -18,8 +28,15 @@ import { useGetMonthQuery, useGetOccurrencesQuery, useGetUpcomingQuery } from '.
 import { CalendarMode, MonthGrid } from '../components/MonthGrid';
 import { useGetMySettingsQuery } from '../../profile/api/profileApi';
 import { EventRow } from '../components/EventRow';
+import {
+  findHolidayInfo,
+  holidayImageSource,
+  HOLIDAYS_CATALOG,
+  resolveHolidayTiming,
+} from '../../utilities/data/holidaysCatalog';
 
-type CalendarView = 'MONTH' | 'UPCOMING';
+type CalendarView = 'MONTH' | 'UPCOMING' | 'HOLIDAYS';
+type HolidayFilter = 'UPCOMING' | 'PAST' | 'ALL' | 'SOLAR' | 'LUNAR';
 
 const monthIndex = (y: number, m: number) => y * 12 + (m - 1);
 
@@ -34,8 +51,10 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
     return { y, m };
   });
   const [mode, setMode] = useState<CalendarMode>('SOLAR');
-  const [view, setView] = useState<CalendarView>('MONTH');
+  const [view, setView] = useState<CalendarView>(route.params?.tab ?? 'MONTH');
   const [expanded, setExpanded] = useState(false);
+  const [holidayQuery, setHolidayQuery] = useState('');
+  const [holidayFilter, setHolidayFilter] = useState<HolidayFilter>('UPCOMING');
 
   const preferredView = useGetMySettingsQuery().data?.calendarView;
   useEffect(() => {
@@ -43,6 +62,35 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
       setMode(preferredView);
     }
   }, [preferredView]);
+
+  useEffect(() => {
+    if (route.params?.tab) {
+      setView(route.params.tab);
+    }
+  }, [route.params?.tab]);
+
+  const filteredHolidays = useMemo(() => {
+    const q = holidayQuery.trim().toLowerCase();
+    const withTiming = HOLIDAYS_CATALOG.map(item => ({
+      item,
+      timing: resolveHolidayTiming(item, today),
+    })).filter(({ item, timing }) => {
+      if (holidayFilter === 'SOLAR' && item.lunar) return false;
+      if (holidayFilter === 'LUNAR' && !item.lunar) return false;
+      if (holidayFilter === 'PAST' && timing.daysSincePast === undefined) return false;
+      if (holidayFilter === 'UPCOMING' && timing.daysUntilNext === undefined) return false;
+      if (!q) return true;
+      return item.title.toLowerCase().includes(q) || item.summary.toLowerCase().includes(q);
+    });
+
+    if (holidayFilter === 'PAST') {
+      return withTiming.sort((a, b) => (a.timing.daysSincePast ?? 9999) - (b.timing.daysSincePast ?? 9999));
+    }
+    if (holidayFilter === 'UPCOMING' || holidayFilter === 'ALL') {
+      return withTiming.sort((a, b) => (a.timing.daysUntilNext ?? 9999) - (b.timing.daysUntilNext ?? 9999));
+    }
+    return withTiming;
+  }, [holidayFilter, holidayQuery, today]);
 
   useEffect(() => {
     const date = route.params?.date;
@@ -153,6 +201,37 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
           </View>
         </View>
 
+        <View style={[styles.viewBar, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
+          {(
+            [
+              { key: 'MONTH', label: 'Lịch tháng' },
+              { key: 'UPCOMING', label: 'Sắp tới' },
+              { key: 'HOLIDAYS', label: 'Ngày lễ' },
+            ] as const
+          ).map(item => {
+            const active = view === item.key;
+            return (
+              <Pressable
+                key={item.key}
+                onPress={() => {
+                  playSound('tap');
+                  setView(item.key);
+                }}
+                style={[styles.viewBarBtn, active && { backgroundColor: palette.primary }]}
+              >
+                <AppText
+                  style={[
+                    styles.viewBarLabel,
+                    { color: active ? palette.textOnPrimary : palette.textSecondary },
+                  ]}
+                >
+                  {item.label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+
         {view === 'MONTH' ? (
           <>
             {monthQuery.isLoading ? (
@@ -228,14 +307,32 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
                 </View>
 
                 <View style={styles.dayList}>
-                  {selectedHolidays.map(h => (
-                    <View key={h.name} style={styles.holidayRow}>
-                      <View style={[styles.holidayDot, { backgroundColor: colors.primary }]} />
-                      <AppText variant="bodyStrong" color={colors.primary}>
-                        {h.name}
-                      </AppText>
-                    </View>
-                  ))}
+                  {selectedHolidays.map(h => {
+                    const info = findHolidayInfo(h.name);
+                    return (
+                      <Pressable
+                        key={h.name}
+                        onPress={() => {
+                          if (!info) return;
+                          playSound('tap');
+                          navigation.navigate('HolidayDetail', {
+                            holidayKey: info.key,
+                            solarDate: selected,
+                            lunarLabel: selectedLunar
+                              ? `${formatLunar(selectedLunar)}, ${canChiYear(selectedLunar.year)}`
+                              : undefined,
+                          });
+                        }}
+                        style={styles.holidayRow}
+                      >
+                        <View style={[styles.holidayDot, { backgroundColor: colors.primary }]} />
+                        <AppText variant="bodyStrong" color={colors.primary} style={styles.flex}>
+                          {h.name}
+                        </AppText>
+                        {info ? <ChevronRight size={16} color={colors.primary} /> : null}
+                      </Pressable>
+                    );
+                  })}
                   {dayEvents.length === 0 && selectedHolidays.length === 0 ? (
                     <AppText variant="body" color={colors.textSecondary} style={styles.noEvents}>
                       {t('calendarNoEvents')}
@@ -252,6 +349,145 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
               </View>
             )}
           </>
+        ) : view === 'HOLIDAYS' ? (
+          <View style={styles.holidayExploreWrap}>
+            <View style={[styles.searchBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+              <Search size={17} color={palette.textSecondary} />
+              <TextInput
+                value={holidayQuery}
+                onChangeText={setHolidayQuery}
+                placeholder="Tìm ngày lễ, sự kiện truyền thống..."
+                placeholderTextColor={palette.placeholder}
+                style={[styles.searchInput, { color: palette.text }]}
+              />
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+              {(
+                [
+                  { key: 'UPCOMING', label: 'Sắp tới' },
+                  { key: 'PAST', label: 'Đã qua' },
+                  { key: 'ALL', label: 'Tất cả' },
+                  { key: 'SOLAR', label: 'Dương lịch' },
+                  { key: 'LUNAR', label: 'Âm lịch' },
+                ] as const
+              ).map(f => {
+                const active = holidayFilter === f.key;
+                return (
+                  <Pressable
+                    key={f.key}
+                    onPress={() => {
+                      playSound('tap');
+                      setHolidayFilter(f.key);
+                    }}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: active ? palette.primarySoft : palette.surface,
+                        borderColor: active ? palette.primary : palette.border,
+                      },
+                    ]}
+                  >
+                    <AppText
+                      style={[
+                        styles.filterLabel,
+                        { color: active ? palette.primary : palette.textSecondary },
+                      ]}
+                    >
+                      {f.label}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.holidayCards}>
+              {filteredHolidays.map(({ item, timing }) => {
+                const isPastView = holidayFilter === 'PAST';
+                const targetDate = isPastView ? timing.nextDate ?? timing.lastPastDate : timing.nextDate;
+                const badgeText = isPastView
+                  ? `Đã qua ${timing.daysSincePast ?? 0} ngày`
+                  : timing.daysUntilNext === 0
+                    ? 'Hôm nay'
+                    : typeof timing.daysUntilNext === 'number'
+                      ? `Còn ${timing.daysUntilNext} ngày`
+                      : `${item.day}/${item.month}`;
+                const displayDate = isPastView ? timing.lastPastDate : timing.nextDate;
+
+                return (
+                  <PressScale
+                    key={item.key}
+                    onPress={() => {
+                      playSound('tap');
+                      navigation.navigate('HolidayDetail', {
+                        holidayKey: item.key,
+                        solarDate: timing.nextDate,
+                        daysAway: timing.daysUntilNext,
+                      });
+                    }}
+                  >
+                    <Card style={{ ...styles.holidayCard, borderColor: palette.border }}>
+                      <View style={[styles.holidayThumbBox, { backgroundColor: palette.primarySoft }]}>
+                        {item.images[0] ? (
+                          <Image source={holidayImageSource(item.images[0])} style={styles.holidayThumb} resizeMode="cover" />
+                        ) : (
+                          <Sparkles size={20} color={palette.primary} />
+                        )}
+                      </View>
+                      <View style={styles.holidayMeta}>
+                        <View style={styles.holidayTitleRow}>
+                          <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
+                            {item.title}
+                          </AppText>
+                          <View
+                            style={[
+                              styles.calTag,
+                              { backgroundColor: isPastView ? palette.surfaceSunken : palette.primarySoft },
+                            ]}
+                          >
+                            <AppText
+                              style={[
+                                styles.calTagText,
+                                { color: isPastView ? palette.textSecondary : palette.primary },
+                              ]}
+                            >
+                              {badgeText}
+                            </AppText>
+                          </View>
+                        </View>
+                        <AppText variant="caption" color={palette.textSecondary} numberOfLines={2}>
+                          {item.summary}
+                        </AppText>
+                        <View style={styles.holidayFootRow}>
+                          <AppText style={[styles.holidayDateMeta, { color: palette.textSecondary }]}>
+                            {displayDate ? formatDayMonth(displayDate) : `${item.day}/${item.month}`}
+                            {item.lunar ? ' · Âm lịch' : ''}
+                          </AppText>
+                          {targetDate ? (
+                            <Pressable
+                              onPress={e => {
+                                e.stopPropagation();
+                                playSound('tap');
+                                navigation.navigate('CreateEvent', {
+                                  date: targetDate,
+                                  title: item.title,
+                                  type: 'HOLIDAY',
+                                });
+                              }}
+                              style={[styles.remindMiniBtn, { borderColor: palette.borderStrong }]}
+                            >
+                              <Plus size={12} color={palette.primary} />
+                              <AppText style={[styles.remindMiniText, { color: palette.primary }]}>Nhắc</AppText>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      </View>
+                    </Card>
+                  </PressScale>
+                );
+              })}
+            </View>
+          </View>
         ) : upcomingEvents.length === 0 ? (
           <Card>
             <EmptyState
@@ -336,4 +572,63 @@ const styles = StyleSheet.create({
   holidayRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   holidayDot: { width: 8, height: 8, borderRadius: 4 },
   noEvents: { paddingVertical: spacing.md },
+  viewBar: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  viewBarBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+  },
+  viewBarLabel: { fontFamily: fonts.sansSemiBold, fontSize: 13 },
+  holidayExploreWrap: { gap: spacing.sm },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+  },
+  searchInput: { flex: 1, fontFamily: fonts.sans, fontSize: 14, padding: 0 },
+  filterRow: { flexDirection: 'row', gap: spacing.xs },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  filterLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12 },
+  holidayCards: { gap: spacing.sm },
+  holidayCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  holidayThumbBox: {
+    width: 68,
+    height: 68,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  holidayThumb: { width: '100%', height: '100%' },
+  holidayMeta: { flex: 1, gap: 4 },
+  holidayTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  calTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
+  calTagText: { fontFamily: fonts.sansSemiBold, fontSize: 11 },
+  holidayFootRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  holidayDateMeta: { fontFamily: fonts.sansMedium, fontSize: 11 },
+  remindMiniBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  remindMiniText: { fontFamily: fonts.sansSemiBold, fontSize: 11 },
 });

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CalendarDays, House, type LucideIcon, UserRound, Users } from 'lucide-react-native';
+import { CalendarDays, Compass, House, type LucideIcon, UserRound, Users } from 'lucide-react-native';
 import { AppText } from '../../shared/ui';
 import { colors, fonts, radius, spacing, usePreferences } from '../../shared/theme';
 import { playSound } from '../../shared/sound/soundEngine';
@@ -11,6 +11,7 @@ import { todayVn } from '../../shared/utils/date';
 import { HomeScreen } from '../../features/home/screens/HomeScreen';
 import { CalendarScreen } from '../../features/calendar/screens/CalendarScreen';
 import { FamilyListScreen } from '../../features/family/screens/FamilyListScreen';
+import { UtilitiesScreen } from '../../features/utilities/screens/UtilitiesScreen';
 import { ProfileScreen } from '../../features/profile/screens/ProfileScreen';
 import type { MainTabParamList } from './types';
 
@@ -20,13 +21,15 @@ const TAB_ICONS: Record<keyof MainTabParamList, LucideIcon> = {
   Home: House,
   Calendar: CalendarDays,
   Families: Users,
+  Utilities: Compass,
   Profile: UserRound,
 };
 
-const TAB_LABEL_KEYS: Record<keyof MainTabParamList, 'tabHome' | 'tabCalendar' | 'tabFamilies' | 'tabProfile'> = {
+const TAB_LABEL_KEYS: Record<keyof MainTabParamList, 'tabHome' | 'tabCalendar' | 'tabFamilies' | 'tabUtilities' | 'tabProfile'> = {
   Home: 'tabHome',
   Calendar: 'tabCalendar',
   Families: 'tabFamilies',
+  Utilities: 'tabUtilities',
   Profile: 'tabProfile',
 };
 
@@ -152,6 +155,7 @@ export function MainTabs() {
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Calendar" component={CalendarScreen} />
       <Tab.Screen name="Families" component={FamilyListScreen} />
+      <Tab.Screen name="Utilities" component={UtilitiesScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );

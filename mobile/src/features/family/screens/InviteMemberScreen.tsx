@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
-import { KeyRound, Share2, XCircle } from 'lucide-react-native';
+import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Check, Copy, KeyRound, Share2, XCircle } from 'lucide-react-native';
 import { AppText, Button, Card, Divider, ErrorState, LoadingState, Screen, SectionHeader, Segmented } from '../../../shared/ui';
 import { colors, fonts, radius, spacing } from '../../../shared/theme';
 import { Invitation } from '../../../shared/types/domain';
 import { formatDate } from '../../../shared/utils/date';
+import { copyToClipboard } from '../../../shared/utils/clipboard';
+import { playSound } from '../../../shared/sound/soundEngine';
 import { runAction } from '../../../shared/api/runAction';
 import { useSession } from '../../../app/session/SessionContext';
 import type { RootScreenProps } from '../../../app/navigation/types';
@@ -22,7 +24,15 @@ export function InviteMemberScreen({ route }: RootScreenProps<'InviteMember'>) {
   const [createInvitation] = useCreateInvitationMutation();
   const [revokeInvitation] = useRevokeInvitationMutation();
   const [creating, setCreating] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const isOwner = !!family && can.changeRoles(family.myRole);
+
+  const copyCode = async (inv: Invitation) => {
+    playSound('tap');
+    await copyToClipboard(inv.code);
+    setCopiedId(inv.id);
+    setTimeout(() => setCopiedId(prev => (prev === inv.id ? null : prev)), 2000);
+  };
 
   const create = async () => {
     setCreating(true);
@@ -56,29 +66,41 @@ export function InviteMemberScreen({ route }: RootScreenProps<'InviteMember'>) {
         Gửi mã cho người thân qua Zalo, Messenger hoặc tin nhắn. Họ nhập mã trong mục Gia đình để tham gia.
       </AppText>
 
-      {invitations.map(inv => (
-        <Card key={inv.id} tone="highlight" style={styles.codeCard}>
-          <AppText variant="label" color={colors.highlightText}>
-            Mã đang dùng
-          </AppText>
-          <AppText
-            style={styles.code}
-            color={colors.primary}
-            accessibilityLabel={`Mã mời ${inv.code.split('').join(' ')}`}
-            selectable
-          >
-            {inv.code}
-          </AppText>
-          <AppText variant="caption" color={colors.text}>
-            Vai trò khi vào: {inv.role === 'ADMIN' ? 'Quản trị' : 'Thành viên'} · Đã dùng {inv.usedCount}/{inv.maxUses} lượt · Hết hạn{' '}
-            {formatDate(inv.expiresAt)}
-          </AppText>
-          <View style={styles.actions}>
-            <Button label="Gửi mã" icon={Share2} onPress={() => share(inv)} style={styles.flex} />
-            <Button label="Thu hồi" icon={XCircle} variant="danger" onPress={() => revoke(inv)} />
-          </View>
-        </Card>
-      ))}
+      {invitations.map(inv => {
+        const copied = copiedId === inv.id;
+        return (
+          <Card key={inv.id} tone="highlight" style={styles.codeCard}>
+            <AppText variant="label" color={colors.highlightText}>
+              Mã đang dùng (chạm để sao chép)
+            </AppText>
+            <Pressable onPress={() => copyCode(inv)} accessibilityRole="button" accessibilityLabel={`Sao chép mã ${inv.code}`}>
+              <AppText
+                style={styles.code}
+                color={colors.primary}
+                accessibilityLabel={`Mã mời ${inv.code.split('').join(' ')}`}
+                selectable
+              >
+                {inv.code}
+              </AppText>
+            </Pressable>
+            <AppText variant="caption" color={colors.text}>
+              Vai trò khi vào: {inv.role === 'ADMIN' ? 'Quản trị' : 'Thành viên'} · Đã dùng {inv.usedCount}/{inv.maxUses} lượt · Hết hạn{' '}
+              {formatDate(inv.expiresAt)}
+            </AppText>
+            <View style={styles.actions}>
+              <Button
+                label={copied ? 'Đã chép' : 'Sao chép'}
+                icon={copied ? Check : Copy}
+                variant="secondary"
+                onPress={() => copyCode(inv)}
+                style={styles.flex}
+              />
+              <Button label="Gửi mã" icon={Share2} onPress={() => share(inv)} style={styles.flex} />
+              <Button label="Thu hồi" icon={XCircle} variant="danger" onPress={() => revoke(inv)} />
+            </View>
+          </Card>
+        );
+      })}
 
       <View style={styles.section}>
         <SectionHeader title="Tạo mã mới" icon={KeyRound} />

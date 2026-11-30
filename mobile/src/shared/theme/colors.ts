@@ -4,42 +4,42 @@
  * Text pairs are checked by __tests__/contrast.test.ts.
  */
 export const darkColors = {
-  background: '#1A0D10', // deep burgundy lacquer
-  surface: '#2B161B', // warm dark glass surface
-  surfaceSunken: '#221014',
-  border: '#4D2C33',
-  borderStrong: '#6E414A',
+  background: '#170C0F', // deep calm burgundy lacquer
+  surface: '#241418', // warm dark glass surface
+  surfaceSunken: '#1E1014',
+  border: '#3D2429',
+  borderStrong: '#5A3A40',
 
-  text: '#FAF2E8', // warm ivory
-  textSecondary: '#CBB8AD',
+  text: '#F7EFE6', // warm ivory
+  textSecondary: '#C5B2A8',
   /** Placeholder: clearly lighter than background yet softer than typed text. */
   placeholder: '#947E74',
-  textOnPrimary: '#1A0D10',
-  textInverse: '#1A0D10',
+  textOnPrimary: '#170C0F',
+  textInverse: '#170C0F',
 
-  primary: '#E5A93B', // antique gold leaf
-  primaryDeep: '#F7CE76',
-  primaryPressed: '#C98E26',
-  primarySoft: '#3D2B12',
-  sky: '#33191F',
-  roof: '#E86F64',
+  primary: '#C99D54', // soft champagne-bronze gold
+  primaryDeep: '#DFBA78',
+  primaryPressed: '#A8803F',
+  primarySoft: '#2E2216',
+  sky: '#2D171C',
+  roof: '#D97268',
 
   accent: '#8C4B06', // deep amber
   accentPressed: '#733D04',
-  accentSoft: '#3B2412',
-  accentText: '#F5B841',
+  accentSoft: '#342214',
+  accentText: '#D4A85C',
 
-  gold: '#E5A93B',
-  goldBright: '#F5C251',
-  goldSoft: '#3B2912',
-  goldText: '#F5C251',
+  gold: '#C99D54',
+  goldBright: '#DFBA78',
+  goldSoft: '#2E2216',
+  goldText: '#DEC084',
 
-  coral: '#F08A80',
-  leaf: '#6FD188',
+  coral: '#E58A80',
+  leaf: '#6BC482',
 
-  highlight: '#F08A80',
-  highlightSoft: '#3B2912',
-  highlightText: '#F5C251',
+  highlight: '#E58A80',
+  highlightSoft: '#2E2216',
+  highlightText: '#DEC084',
 
   ink: '#FAF2E8',
   inkRed: '#F08A80',
