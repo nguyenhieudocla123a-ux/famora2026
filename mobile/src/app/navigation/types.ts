@@ -5,7 +5,7 @@ import type { EventType, IsoDate } from '../../shared/types/domain';
 
 export type MainTabParamList = {
   Home: undefined;
-  Calendar: { date?: IsoDate; tab?: 'MONTH' | 'UPCOMING' | 'HOLIDAYS' } | undefined;
+  Calendar: { date?: IsoDate; tab?: 'MONTH' | 'UPCOMING' | 'HOLIDAYS'; scope?: 'FAMILY' | 'PERSONAL' } | undefined;
   Families: undefined;
   Utilities: { section?: 'WEATHER' | 'RITUALS' } | undefined;
   Profile: undefined;
@@ -22,9 +22,9 @@ export type RootStackParamList = {
   CreateFamily: { familyId?: string } | undefined;
   AddPerson: { familyId: string };
   InviteMember: { familyId: string };
-  EventDetail: { eventId: string; date: IsoDate };
+  EventDetail: { eventId: string; date: IsoDate; familyId?: string };
   /** With eventId: edit that event instead of creating one. */
-  CreateEvent: { date?: IsoDate; eventId?: string; title?: string; type?: EventType } | undefined;
+  CreateEvent: { date?: IsoDate; eventId?: string; familyId?: string; title?: string; type?: EventType } | undefined;
   RitualDetail: { ritualId: string };
   HolidayDetail: { holidayKey: string; solarDate?: IsoDate; lunarLabel?: string; daysAway?: number };
   Notifications: undefined;

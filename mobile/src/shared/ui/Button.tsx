@@ -66,9 +66,17 @@ export function Button({
         {loading ? (
           <ActivityIndicator color={p.fg} />
         ) : (
-          Icon && <Icon size={iconSize.md} color={p.fg} strokeWidth={2} />
+          Icon && <Icon size={iconSize.sm + 2} color={p.fg} strokeWidth={2} />
         )}
-        <AppText variant="bodyStrong" color={p.fg}>
+        <AppText
+          variant="label"
+          color={p.fg}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+          maxFontSizeMultiplier={1.15}
+          style={styles.label}
+        >
           {label}
         </AppText>
       </View>
@@ -78,14 +86,16 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: touch.minHeight + 4,
-    paddingHorizontal: spacing.xl,
+    minHeight: touch.minHeight,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
     borderRadius: radius.pill,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs + 2, flexShrink: 1 },
+  label: { flexShrink: 1, textAlign: 'center' },
   fullWidth: { alignSelf: 'stretch' },
   inactive: { opacity: 0.55 },
 });

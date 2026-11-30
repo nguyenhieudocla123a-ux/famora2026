@@ -2,7 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../../../shared/ui';
-import { colors, radius, spacing, touch } from '../../../shared/theme';
+import { radius, spacing, touch, usePreferences } from '../../../shared/theme';
 
 /** Google's "G" mark, as its sign-in branding asks: the four colours, on white. */
 function GoogleMark({ size = 20 }: { size?: number }) {
@@ -34,8 +34,9 @@ interface GoogleButtonProps {
   disabled?: boolean;
 }
 
-/** "Tiếp tục với Google": white, outlined, the G mark on the left, same height as the app's buttons. */
+/** "Tiếp tục với Google": outlined, the G mark on the left, same height as the app's buttons. */
 export function GoogleButton({ onPress, loading = false, disabled = false }: GoogleButtonProps) {
+  const { palette } = usePreferences();
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -44,16 +45,19 @@ export function GoogleButton({ onPress, loading = false, disabled = false }: Goo
       accessibilityRole="button"
       accessibilityLabel="Tiếp tục với Google"
       accessibilityState={{ disabled: inactive, busy: loading }}
-      android_ripple={{ color: colors.surfaceSunken }}
+      android_ripple={{ color: palette.surfaceSunken }}
       style={({ pressed }) => [
         styles.base,
-        { backgroundColor: pressed ? colors.surfaceSunken : colors.surface },
+        {
+          borderColor: palette.borderStrong,
+          backgroundColor: pressed ? palette.surfaceSunken : palette.surface,
+        },
         inactive && styles.inactive,
       ]}
     >
       <View style={styles.row}>
-        {loading ? <ActivityIndicator color={colors.text} /> : <GoogleMark />}
-        <AppText variant="bodyStrong" color={colors.text}>
+        {loading ? <ActivityIndicator color={palette.text} /> : <GoogleMark />}
+        <AppText variant="bodyStrong" color={palette.text}>
           Tiếp tục với Google
         </AppText>
       </View>
@@ -63,13 +67,14 @@ export function GoogleButton({ onPress, loading = false, disabled = false }: Goo
 
 /** A thin line with "hoặc" between the password form and the Google button. */
 export function OrDivider() {
+  const { palette } = usePreferences();
   return (
     <View style={styles.divider} accessible={false} importantForAccessibility="no-hide-descendants">
-      <View style={styles.line} />
-      <AppText variant="caption" color={colors.textSecondary}>
+      <View style={[styles.line, { backgroundColor: palette.borderStrong }]} />
+      <AppText variant="caption" color={palette.textSecondary}>
         hoặc
       </AppText>
-      <View style={styles.line} />
+      <View style={[styles.line, { backgroundColor: palette.borderStrong }]} />
     </View>
   );
 }
@@ -80,7 +85,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'stretch',
@@ -88,5 +92,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   inactive: { opacity: 0.6 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.borderStrong },
+  line: { flex: 1, height: StyleSheet.hairlineWidth },
 });

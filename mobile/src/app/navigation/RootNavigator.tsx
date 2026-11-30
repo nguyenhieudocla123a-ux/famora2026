@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { colors, fonts } from '../../shared/theme';
+import { fonts, usePreferences } from '../../shared/theme';
 import { useAppSelector } from '../store';
 import { SplashScreen } from '../../features/auth/screens/SplashScreen';
 import { LoginScreen } from '../../features/auth/screens/LoginScreen';
@@ -27,6 +27,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const SPLASH_MS = 1200;
 
 export function RootNavigator() {
+  const { palette } = usePreferences();
   const status = useAppSelector(s => s.auth.status);
   const [minSplash, setMinSplash] = useState(true);
 
@@ -42,12 +43,12 @@ export function RootNavigator() {
   return (
     <Stack.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: palette.background },
         headerShadowVisible: false,
-        headerTintColor: colors.primary,
-        headerTitleStyle: { fontFamily: fonts.heading, fontSize: 20, color: colors.text },
+        headerTintColor: palette.primary,
+        headerTitleStyle: { fontFamily: fonts.heading, fontSize: 20, color: palette.text },
         headerBackButtonDisplayMode: 'minimal',
-        contentStyle: { backgroundColor: colors.background },
+        contentStyle: { backgroundColor: palette.background },
       }}
     >
       {booting ? (

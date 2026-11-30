@@ -29,7 +29,7 @@ export function AppText({
 
   return (
     <Text
-      maxFontSizeMultiplier={1.6}
+      maxFontSizeMultiplier={1.2}
       style={[scaled, { color: color ?? palette.text }, align && { textAlign: align }, styles.base, style]}
       {...rest}
     />

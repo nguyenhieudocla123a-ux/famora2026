@@ -44,7 +44,7 @@ interface FamilyMemberRepository extends JpaRepository<FamilyMember, Long> {
                  where x.familyId = f.id and x.status = com.famora.family.MemberStatus.ACTIVE),
                 f.memberCanCreateEvents)
             from FamilyMember m, Family f
-            where f.id = m.familyId and f.deletedAt is null
+            where f.id = m.familyId and f.deletedAt is null and f.personal = false
               and m.userId = :userId and m.status = com.famora.family.MemberStatus.ACTIVE
             order by m.joinedAt
             """)

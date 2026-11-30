@@ -32,6 +32,8 @@ export function RitualDetailScreen({ navigation, route }: RootScreenProps<'Ritua
   }
 
   const preparedCount = ritual.offerings.filter(o => checkedIds[o.id]).length;
+  const totalCount = ritual.offerings.length;
+  const progressPct = totalCount > 0 ? Math.round((preparedCount / totalCount) * 100) : 0;
 
   const toggleOffering = (id: string) => {
     playSound('tap');
@@ -53,7 +55,17 @@ export function RitualDetailScreen({ navigation, route }: RootScreenProps<'Ritua
   return (
     <View style={[styles.root, { backgroundColor: palette.background }]}>
       <SkyBackground height={360 + insets.top} />
-      <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs, borderBottomColor: palette.border }]}>
+      <View
+        style={[
+          styles.topBar,
+          {
+            paddingTop: insets.top + spacing.xs,
+            paddingLeft: spacing.sm + insets.left,
+            paddingRight: spacing.sm + insets.right,
+            borderBottomColor: palette.border,
+          },
+        ]}
+      >
         <Pressable
           onPress={() => {
             playSound('tap');
@@ -141,7 +153,8 @@ export function RitualDetailScreen({ navigation, route }: RootScreenProps<'Ritua
               </View>
             </View>
 
-            <Card style={{ ...styles.prayerCard, borderColor: palette.borderStrong }}>
+            <Card style={{ ...styles.prayerCard, borderColor: palette.borderStrong, borderLeftColor: palette.primary }}>
+              <AppText style={[styles.scrollSeal, { color: palette.primary }]}>SỚ VĂN KHẤN TRUYỀN THỐNG</AppText>
               <AppText style={[styles.prayerText, { fontSize: fontScale, lineHeight: fontScale * 1.65 }]}>
                 {ritual.prayer}
               </AppText>
@@ -149,6 +162,20 @@ export function RitualDetailScreen({ navigation, route }: RootScreenProps<'Ritua
           </View>
         ) : (
           <View style={styles.sectionGap}>
+            <Card style={{ ...styles.progressCard, borderColor: palette.borderStrong }}>
+              <View style={styles.progressHead}>
+                <AppText variant="caption" color={palette.textSecondary}>
+                  Tiến độ chuẩn bị mâm lễ
+                </AppText>
+                <AppText variant="bodyStrong" color={palette.primary}>
+                  {preparedCount}/{totalCount} ({progressPct}%)
+                </AppText>
+              </View>
+              <View style={[styles.progressTrack, { backgroundColor: palette.surfaceSunken }]}>
+                <View style={[styles.progressFill, { width: `${progressPct}%`, backgroundColor: palette.primary }]} />
+              </View>
+            </Card>
+
             <AppText style={[styles.groupLabel, { color: palette.primary }]}>MÂM CỖ CẦN CHUẨN BỊ</AppText>
             <Card style={styles.checklistCard}>
               {ritual.offerings.map((off, idx) => {
@@ -224,8 +251,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
   },
-  prayerCard: { paddingVertical: spacing.lg },
+  prayerCard: { paddingVertical: spacing.lg, borderLeftWidth: 3 },
+  scrollSeal: { fontFamily: fonts.sansSemiBold, fontSize: 10, letterSpacing: 1.2, marginBottom: spacing.sm },
   prayerText: { fontFamily: fonts.sans },
+  progressCard: { gap: spacing.xs },
+  progressHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  progressTrack: { height: 7, borderRadius: 4, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 4 },
   groupLabel: { fontFamily: fonts.sansSemiBold, fontSize: 11, letterSpacing: 1.1, marginTop: spacing.xs },
   checklistCard: { gap: 0 },
   checkRow: {

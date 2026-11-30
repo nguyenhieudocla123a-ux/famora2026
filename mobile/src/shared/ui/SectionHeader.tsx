@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { colors, iconSize, spacing, touch } from '../theme';
+import { iconSize, spacing, touch, usePreferences } from '../theme';
 import { AppText } from './AppText';
 
 interface SectionHeaderProps {
@@ -12,11 +12,12 @@ interface SectionHeaderProps {
   onAction?: () => void;
 }
 
-export function SectionHeader({ title, icon: Icon, iconColor = colors.primary, actionLabel, onAction }: SectionHeaderProps) {
+export function SectionHeader({ title, icon: Icon, iconColor, actionLabel, onAction }: SectionHeaderProps) {
+  const { palette } = usePreferences();
   return (
     <View style={styles.row}>
       <View style={styles.title}>
-        {Icon && <Icon size={iconSize.md} color={iconColor} strokeWidth={2} />}
+        {Icon && <Icon size={iconSize.md} color={iconColor ?? palette.primary} strokeWidth={2} />}
         <AppText variant="title" accessibilityRole="header">
           {title}
         </AppText>
@@ -29,7 +30,7 @@ export function SectionHeader({ title, icon: Icon, iconColor = colors.primary, a
           hitSlop={touch.hitSlop}
           style={styles.action}
         >
-          <AppText variant="label" color={colors.accent}>
+          <AppText variant="label" color={palette.accentText}>
             {actionLabel}
           </AppText>
         </Pressable>

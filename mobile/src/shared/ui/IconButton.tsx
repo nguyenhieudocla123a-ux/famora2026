@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { colors, iconSize, radius, touch } from '../theme';
+import { iconSize, radius, touch, usePreferences } from '../theme';
 import { AppText } from './AppText';
 
 interface IconButtonProps {
@@ -18,10 +18,11 @@ export function IconButton({
   icon: Icon,
   label,
   onPress,
-  color = colors.primary,
+  color,
   badgeCount,
   disabled,
 }: IconButtonProps) {
+  const { palette } = usePreferences();
   const hasBadge = typeof badgeCount === 'number' && badgeCount > 0;
   return (
     <Pressable
@@ -31,12 +32,16 @@ export function IconButton({
       accessibilityLabel={hasBadge ? `${label}, ${badgeCount} chưa đọc` : label}
       accessibilityState={{ disabled: !!disabled }}
       hitSlop={touch.hitSlop}
-      style={({ pressed }) => [styles.base, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed }) => [
+        styles.base,
+        pressed && { backgroundColor: palette.surfaceSunken },
+        disabled && styles.disabled,
+      ]}
     >
-      <Icon size={iconSize.md} color={color} strokeWidth={2} />
+      <Icon size={iconSize.md} color={color ?? palette.primary} strokeWidth={2} />
       {hasBadge && (
-        <View style={styles.badge} importantForAccessibility="no-hide-descendants">
-          <AppText variant="caption" color={colors.textInverse} style={styles.badgeText}>
+        <View style={[styles.badge, { backgroundColor: palette.accent }]} importantForAccessibility="no-hide-descendants">
+          <AppText variant="caption" color={palette.textInverse} style={styles.badgeText}>
             {badgeCount > 9 ? '9+' : String(badgeCount)}
           </AppText>
         </View>
@@ -53,7 +58,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pressed: { backgroundColor: colors.surfaceSunken },
   disabled: { opacity: 0.4 },
   badge: {
     position: 'absolute',
@@ -63,7 +67,6 @@ const styles = StyleSheet.create({
     height: 20,
     paddingHorizontal: 4,
     borderRadius: radius.pill,
-    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },

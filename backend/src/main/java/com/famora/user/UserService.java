@@ -1,5 +1,10 @@
 package com.famora.user;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,6 +13,8 @@ import com.famora.auth.AuthService;
 import com.famora.auth.RefreshTokenService;
 import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
+import com.famora.family.FamilyAccessService;
+import com.famora.notification.realtime.RealtimeSyncRequested;
 
 @Service
 public class UserService {
@@ -15,11 +22,16 @@ public class UserService {
     private final UserRepository users;
     private final PasswordEncoder passwords;
     private final RefreshTokenService refreshTokens;
+    private final FamilyAccessService access;
+    private final ApplicationEventPublisher publisher;
 
-    public UserService(UserRepository users, PasswordEncoder passwords, RefreshTokenService refreshTokens) {
+    public UserService(UserRepository users, PasswordEncoder passwords, RefreshTokenService refreshTokens,
+            FamilyAccessService access, ApplicationEventPublisher publisher) {
         this.users = users;
         this.passwords = passwords;
         this.refreshTokens = refreshTokens;
+        this.access = access;
+        this.publisher = publisher;
     }
 
     @Transactional(readOnly = true)
@@ -30,7 +42,15 @@ public class UserService {
     @Transactional
     public UserResponse updateProfile(long userId, UpdateProfileRequest req) {
         User user = activeUser(userId);
-        user.updateProfile(req.fullName().trim(), req.dateOfBirth());
+        user.updateProfile(req.fullName().trim(), req.dateOfBirth(), req.avatarUrl());
+        users.saveAndFlush(user);
+
+        Set<Long> affectedUsers = new LinkedHashSet<>();
+        affectedUsers.add(userId);
+        for (Long familyId : access.activeFamilyIds(userId)) {
+            affectedUsers.addAll(access.activeUserIds(familyId));
+        }
+        publisher.publishEvent(new RealtimeSyncRequested(affectedUsers, List.of("Me", "Members")));
         return UserResponse.from(user);
     }
 

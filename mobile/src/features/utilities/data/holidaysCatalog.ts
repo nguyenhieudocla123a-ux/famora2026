@@ -78,6 +78,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Hoàng hôn đầu năm bên Hồ Hoàn Kiếm',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/1/1c/Hoan_Kiem.jpg',
+        caption: 'Tháp Rùa cổ kính ngày đầu xuân',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
     ],
     timeline: [
       { era: '31/12 tối', title: 'Đếm ngược chào năm mới', detail: 'Các gia đình cùng đón thời khắc 0 giờ ngày 1 tháng 1.' },
@@ -109,6 +114,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://live.staticflickr.com/5208/5364061519_c4a0105577_b.jpg',
         caption: 'Quà tặng và hoa chúc mừng ngày 14/2',
+        credit: 'Flickr · CC BY',
+      },
+      {
+        uri: 'https://live.staticflickr.com/1398/534403008_d2dc370a0c.jpg',
+        caption: 'Đóa hồng nhung ngọt ngào ngày Valentine',
         credit: 'Flickr · CC BY',
       },
     ],
@@ -144,6 +154,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Trang thiết bị và công tác khám chữa bệnh',
         credit: 'Flickr · CC BY',
       },
+      {
+        uri: 'https://live.staticflickr.com/3570/3786098177_8836fc1d53_b.jpg',
+        caption: 'Truyền thống tận tụy của ngành y',
+        credit: 'Flickr · CC BY',
+      },
     ],
     timeline: [
       { era: '27/02/1955', title: 'Thư Bác Hồ gửi ngành Y tế', detail: 'Khẳng định sứ mệnh cao quý “Lương y phải như từ mẫu”.' },
@@ -175,6 +190,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://live.staticflickr.com/8120/8700797881_884f9a21f0.jpg',
         caption: 'Lời chúc bình an, hạnh phúc gửi phái đẹp',
+        credit: 'Flickr · CC BY',
+      },
+      {
+        uri: 'https://live.staticflickr.com/65535/40713705043_4707770d9e_b.jpg',
+        caption: 'Bó hoa hồng dịu dàng tôn vinh phụ nữ',
         credit: 'Flickr · CC BY',
       },
     ],
@@ -210,6 +230,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Khí thế tuổi trẻ Việt Nam',
         credit: 'Flickr · CC BY',
       },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/1/1c/Hoan_Kiem.jpg',
+        caption: 'Thủ đô Hà Nội — nơi khởi nguồn nhiều phong trào thanh niên',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
     ],
     timeline: [
       { era: '26/03/1931', title: 'Thành lập Đoàn', detail: 'Hội nghị Trung ương Đảng lần thứ 2 quyết định thành lập tổ chức Đoàn.' },
@@ -241,6 +266,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_2019.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_2019.jpg',
         caption: 'Toàn cảnh Dinh Độc Lập nhìn từ khuôn viên',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_5.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_5.jpg',
+        caption: 'Kiến trúc lịch sử Hội trường Thống Nhất',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -276,6 +306,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Không khí kỳ nghỉ lễ 30/4 – 1/5',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
+      {
+        uri: 'https://live.staticflickr.com/8258/8695255252_8818cdee62_b.jpg',
+        caption: 'Thành quả lao động trên khắp mọi miền',
+        credit: 'Flickr · CC BY',
+      },
     ],
     timeline: [
       { era: '01/05/1886', title: 'Phong trào công nhân Chicago', detail: 'Đấu tranh cho ngày làm việc 8 giờ.' },
@@ -307,6 +342,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg',
         caption: 'Quảng trường Ba Đình lịch sử',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-02.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-02.jpg',
+        caption: 'Dòng người vào Lăng viếng Bác',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -342,6 +382,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Niềm vui ngày Quốc tế Thiếu nhi',
         credit: 'Flickr · CC0',
       },
+      {
+        uri: 'https://live.staticflickr.com/27/58684412_70e02cf6ee_b.jpg',
+        caption: 'Khoảnh khắc tuổi thơ đáng nhớ',
+        credit: 'Flickr · CC BY-SA',
+      },
     ],
     timeline: [
       { era: 'Năm 1949', title: 'Quyết định lấy 1/6 làm Ngày Thiếu nhi', detail: 'Liên đoàn Phụ nữ Dân chủ Quốc tế đề xướng.' },
@@ -373,6 +418,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://live.staticflickr.com/3894/14733983358_b83e48abe6.jpg',
         caption: 'Khoảnh khắc bình dị bên người thân',
+        credit: 'Flickr · CC BY',
+      },
+      {
+        uri: 'https://live.staticflickr.com/5320/7094974491_2e422dc93e_b.jpg',
+        caption: 'Không khí ấm áp bên mâm cơm Việt',
         credit: 'Flickr · CC BY',
       },
     ],
@@ -408,6 +458,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Tưởng niệm anh hùng liệt sĩ tại Thủ đô',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-03.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-03.jpg',
+        caption: 'Đài tưởng niệm tại Quảng trường Ba Đình',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
     ],
     timeline: [
       { era: '27/07/1947', title: 'Ngày Thương binh toàn quốc đầu tiên', detail: 'Tổ chức tại Phú Minh, Đại Từ, Thái Nguyên.' },
@@ -439,6 +494,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg',
         caption: 'Quảng trường Ba Đình, Hà Nội',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/1/1c/Hoan_Kiem.jpg',
+        caption: 'Thủ đô Hà Nội những ngày thu lịch sử',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -474,6 +534,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Cờ Tổ quốc tung bay dịp Tết Độc lập',
         credit: 'Flickr · CC BY',
       },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Ho_Chi_Minh_mausoleum_in_2003.jpg/960px-Ho_Chi_Minh_mausoleum_in_2003.jpg',
+        caption: 'Lăng Bác nhìn từ đường Hùng Vương',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
     ],
     timeline: [
       { era: '02/09/1945', title: 'Tuyên ngôn Độc lập', detail: 'Khai sinh nước Việt Nam độc lập tại Quảng trường Ba Đình.' },
@@ -505,6 +570,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Hanoi%2C_Vietnam%2C_Tree_branches_at_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Tree_branches_at_Hoan_Kiem_Lake.jpg',
         caption: 'Sắc thu dịu dàng quanh Hồ Gươm',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg',
+        caption: 'Toàn cảnh Hồ Hoàn Kiếm giữa lòng Hà Nội',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -539,6 +609,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Nét duyên áo dài truyền thống Việt Nam',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
+      {
+        uri: 'https://live.staticflickr.com/7583/16051650498_22861d82ac_b.jpg',
+        caption: 'Bó hoa tươi gửi tặng người phụ nữ Việt Nam',
+        credit: 'Flickr · CC BY',
+      },
     ],
     timeline: [
       { era: '20/10/1930', title: 'Thành lập Hội Phụ nữ Phản đế Việt Nam', detail: 'Tiền thân của Hội Liên hiệp Phụ nữ Việt Nam ngày nay.' },
@@ -569,6 +644,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://live.staticflickr.com/2869/9452699902_421a5b88b0_b.jpg',
         caption: 'Sắc vàng ấm áp mừng Ngày Nhà giáo Việt Nam',
+        credit: 'Flickr · CC BY',
+      },
+      {
+        uri: 'https://live.staticflickr.com/4126/4967758825_9bfddf674d_b.jpg',
+        caption: 'Bó hoa hướng dương rực rỡ tri ân thầy cô',
         credit: 'Flickr · CC BY',
       },
     ],
@@ -602,6 +682,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg',
         caption: 'Dấu ấn lịch sử bảo vệ nền hòa bình đất nước',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg/960px-L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg',
+        caption: 'Quảng trường Ba Đình trang nghiêm',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -715,6 +800,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Bàn thờ Thần Tài – Thổ Địa truyền thống',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Ch%C3%B9a_Ph%C3%A1p_Gi%E1%BB%9Bi_n%C4%83m_2022_%28Ban_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i%29_%289%29.jpg/960px-Ch%C3%B9a_Ph%C3%A1p_Gi%E1%BB%9Bi_n%C4%83m_2022_%28Ban_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i%29_%289%29.jpg',
+        caption: 'Hương hoa dâng cúng ngày Vía Thần Tài',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
     ],
     timeline: [
       { era: 'Sáng mùng 10', title: 'Lau dọn ban Thần Tài', detail: 'Dùng nước sạch hoặc nước lá bưởi lau sạch tượng Thần Tài – Ông Địa.' },
@@ -748,6 +838,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         uri: 'https://live.staticflickr.com/5297/5412370989_f944728a80_b.jpg',
         caption: 'Đi lễ chùa đầu xuân cầu bình an',
         credit: 'Flickr · CC BY',
+      },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_003.JPG/960px-Ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_003.JPG',
+        caption: 'Kiến trúc cổ kính dịp đầu xuân',
+        credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
     timeline: [
@@ -783,6 +878,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Món bánh sum vầy của các gia đình Việt',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
+      {
+        uri: 'https://live.staticflickr.com/2943/15328265771_5ce4e568ab_b.jpg',
+        caption: 'Thắp hương tưởng nhớ tổ tiên ngày 3/3',
+        credit: 'Flickr · CC BY',
+      },
     ],
     timeline: [
       { era: 'Sáng 3/3 ÂL', title: 'Làm bánh trôi, bánh chay', detail: 'Bột nếp, đường phên, đỗ xanh và vừng rang thơm.' },
@@ -815,6 +915,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Banh_chung_vuong.jpg/960px-Banh_chung_vuong.jpg',
         caption: 'Bánh chưng dâng cúng các Vua Hùng',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/%C4%90%E1%BB%81n_H%C3%B9ng.JPG/960px-%C4%90%E1%BB%81n_H%C3%B9ng.JPG',
+        caption: 'Quần thể di tích Đền Hùng linh thiêng',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -851,6 +956,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Đèn hoa rực rỡ mùa Phật Đản',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Bangkok_Vesak_-_2017-05-07_%28034%29.jpg/960px-Bangkok_Vesak_-_2017-05-07_%28034%29.jpg',
+        caption: 'Không khí trang nghiêm trong lễ Vesak',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
     ],
     timeline: [
       { era: 'Thế kỷ VI TCN', title: 'Đức Phật đản sinh tại vườn Lâm Tỳ Ni', detail: 'Mang thông điệp từ bi và trí tuệ.' },
@@ -882,6 +992,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://upload.wikimedia.org/wikipedia/commons/3/33/Lychee_%28Litchi_chinensis%29_%282858287136%29.jpg',
         caption: 'Trái cây mùa hạ dâng cúng gia tiên ngày mùng 5/5',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Rambutan_5.jpg/960px-Rambutan_5.jpg',
+        caption: 'Hoa quả nhiệt đới chín rộ dịp Đoan Ngọ',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -918,6 +1033,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Đóa sen hồng đồng bằng sông Cửu Long',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Collecting_lotus_flowers%2C_Vietnam_%2845683800641%29.jpg/960px-Collecting_lotus_flowers%2C_Vietnam_%2845683800641%29.jpg',
+        caption: 'Thu hái sen sớm mai dâng lễ báo hiếu',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
     ],
     timeline: [
       { era: 'Đầu tháng 7 ÂL', title: 'Chuẩn bị lễ cúng gia tiên', detail: 'Chuẩn bị mâm cơm chay hoặc mặn tỏ lòng hiếu kính.' },
@@ -950,6 +1070,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/LANTERNS_OF_HOI_AN_01.jpg/960px-LANTERNS_OF_HOI_AN_01.jpg',
         caption: 'Phố đèn lồng truyền thống lung linh về đêm',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/LANTERNS_OF_HOI_AN_02.jpg/960px-LANTERNS_OF_HOI_AN_02.jpg',
+        caption: 'Đèn lồng thủ công đa sắc màu mùa Trung Thu',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -986,6 +1111,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Niềm vui được mùa của nhà nông',
         credit: 'Flickr · CC BY',
       },
+      {
+        uri: 'https://live.staticflickr.com/5283/5337645361_1c4d1b262d_b.jpg',
+        caption: 'Hạt gạo quê hương dâng cúng tổ tiên',
+        credit: 'Flickr · CC BY',
+      },
     ],
     timeline: [
       { era: 'Rằm tháng 10 ÂL', title: 'Nấu cơm gạo mới dâng tổ tiên', detail: 'Tạ ơn trời đất cho mưa thuận gió hòa.' },
@@ -1017,6 +1147,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Red_and_white_carp_in_the_river.jpg/960px-Red_and_white_carp_in_the_river.jpg',
         caption: 'Cá chép phóng sinh về sông hồ',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Cyprinus_carpio.jpeg/960px-Cyprinus_carpio.jpeg',
+        caption: 'Cá chép khỏe mạnh chuẩn bị lễ 23 tháng Chạp',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -1053,6 +1188,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         caption: 'Hồ Hoàn Kiếm — tâm điểm đón Giao thừa tại Hà Nội',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/1/1c/Hoan_Kiem.jpg',
+        caption: 'Tháp Rùa lung linh trong đêm cuối năm',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
     ],
     timeline: [
       { era: '23h30 – 00h00', title: 'Cúng Giao thừa ngoài trời', detail: 'Đặt mâm lễ trước cửa nhà để tiễn quan cũ, đón quan mới.' },
@@ -1068,20 +1208,20 @@ export function findHolidayInfo(name: string): HolidayInfo | undefined {
   return BY_KEY.get(name.trim().toLowerCase());
 }
 
-/** Exact solar dates for Vietnamese lunar holidays (2025–2028), verified against backend LunarCalendar. */
+/** Exact solar dates for Vietnamese lunar holidays (2025–2030), verified against backend LunarCalendar. */
 const LUNAR_SOLAR_DATES: Record<string, IsoDate[]> = {
-  'Tết Nguyên Đán': ['2025-01-29', '2026-02-17', '2027-02-06', '2028-01-26'],
-  'Vía Thần Tài': ['2025-02-07', '2026-02-26', '2027-02-15', '2028-02-04'],
-  'Rằm tháng Giêng': ['2025-02-12', '2026-03-03', '2027-02-20', '2028-02-09'],
-  'Tết Hàn thực': ['2025-03-31', '2026-04-19', '2027-04-09', '2028-03-28'],
-  'Giỗ Tổ Hùng Vương': ['2025-04-07', '2026-04-26', '2027-04-16', '2028-04-04'],
-  'Lễ Phật Đản': ['2025-05-12', '2026-05-31', '2027-05-20', '2028-05-09'],
-  'Tết Đoan Ngọ': ['2025-05-31', '2026-06-19', '2027-06-09', '2028-05-28'],
-  'Lễ Vu Lan': ['2025-09-06', '2026-08-27', '2027-08-16', '2028-09-03'],
-  'Tết Trung Thu': ['2025-10-06', '2026-09-25', '2027-09-15', '2028-10-03'],
-  'Tết Hạ Nguyên': ['2025-12-04', '2026-11-23', '2027-11-12', '2028-11-30'],
-  'Ông Công Ông Táo': ['2025-01-22', '2026-02-10', '2027-01-30', '2028-01-19'],
-  'Giao thừa': ['2025-01-28', '2026-02-16', '2027-02-05', '2028-01-25'],
+  'Tết Nguyên Đán': ['2025-01-29', '2026-02-17', '2027-02-06', '2028-01-26', '2029-02-13', '2030-02-02'],
+  'Vía Thần Tài': ['2025-02-07', '2026-02-26', '2027-02-15', '2028-02-04', '2029-02-22', '2030-02-11'],
+  'Rằm tháng Giêng': ['2025-02-12', '2026-03-03', '2027-02-20', '2028-02-09', '2029-02-27', '2030-02-16'],
+  'Tết Hàn thực': ['2025-03-31', '2026-04-19', '2027-04-09', '2028-03-28', '2029-04-16', '2030-04-05'],
+  'Giỗ Tổ Hùng Vương': ['2025-04-07', '2026-04-26', '2027-04-16', '2028-04-04', '2029-04-23', '2030-04-12'],
+  'Lễ Phật Đản': ['2025-05-12', '2026-05-31', '2027-05-20', '2028-05-09', '2029-05-27', '2030-05-16'],
+  'Tết Đoan Ngọ': ['2025-05-31', '2026-06-19', '2027-06-09', '2028-05-28', '2029-06-16', '2030-06-05'],
+  'Lễ Vu Lan': ['2025-09-06', '2026-08-27', '2027-08-16', '2028-09-03', '2029-08-24', '2030-08-13'],
+  'Tết Trung Thu': ['2025-10-06', '2026-09-25', '2027-09-15', '2028-10-03', '2029-09-22', '2030-09-12'],
+  'Tết Hạ Nguyên': ['2025-12-04', '2026-11-23', '2027-11-12', '2028-11-30', '2029-11-20', '2030-11-10'],
+  'Ông Công Ông Táo': ['2025-01-22', '2026-02-10', '2027-01-30', '2028-01-19', '2029-02-06', '2030-01-26'],
+  'Giao thừa': ['2025-01-28', '2026-02-16', '2027-02-05', '2028-01-25', '2029-02-12', '2030-02-01'],
 };
 
 export interface HolidayTiming {
@@ -1115,4 +1255,29 @@ export function resolveHolidayTiming(holiday: HolidayInfo, today: IsoDate): Holi
     lastPastDate,
     daysSincePast: lastPastDate ? diffDays(lastPastDate, today) : undefined,
   };
+}
+
+export interface HolidayYearOccurrence {
+  year: number;
+  solarDate: IsoDate;
+  daysDiff: number;
+}
+
+/** Multi-year read-only timeline (current year through +4 years) for the "Dòng thời gian" tab. */
+export function getHolidayTimelineYears(holiday: HolidayInfo, today: IsoDate): HolidayYearOccurrence[] {
+  const { y } = parseIso(today);
+  if (!holiday.lunar) {
+    return Array.from({ length: 5 }, (_, idx) => {
+      const year = y + idx;
+      const solarDate = toIso({ y: year, m: holiday.month, d: holiday.day });
+      return { year, solarDate, daysDiff: diffDays(today, solarDate) };
+    });
+  }
+
+  const dates = (LUNAR_SOLAR_DATES[holiday.key] ?? []).filter(d => parseIso(d).y >= y);
+  return dates.map(solarDate => ({
+    year: parseIso(solarDate).y,
+    solarDate,
+    daysDiff: diffDays(today, solarDate),
+  }));
 }

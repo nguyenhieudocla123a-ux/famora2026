@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../../../shared/ui';
 import { BrandEmblem } from '../../../shared/ui/family/Brand';
 import { fonts, radius, spacing, usePreferences } from '../../../shared/theme';
+import { playSound } from '../../../shared/sound/soundEngine';
 
 function PulseRing({ delay, color }: { delay: number; color: string }) {
   const reduced = useReducedMotion();
@@ -50,6 +51,10 @@ export function SplashScreen() {
   const smileScale = useSharedValue(reduced ? 1 : 0);
   const tagOpacity = useSharedValue(reduced ? 1 : 0);
   const barProgress = useSharedValue(reduced ? 1 : 0.15);
+
+  useEffect(() => {
+    playSound('splash', 0.7);
+  }, []);
 
   useEffect(() => {
     if (reduced) {

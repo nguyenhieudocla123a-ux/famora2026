@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { CalendarDays, Clock, Lock, MapPin, Moon, Pencil, Repeat, Trash2, UserRound, Users } from 'lucide-react-native';
 import { AppText, Button, Card, Chip, Divider, EmptyState, EventTypeBadge, EventTypeIcon, LoadingState, Screen } from '../../../shared/ui';
-import { colors, iconSize, spacing } from '../../../shared/theme';
+import { iconSize, spacing, usePreferences } from '../../../shared/theme';
 import { formatLongDate, relativeDays, todayVn } from '../../../shared/utils/date';
 import { formatLunar } from '../../../shared/utils/lunarFormat';
 import { runAction } from '../../../shared/api/runAction';
@@ -19,9 +19,10 @@ import {
 import { REMINDER_OPTIONS, reminderLabel } from '../reminders';
 
 export function EventDetailScreen({ route, navigation }: RootScreenProps<'EventDetail'>) {
-  const { eventId, date } = route.params;
+  const { palette } = usePreferences();
+  const { eventId, date, familyId: routeFamilyId } = route.params;
   const { activeFamily, user } = useSession();
-  const familyId = activeFamily?.id ?? '';
+  const familyId = routeFamilyId ?? activeFamily?.id ?? '';
   const eventQuery = useGetEventQuery({ familyId, eventId }, { skip: !familyId });
   const reminderQuery = useGetRemindersQuery({ familyId, eventId }, { skip: !familyId });
   const { data: members = [] } = useGetMembersQuery(familyId, { skip: !familyId });
@@ -116,7 +117,7 @@ export function EventDetailScreen({ route, navigation }: RootScreenProps<'EventD
             </AppText>
           </View>
         </View>
-        <AppText variant="bodyStrong" color={colors.accentText} style={styles.relative}>
+        <AppText variant="bodyStrong" color={palette.accentText} style={styles.relative}>
           {relativeDays(today, date)}
         </AppText>
       </Card>
@@ -154,7 +155,7 @@ export function EventDetailScreen({ route, navigation }: RootScreenProps<'EventD
           <AppText variant="heading" accessibilityRole="header">
             Nhắc tôi
           </AppText>
-          <AppText variant="caption" color={colors.textSecondary}>
+          <AppText variant="caption" color={palette.textSecondary}>
             Chỉ áp dụng cho bạn, nhắc lúc {reminderQuery.data?.effective.time ?? '08:00'} giờ Việt Nam. Bỏ chọn hết để
             tắt nhắc.
           </AppText>
@@ -172,15 +173,15 @@ export function EventDetailScreen({ route, navigation }: RootScreenProps<'EventD
           <Button
             label="Sửa sự kiện"
             icon={Pencil}
-            onPress={() => navigation.navigate('CreateEvent', { eventId: event.id })}
+            onPress={() => navigation.navigate('CreateEvent', { eventId: event.id, familyId })}
             style={styles.flex}
           />
           <Button label="Xóa" icon={Trash2} variant="danger" onPress={confirmDelete} />
         </View>
       ) : (
         <View style={styles.locked}>
-          <Lock size={iconSize.sm} color={colors.textSecondary} />
-          <AppText variant="caption" color={colors.textSecondary} style={styles.flex}>
+          <Lock size={iconSize.sm} color={palette.textSecondary} />
+          <AppText variant="caption" color={palette.textSecondary} style={styles.flex}>
             Chỉ người tạo sự kiện, chủ nhà hoặc quản trị viên mới sửa được sự kiện này.
           </AppText>
         </View>
@@ -197,12 +198,13 @@ interface InfoRowProps {
 }
 
 function InfoRow({ icon: Icon, label, value, last }: InfoRowProps) {
+  const { palette } = usePreferences();
   return (
     <>
       <View style={styles.infoRow} accessible accessibilityLabel={`${label}: ${value}`}>
-        <Icon size={iconSize.md} color={colors.primary} />
+        <Icon size={iconSize.md} color={palette.primary} />
         <View style={styles.flex}>
-          <AppText variant="caption" color={colors.textSecondary}>
+          <AppText variant="caption" color={palette.textSecondary}>
             {label}
           </AppText>
           <AppText variant="bodyStrong">{value}</AppText>

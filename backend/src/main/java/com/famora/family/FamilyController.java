@@ -51,6 +51,11 @@ public class FamilyController {
         return families.listMine(CurrentUser.id(jwt));
     }
 
+    @GetMapping("/personal")
+    public FamilySummary personal(@AuthenticationPrincipal Jwt jwt) {
+        return families.getOrCreatePersonal(CurrentUser.id(jwt));
+    }
+
     @GetMapping("/{familyId}")
     public FamilySummary get(@AuthenticationPrincipal Jwt jwt, @PathVariable long familyId) {
         return families.get(familyId, CurrentUser.id(jwt));

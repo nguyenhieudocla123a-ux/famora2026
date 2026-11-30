@@ -99,6 +99,10 @@ export const familyApi = baseApi.injectEndpoints({
       transformResponse: (list: FamilyDto[]) => list.map(toFamily),
       providesTags: ['Families'],
     }),
+    getPersonalCalendar: build.query<FamilySummary, void>({
+      query: () => '/api/families/personal',
+      transformResponse: toFamily,
+    }),
     createFamily: build.mutation<FamilySummary, FamilyInput>({
       query: body => ({ url: '/api/families', method: 'POST', body }),
       transformResponse: toFamily,
@@ -186,6 +190,7 @@ export const familyApi = baseApi.injectEndpoints({
 
 export const {
   useGetFamiliesQuery,
+  useGetPersonalCalendarQuery,
   useCreateFamilyMutation,
   useUpdateFamilyMutation,
   useDissolveFamilyMutation,

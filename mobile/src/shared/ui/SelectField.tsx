@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Check, ChevronDown } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, iconSize, radius, spacing, touch } from '../theme';
+import { iconSize, radius, spacing, touch, usePreferences } from '../theme';
 import { AppText } from './AppText';
 
 export interface SelectOption<T> {
@@ -24,6 +24,7 @@ interface SelectFieldProps<T> {
  * solar and lunar dates can be picked the same way (no native date picker knows lunar months).
  */
 export function SelectField<T>({ label, value, options, onChange, placeholder = 'Chọn', error }: SelectFieldProps<T>) {
+  const { palette } = usePreferences();
   const [open, setOpen] = useState(false);
   const selected = options.find(o => o.value === value);
   return (
@@ -34,27 +35,31 @@ export function SelectField<T>({ label, value, options, onChange, placeholder = 
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${selected?.label ?? 'chưa chọn'}`}
         accessibilityHint="Mở danh sách để chọn"
-        style={[styles.field, error ? styles.fieldError : null]}
+        style={[
+          styles.field,
+          { borderColor: palette.borderStrong, backgroundColor: palette.surface },
+          error ? [styles.fieldError, { borderColor: palette.danger }] : null,
+        ]}
       >
-        <AppText variant="body" color={selected ? colors.text : colors.textSecondary} style={styles.flex}>
+        <AppText variant="body" color={selected ? palette.text : palette.textSecondary} style={styles.flex}>
           {selected?.label ?? placeholder}
         </AppText>
-        <ChevronDown size={iconSize.sm} color={colors.textSecondary} />
+        <ChevronDown size={iconSize.sm} color={palette.textSecondary} />
       </Pressable>
       {error && (
-        <AppText variant="caption" color={colors.danger}>
+        <AppText variant="caption" color={palette.danger}>
           {error}
         </AppText>
       )}
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={styles.scrim}>
+        <View style={[styles.scrim, { backgroundColor: palette.scrim }]}>
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={() => setOpen(false)}
             accessibilityRole="button"
             accessibilityLabel="Đóng danh sách"
           />
-          <SafeAreaView edges={['bottom']} style={styles.sheet}>
+          <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: palette.background }]}>
             <AppText variant="heading" style={styles.sheetTitle}>
               {label}
             </AppText>
@@ -73,12 +78,16 @@ export function SelectField<T>({ label, value, options, onChange, placeholder = 
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSel }}
-                    style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
+                    style={({ pressed }) => [
+                      styles.option,
+                      { borderBottomColor: palette.border },
+                      pressed && { backgroundColor: palette.surfaceSunken },
+                    ]}
                   >
                     <AppText variant={isSel ? 'bodyStrong' : 'body'} style={styles.flex}>
                       {item.label}
                     </AppText>
-                    {isSel && <Check size={iconSize.md} color={colors.primary} />}
+                    {isSel && <Check size={iconSize.md} color={palette.primary} />}
                   </Pressable>
                 );
               }}
@@ -103,14 +112,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
   },
-  fieldError: { borderColor: colors.danger, borderWidth: 2 },
-  scrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
+  fieldError: { borderWidth: 2 },
+  scrim: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     maxHeight: '60%',
-    backgroundColor: colors.background,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
     paddingHorizontal: spacing.lg,
@@ -122,7 +128,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
-  optionPressed: { backgroundColor: colors.surfaceSunken },
 });

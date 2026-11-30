@@ -60,60 +60,74 @@ export const darkColors = {
 } as const;
 
 export const lightColors = {
-  background: '#FBF6EC',
-  surface: '#FFFDF8',
-  surfaceSunken: '#F3EAD8',
-  border: '#E7DAC3',
-  borderStrong: '#CEBCA0',
+  background: '#F7F8FB',
+  surface: '#FFFFFF',
+  surfaceSunken: '#EFF2F7',
+  border: '#DEE5EF',
+  borderStrong: '#C3CFDF',
 
-  text: '#2B1D14',
-  textSecondary: '#6A5649',
-  placeholder: '#8C786B',
+  text: '#142235',
+  textSecondary: '#526176',
+  placeholder: '#8593A6',
   textOnPrimary: '#FFFFFF',
   textInverse: '#FFFFFF',
 
-  primary: '#B5382C',
-  primaryDeep: '#7D241C',
-  primaryPressed: '#942C22',
-  primarySoft: '#FCE9E6',
-  sky: '#F5E9D3',
-  roof: '#C9483B',
+  primary: '#2563EB',
+  primaryDeep: '#1D4ED8',
+  primaryPressed: '#1E40AF',
+  primarySoft: '#EBF2FF',
+  sky: '#E6EFFD',
+  roof: '#E0644E',
 
-  accent: '#F29F3D',
-  accentPressed: '#D98624',
-  accentSoft: '#FFF0D9',
-  accentText: '#8C4B00',
+  accent: '#EA7A24',
+  accentPressed: '#C96316',
+  accentSoft: '#FFF2E6',
+  accentText: '#B45309',
 
-  gold: '#E5A93B',
-  goldBright: '#F5B841',
-  goldSoft: '#FFF2D2',
-  goldText: '#7A4E00',
+  gold: '#E0941B',
+  goldBright: '#F59E0B',
+  goldSoft: '#FEF4DC',
+  goldText: '#9A5804',
 
-  coral: '#E87A70',
-  leaf: '#6BAE6E',
+  coral: '#EC7363',
+  leaf: '#169C6C',
 
-  highlight: '#B5382C',
-  highlightSoft: '#FFF2D2',
-  highlightText: '#7A4E00',
+  highlight: '#2563EB',
+  highlightSoft: '#FEF4DC',
+  highlightText: '#9A5804',
 
-  ink: '#2B1D14',
-  inkRed: '#B5382C',
+  ink: '#142235',
+  inkRed: '#E11D48',
 
-  success: '#2E6F40',
-  successSoft: '#E4F2E7',
-  danger: '#B5382C',
-  dangerSoft: '#FDE8E5',
-  dangerText: '#8F261C',
+  success: '#12845A',
+  successSoft: '#E5F6EE',
+  danger: '#E11D48',
+  dangerSoft: '#FFE6EA',
+  dangerText: '#9F1239',
 
-  sunday: '#B5382C',
-  skyTop: '#F3E3C7',
-  skyBottom: '#FBF6EC',
-  cloud: '#FFFDF8',
-  scrim: 'rgba(43, 29, 20, 0.5)',
-  shadow: '#4A2E1B',
+  sunday: '#E11D48',
+  skyTop: '#EEF4FC',
+  skyBottom: '#F7F8FB',
+  cloud: '#FFFFFF',
+  scrim: 'rgba(20, 34, 53, 0.46)',
+  shadow: '#1E2D42',
 } as const;
 
 export const colors = darkColors;
 
 export type ThemeColors = { [K in keyof typeof darkColors]: string };
 export type ColorToken = keyof typeof colors;
+export type AppThemeId = 'son_mai' | 'giay_do';
+
+export interface AppThemeOption {
+  id: AppThemeId;
+  name: string;
+  subtitle: string;
+  mode: 'dark' | 'light';
+  colors: ThemeColors;
+}
+
+export const APP_THEMES: AppThemeOption[] = [
+  { id: 'son_mai', name: 'Sơn Mài Đêm', subtitle: 'Tối · Đỏ trầm & nhũ vàng', mode: 'dark', colors: darkColors },
+  { id: 'giay_do', name: 'Sắc Lam Ban Mai', subtitle: 'Sáng · Xanh dương thanh mát', mode: 'light', colors: lightColors },
+];

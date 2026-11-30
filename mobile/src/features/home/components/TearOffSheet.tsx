@@ -16,7 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { RotateCcw } from 'lucide-react-native';
 import { AppText } from '../../../shared/ui';
-import { colors, eventTypeStyles, fonts, moods, moodOf, radius, spacing } from '../../../shared/theme';
+import { eventTypeStyles, fonts, moods, moodOf, radius, spacing, usePreferences } from '../../../shared/theme';
 import type { DayMood } from '../../../shared/theme';
 import { EventOccurrence, IsoDate, LunarDate } from '../../../shared/types/domain';
 import { addDays, parseIso, weekdayMon0, weekdayName } from '../../../shared/utils/date';
@@ -61,6 +61,7 @@ const TEAR_DOWN = 150;
  * next sheet stays in place at (0, 0) with zero flicker.
  */
 export function TearOffSheet({ startDate, getDay, onChange, onEventPress }: Props) {
+  const { palette } = usePreferences();
   const [offset, setOffset] = useState(0);
   const dragProgress = useSharedValue(0);
 
@@ -85,9 +86,9 @@ export function TearOffSheet({ startDate, getDay, onChange, onEventPress }: Prop
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.edge, styles.edge3]} />
-      <View style={[styles.edge, styles.edge2]} />
-      <View style={[styles.edge, styles.edge1]} />
+      <View style={[styles.edge, styles.edge3, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]} />
+      <View style={[styles.edge, styles.edge2, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]} />
+      <View style={[styles.edge, styles.edge1, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]} />
       {indices.map(idx => {
         const isTop = idx === offset;
         const day = getDay(addDays(startDate, idx));
@@ -252,9 +253,12 @@ function Sheet({
   onReset?: () => void;
   onEventPress?: (event: EventOccurrence) => void;
 }) {
+  const { palette, themeMode } = usePreferences();
   const { d, m, y } = parseIso(day.date);
   const mood = moodOf(day.events.map(e => e.type));
   const style = moods[mood];
+  const bindingBg = themeMode === 'light' && mood === 'ordinary' ? palette.primary : style.binding;
+  const bindingFg = themeMode === 'light' && mood === 'ordinary' ? palette.textOnPrimary : style.onBinding;
   const isSunday = weekdayMon0(day.date) === 6;
   const red = isSunday || mood === 'holiday';
   const proverbs = PROVERBS[mood];
@@ -264,9 +268,14 @@ function Sheet({
   const tag = specialTag(day.lunar, isSunday);
 
   return (
-    <View style={styles.sheet}>
-      <View style={[styles.binding, { backgroundColor: style.binding }]}>
-        <AppText style={[styles.bindingText, { color: style.onBinding }]}>
+    <View
+      style={[
+        styles.sheet,
+        { backgroundColor: palette.surface, borderColor: palette.border, shadowColor: palette.shadow },
+      ]}
+    >
+      <View style={[styles.binding, { backgroundColor: bindingBg }]}>
+        <AppText style={[styles.bindingText, { color: bindingFg }]}>
           Tháng {m} · {y}
         </AppText>
         {showReset && onReset ? (
@@ -277,15 +286,15 @@ function Sheet({
             accessibilityRole="button"
             accessibilityLabel="Quay lại hôm nay"
           >
-            <RotateCcw size={12} color={style.onBinding} />
-            <AppText style={[styles.resetText, { color: style.onBinding }]}>Hôm nay</AppText>
+            <RotateCcw size={12} color={bindingFg} />
+            <AppText style={[styles.resetText, { color: bindingFg }]}>Hôm nay</AppText>
           </Pressable>
         ) : (
-          <View style={styles.goldDot} />
+          <View style={[styles.goldDot, { backgroundColor: palette.goldBright }]} />
         )}
       </View>
-      <View style={styles.stitchLine} />
-      <View style={styles.paper}>
+      <View style={[styles.stitchLine, { backgroundColor: palette.gold }]} />
+      <View style={[styles.paper, { backgroundColor: palette.surface }]}>
         <Image
           source={PAPER}
           resizeMode="repeat"
@@ -294,14 +303,14 @@ function Sheet({
           importantForAccessibility="no"
         />
         <View style={styles.weekdayRow}>
-          <AppText style={[styles.weekday, { color: red ? colors.inkRed : colors.ink }]}>{weekdayName(day.date)}</AppText>
+          <AppText style={[styles.weekday, { color: red ? palette.inkRed : palette.ink }]}>{weekdayName(day.date)}</AppText>
           {tag && (
-            <View style={[styles.tagPill, { backgroundColor: red ? colors.primarySoft : colors.goldSoft }]}>
-              <AppText style={[styles.tagText, { color: red ? colors.primaryDeep : colors.goldText }]}>{tag}</AppText>
+            <View style={[styles.tagPill, { backgroundColor: red ? palette.primarySoft : palette.goldSoft }]}>
+              <AppText style={[styles.tagText, { color: red ? palette.primaryDeep : palette.goldText }]}>{tag}</AppText>
             </View>
           )}
         </View>
-        <AppText style={[styles.day, { color: red ? colors.inkRed : colors.ink }]} maxFontSizeMultiplier={1}>
+        <AppText style={[styles.day, { color: red ? palette.inkRed : palette.ink }]} maxFontSizeMultiplier={1}>
           {d}
         </AppText>
         {main ? (
@@ -319,26 +328,26 @@ function Sheet({
         ) : (
           <View style={styles.eventSpacer} />
         )}
-        <View style={styles.lunarCard}>
+        <View style={[styles.lunarCard, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
           <View style={styles.lunarCol}>
-            <AppText style={styles.k}>Âm lịch</AppText>
-            <AppText style={styles.lunarDay}>{day.lunar ? day.lunar.day : '–'}</AppText>
-            <AppText style={styles.s}>
+            <AppText style={[styles.k, { color: palette.accentText }]}>Âm lịch</AppText>
+            <AppText style={[styles.lunarDay, { color: palette.primaryDeep }]}>{day.lunar ? day.lunar.day : '–'}</AppText>
+            <AppText style={[styles.s, { color: palette.textSecondary }]}>
               {day.lunar ? `tháng ${MONTH_NAMES[day.lunar.month - 1]}${day.lunar.leap ? ' nhuận' : ''}` : ''}
             </AppText>
           </View>
-          <View style={styles.rule} />
+          <View style={[styles.rule, { backgroundColor: palette.border }]} />
           <View style={styles.canChiCol}>
-            <AppText style={styles.canChi}>Ngày {canChiDay(day.date)}</AppText>
+            <AppText style={[styles.canChi, { color: palette.text }]}>Ngày {canChiDay(day.date)}</AppText>
             {day.lunar && (
               <>
-                <AppText style={styles.canChi}>Tháng {canChiMonth(day.lunar.month, day.lunar.year)}</AppText>
-                <AppText style={styles.canChi}>Năm {canChiYear(day.lunar.year)}</AppText>
+                <AppText style={[styles.canChi, { color: palette.text }]}>Tháng {canChiMonth(day.lunar.month, day.lunar.year)}</AppText>
+                <AppText style={[styles.canChi, { color: palette.text }]}>Năm {canChiYear(day.lunar.year)}</AppText>
               </>
             )}
           </View>
         </View>
-        <AppText style={styles.proverb}>“{proverb}”</AppText>
+        <AppText style={[styles.proverb, { color: palette.textSecondary }]}>“{proverb}”</AppText>
       </View>
     </View>
   );
@@ -367,11 +376,8 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: SHEET_RADIUS,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
     elevation: 6,
-    shadowColor: colors.shadow,
     shadowOpacity: 0.35,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
@@ -394,15 +400,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.2)',
   },
   resetText: { fontFamily: fonts.sansSemiBold, fontSize: 12 },
-  goldDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.goldBright, opacity: 0.9 },
-  stitchLine: { height: 2, backgroundColor: colors.gold, opacity: 0.65 },
+  goldDot: { width: 8, height: 8, borderRadius: 4, opacity: 0.9 },
+  stitchLine: { height: 2, opacity: 0.65 },
   paper: {
     flex: 1,
     alignItems: 'center',
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
     paddingHorizontal: spacing.lg,
-    backgroundColor: colors.surface,
   },
   paperTexture: { opacity: 0.08 },
   weekdayRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -420,22 +425,19 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
-    backgroundColor: '#361B21',
     borderWidth: 1,
-    borderColor: colors.border,
   },
   lunarCol: { flex: 1, alignItems: 'center' },
   canChiCol: { flex: 1.35, paddingLeft: spacing.md },
-  rule: { width: 1, alignSelf: 'stretch', backgroundColor: colors.border },
-  k: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.accentText },
-  lunarDay: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38, color: colors.primaryDeep },
-  s: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSecondary },
-  canChi: { fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 22, color: colors.text },
+  rule: { width: 1, alignSelf: 'stretch' },
+  k: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase' },
+  lunarDay: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38 },
+  s: { fontFamily: fonts.sans, fontSize: 13 },
+  canChi: { fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 22 },
   proverb: {
     fontFamily: fonts.heading,
     fontSize: 15,
     lineHeight: 22,
-    color: colors.textSecondary,
     marginTop: spacing.md,
     textAlign: 'center',
   },

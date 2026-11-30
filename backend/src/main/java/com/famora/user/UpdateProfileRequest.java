@@ -12,5 +12,12 @@ public record UpdateProfileRequest(
         String fullName,
 
         @Past(message = "Ngày sinh phải ở trong quá khứ")
-        LocalDate dateOfBirth) {
+        LocalDate dateOfBirth,
+
+        @Size(max = 500, message = "Đường dẫn ảnh tối đa 500 ký tự")
+        String avatarUrl) {
+
+    public UpdateProfileRequest(String fullName, LocalDate dateOfBirth) {
+        this(fullName, dateOfBirth, null);
+    }
 }

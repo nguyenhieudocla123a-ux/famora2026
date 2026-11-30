@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
 import com.famora.family.FamilyAccessService;
 import com.famora.family.FamilyRole;
+import com.famora.notification.realtime.RealtimeSyncRequested;
 import com.famora.person.PersonDtos.PersonRequest;
 import com.famora.person.PersonDtos.PersonResponse;
 
@@ -31,13 +33,15 @@ public class PersonService {
     private final FamilyPersonRepository persons;
     private final FamilyAccessService access;
     private final EventService events;
+    private final ApplicationEventPublisher publisher;
     private final Clock clock;
 
     public PersonService(FamilyPersonRepository persons, FamilyAccessService access, EventService events,
-            Clock clock) {
+            ApplicationEventPublisher publisher, Clock clock) {
         this.persons = persons;
         this.access = access;
         this.events = events;
+        this.publisher = publisher;
         this.clock = clock;
     }
 
@@ -64,6 +68,8 @@ public class PersonService {
         if (Boolean.TRUE.equals(req.createAnniversary())) {
             eventId = createAnniversary(familyId, userId, person);
         }
+        publisher.publishEvent(
+                new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Persons", "Events")));
         return response(person, today(), eventId);
     }
 
@@ -72,6 +78,9 @@ public class PersonService {
         access.require(familyId, userId, FamilyRole.ADMIN);
         FamilyPerson person = load(familyId, personId);
         apply(person, familyId, req);
+        persons.saveAndFlush(person);
+        publisher.publishEvent(
+                new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Persons", "Events")));
         return response(person, today(), null);
     }
 
@@ -81,7 +90,10 @@ public class PersonService {
         access.require(familyId, userId, FamilyRole.ADMIN);
         FamilyPerson person = load(familyId, personId);
         person.delete(Instant.now(clock));
+        persons.saveAndFlush(person);
         events.unlinkPerson(person.getId());
+        publisher.publishEvent(
+                new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Persons", "Events")));
     }
 
     private void apply(FamilyPerson person, long familyId, PersonRequest req) {

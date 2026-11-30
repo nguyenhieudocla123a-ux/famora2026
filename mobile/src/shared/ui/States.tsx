@@ -1,17 +1,18 @@
 import React from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import { CloudOff, type LucideIcon } from 'lucide-react-native';
-import { colors, spacing } from '../theme';
+import { spacing, usePreferences } from '../theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { art } from './soft/art';
 import { Appear } from './soft/Appear';
 
 export function LoadingState({ label = 'Đang tải…' }: { label?: string }) {
+  const { palette } = usePreferences();
   return (
     <View style={styles.center} accessibilityLiveRegion="polite">
-      <ActivityIndicator size="large" color={colors.primary} />
-      <AppText variant="body" color={colors.textSecondary}>
+      <ActivityIndicator size="large" color={palette.primary} />
+      <AppText variant="body" color={palette.textSecondary}>
         {label}
       </AppText>
     </View>
@@ -24,10 +25,11 @@ interface ErrorStateProps {
 }
 
 export function ErrorState({ message = 'Không tải được dữ liệu. Kiểm tra kết nối mạng rồi thử lại.', onRetry }: ErrorStateProps) {
+  const { palette } = usePreferences();
   return (
     <View style={styles.center}>
-      <CloudOff size={40} color={colors.textSecondary} strokeWidth={1.75} />
-      <AppText variant="body" align="center" color={colors.text}>
+      <CloudOff size={40} color={palette.textSecondary} strokeWidth={1.75} />
+      <AppText variant="body" align="center" color={palette.text}>
         {message}
       </AppText>
       <Button label="Thử lại" variant="secondary" onPress={onRetry} />
@@ -45,11 +47,12 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({ icon: Icon, title, body, actionLabel, onAction }: EmptyStateProps) {
+  const { palette } = usePreferences();
   return (
     <Appear style={styles.center}>
       {Icon ? (
-        <View style={styles.iconTile}>
-          <Icon size={32} color={colors.primary} strokeWidth={1.75} />
+        <View style={[styles.iconTile, { backgroundColor: palette.surfaceSunken }]}>
+          <Icon size={32} color={palette.primary} strokeWidth={1.75} />
         </View>
       ) : (
         <Image source={art.emptyCalendar} style={styles.art} resizeMode="contain" accessibilityElementsHidden importantForAccessibility="no" />
@@ -57,7 +60,7 @@ export function EmptyState({ icon: Icon, title, body, actionLabel, onAction }: E
       <AppText variant="heading" align="center">
         {title}
       </AppText>
-      <AppText variant="body" align="center" color={colors.textSecondary}>
+      <AppText variant="body" align="center" color={palette.textSecondary}>
         {body}
       </AppText>
       {actionLabel && onAction && <Button label={actionLabel} onPress={onAction} />}
@@ -79,7 +82,6 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: colors.surfaceSunken,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,

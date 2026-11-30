@@ -65,9 +65,18 @@ export function CreateEventScreen({
   route,
   navigation,
 }: RootScreenProps<'CreateEvent'>) {
-  const { activeFamily } = useSession();
-  const familyId = activeFamily?.id ?? '';
+  const { activeFamily, personalCalendar } = useSession();
   const editId = route.params?.eventId;
+  const [scope, setScope] = useState<'FAMILY' | 'PERSONAL'>(() =>
+    (route.params?.familyId && route.params.familyId === personalCalendar?.id) || !activeFamily
+      ? 'PERSONAL'
+      : 'FAMILY',
+  );
+  const familyId = editId
+    ? (route.params?.familyId ?? activeFamily?.id ?? '')
+    : scope === 'PERSONAL'
+      ? (personalCalendar?.id ?? '')
+      : (activeFamily?.id ?? '');
   const initial = parseIso(route.params?.date ?? todayVn());
   const prefillTitle = route.params?.title ?? '';
   const prefillType = route.params?.type ?? 'FAMILY_EVENT';
@@ -240,6 +249,20 @@ export function CreateEventScreen({
         </View>
       }
     >
+      {!editId && activeFamily && personalCalendar && (
+        <View style={styles.group}>
+          <AppText variant="label">Lưu vào lịch</AppText>
+          <Segmented
+            accessibilityLabel="Lưu vào lịch"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: 'FAMILY', label: 'Lịch gia đình' },
+              { value: 'PERSONAL', label: 'Lịch cá nhân' },
+            ]}
+          />
+        </View>
+      )}
       <Controller
         control={control}
         name="title"

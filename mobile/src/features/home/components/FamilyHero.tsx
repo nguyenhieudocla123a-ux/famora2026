@@ -4,19 +4,28 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ChevronDown, ChevronRight } from 'lucide-react-native';
 import { AppText, Avatar } from '../../../shared/ui';
 import { Candle, FallingHearts } from '../../../shared/ui/family/Ambient';
-import { colors, fonts, iconSize, moods, radius, shadow, spacing, usePreferences } from '../../../shared/theme';
+import { fonts, iconSize, moods, radius, shadow, spacing, usePreferences } from '../../../shared/theme';
 import type { DayMood } from '../../../shared/theme';
 import type { FamilyMember } from '../../../shared/types/domain';
 
 const HERO_DARK = require('../../../assets/brand/family-hero-dark.jpg');
+const HERO_LIGHT = require('../../../assets/brand/family-hero-light.jpg');
 
-/** Top and bottom of the hero's gradient for each kind of day (Dark Lacquer Glass). */
-const SKY: Record<DayMood, [string, string]> = {
+/** Top and bottom of the hero's gradient for each kind of day. */
+const SKY_DARK: Record<DayMood, [string, string]> = {
   ordinary: ['#33191F', '#241116'],
   birthday: ['#3B2814', '#26180C'],
   wedding: ['#421D24', '#291116'],
   holiday: ['#451D1B', '#2B1110'],
   memorial: ['#2B201D', '#1D1513'],
+};
+
+const SKY_LIGHT: Record<DayMood, [string, string]> = {
+  ordinary: ['#FDF6EC', '#FAF1E4'],
+  birthday: ['#FEF4E2', '#FBF0DA'],
+  wedding: ['#FDF0F2', '#FAF3F4'],
+  holiday: ['#FDF3EA', '#FAF0E4'],
+  memorial: ['#F3EFEA', '#F8F5F0'],
 };
 
 const MOOD_LINE: Record<DayMood, string> = {
@@ -41,24 +50,33 @@ const HEIGHT = 214;
 const STRIP = 58;
 
 /**
- * The family card at the top of Home: the family's name and faces on the left, the brand's
- * family illustration on the right, its sky tinted by the day (hearts on festive days, a candle on a giỗ).
+ * The family card at the top of Home: uses custom dark lacquer art in Sơn Mài Đêm
+ * and warm sunlit morning veranda art in Sắc Lam Ban Mai.
  */
 export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFamily, onOpenMembers }: Props) {
-  const { effectsEnabled } = usePreferences();
+  const { effectsEnabled, palette, themeMode } = usePreferences();
   const [w, setW] = useState(360);
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
+  const isLight = themeMode === 'light';
   const m = moods[mood];
-  const dark = mood === 'memorial';
-  const ink = m.onBand;
-  const muted = m.onBandMuted;
-  const [top, bottom] = SKY[mood];
+  const isMemorial = mood === 'memorial';
+  const ink = isLight ? '#1F2937' : m.onBand;
+  const muted = isLight ? '#64594F' : m.onBandMuted;
+  const [top, bottom] = (isLight ? SKY_LIGHT : SKY_DARK)[mood];
   const artH = HEIGHT - STRIP;
-  const artW = Math.round(w * 0.62);
+  const artW = isLight ? w : Math.round(w * 0.62);
+  const cardBorder = isLight ? '#E6DDD0' : palette.border;
   const faces = members.slice(0, 4);
 
   return (
-    <View style={[styles.card, shadow.card]} onLayout={onLayout}>
+    <View
+      style={[
+        styles.card,
+        !isLight && shadow.card,
+        { backgroundColor: palette.surface, borderColor: cardBorder },
+      ]}
+      onLayout={onLayout}
+    >
       <Svg style={StyleSheet.absoluteFill} width={w} height={HEIGHT} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Defs>
           <LinearGradient id="hero" x1="0" y1="0" x2="0.4" y2="1">
@@ -70,7 +88,7 @@ export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFam
       </Svg>
 
       {effectsEnabled && m.effect === 'petals' && <FallingHearts color={m.petal} height={HEIGHT} count={6} />}
-      {dark ? (
+      {isMemorial ? (
         effectsEnabled && (
           <View style={styles.candle} pointerEvents="none">
             <Candle size={40} />
@@ -78,7 +96,7 @@ export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFam
         )
       ) : (
         <Image
-          source={HERO_DARK}
+          source={isLight ? HERO_LIGHT : HERO_DARK}
           style={[styles.art, { width: artW, height: artH }]}
           resizeMode="cover"
           accessibilityElementsHidden
@@ -86,7 +104,7 @@ export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFam
         />
       )}
 
-      <View style={[styles.text, { width: dark ? w - 100 : Math.round(w * 0.56) }]}>
+      <View style={[styles.text, { width: isMemorial ? w - 100 : Math.round(w * 0.54) }]}>
         <Pressable onPress={onSwitchFamily} accessibilityRole="button" accessibilityLabel={`Gia đình đang xem: ${familyName}. Đổi gia đình`} hitSlop={8} style={styles.nameRow}>
           <AppText style={[styles.name, { color: ink }]} numberOfLines={2}>
             {familyName}
@@ -98,12 +116,16 @@ export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFam
         </AppText>
       </View>
 
-      {/* members strip: dark frosted glass band across the bottom */}
+      {/* members strip across the bottom */}
       <Pressable
         onPress={onOpenMembers}
         accessibilityRole="button"
         accessibilityLabel={`Xem ${memberCount} thành viên`}
-        style={({ pressed }) => [styles.strip, pressed && styles.stripPressed]}
+        style={({ pressed }) => [
+          styles.strip,
+          isLight ? styles.stripLight : styles.stripDark,
+          pressed && styles.stripPressed,
+        ]}
       >
         <View style={styles.stack}>
           {faces.map((f, i) => (
@@ -112,10 +134,10 @@ export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFam
             </View>
           ))}
         </View>
-        <AppText variant="label" color={colors.text} style={styles.flex}>
+        <AppText variant="label" color={isLight ? '#1F2937' : '#FAF2E8'} style={styles.flex}>
           {memberCount} thành viên
         </AppText>
-        <ChevronRight size={iconSize.sm} color={colors.textSecondary} />
+        <ChevronRight size={iconSize.sm} color={isLight ? '#64594F' : '#E6D5C8'} />
       </Pressable>
     </View>
   );
@@ -126,9 +148,7 @@ const styles = StyleSheet.create({
     height: HEIGHT,
     borderRadius: radius.xxl,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
   },
   art: { position: 'absolute', right: 0, bottom: STRIP },
   candle: { position: 'absolute', right: 36, top: 36 },
@@ -144,9 +164,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    backgroundColor: 'rgba(18, 8, 10, 0.62)',
     borderTopWidth: 1,
+  },
+  stripDark: {
+    backgroundColor: 'rgba(18, 8, 10, 0.62)',
     borderTopColor: 'rgba(255, 235, 220, 0.1)',
+  },
+  stripLight: {
+    backgroundColor: 'rgba(255, 252, 247, 0.93)',
+    borderTopColor: '#EAE0D2',
   },
   stripPressed: { opacity: 0.8 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

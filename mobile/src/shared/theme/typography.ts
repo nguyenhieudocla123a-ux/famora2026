@@ -18,13 +18,13 @@ export const fonts = {
 } as const;
 
 export const typography = {
-  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 38 },
-  title: { fontFamily: fonts.heading, fontSize: 22, lineHeight: 30 },
-  heading: { fontFamily: fonts.sansSemiBold, fontSize: 18, lineHeight: 26 },
-  body: { fontFamily: fonts.sans, fontSize: 17, lineHeight: 26 },
-  bodyStrong: { fontFamily: fonts.sansMedium, fontSize: 17, lineHeight: 26 },
-  label: { fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22 },
-  caption: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20 },
+  display: { fontFamily: fonts.display, fontSize: 26, lineHeight: 33 },
+  title: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 27 },
+  heading: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 24 },
+  body: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22 },
+  bodyStrong: { fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 22 },
+  label: { fontFamily: fonts.sansSemiBold, fontSize: 14, lineHeight: 20 },
+  caption: { fontFamily: fonts.sans, fontSize: 12.5, lineHeight: 18 },
 } satisfies Record<string, TextStyle>;
 
 export type TypographyVariant = keyof typeof typography;

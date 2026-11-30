@@ -1,10 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
 import { FamilySummary, UserProfile } from '../../shared/types/domain';
-import { setMusicEnabled, setSoundEnabled } from '../../shared/sound/soundEngine';
+import { setSoundEnabled } from '../../shared/sound/soundEngine';
 import { useAppDispatch, useAppSelector } from '../store';
 import { logout } from '../../features/auth/authSlice';
-import { useGetFamiliesQuery } from '../../features/family/api/familyApi';
+import { useGetFamiliesQuery, useGetPersonalCalendarQuery } from '../../features/family/api/familyApi';
 import { useGetUnreadCountQuery } from '../../features/notification/api/notificationApi';
 import { useNotificationSocket } from '../../features/notification/realtime/useNotificationSocket';
 
@@ -13,13 +12,12 @@ interface SessionValue {
   families: FamilySummary[];
   familiesLoading: boolean;
   activeFamily: FamilySummary | null;
+  personalCalendar: FamilySummary | null;
   unreadCount: number;
   signOut: () => void;
   setActiveFamily: (id: string) => void;
   soundOn: boolean;
   toggleSound: () => void;
-  musicOn: boolean;
-  toggleMusic: () => void;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -30,33 +28,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const { data: families = [], isLoading: familiesLoading } = useGetFamiliesQuery(undefined, {
     skip: status !== 'signedIn',
   });
-  const [activeFamilyId, setActiveFamilyId] = useState<string | null>(null);
   const signedIn = status === 'signedIn';
+  const { data: personalCalendar = null } = useGetPersonalCalendarQuery(undefined, {
+    skip: !signedIn,
+  });
+  const [activeFamilyId, setActiveFamilyId] = useState<string | null>(null);
   const { data: unreadCount = 0 } = useGetUnreadCountQuery(undefined, { skip: !signedIn });
   useNotificationSocket(signedIn);
 
   const [soundOn, setSoundOn] = useState(true);
-  const [musicOn, setMusicOn] = useState(true);
-  const [appActive, setAppActive] = useState(() => AppState.currentState === 'active');
 
   const toggleSound = useCallback(() => setSoundOn(on => !on), []);
-  const toggleMusic = useCallback(() => setMusicOn(on => !on), []);
-
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', next => {
-      setAppActive(next === 'active');
-    });
-    return () => sub.remove();
-  }, []);
 
   useEffect(() => {
     setSoundEnabled(soundOn);
   }, [soundOn]);
-
-  useEffect(() => {
-    // Play warm background music while app is in foreground and both sound & music are enabled
-    setMusicEnabled(appActive && soundOn && musicOn);
-  }, [appActive, soundOn, musicOn]);
 
   const signOut = useCallback(() => {
     setActiveFamilyId(null);
@@ -71,15 +57,24 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       families,
       familiesLoading,
       activeFamily,
+      personalCalendar,
       unreadCount,
       signOut,
       setActiveFamily: setActiveFamilyId,
       soundOn,
       toggleSound,
-      musicOn,
-      toggleMusic,
     }),
-    [user, families, familiesLoading, activeFamily, unreadCount, signOut, soundOn, toggleSound, musicOn, toggleMusic],
+    [
+      user,
+      families,
+      familiesLoading,
+      activeFamily,
+      personalCalendar,
+      unreadCount,
+      signOut,
+      soundOn,
+      toggleSound,
+    ],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

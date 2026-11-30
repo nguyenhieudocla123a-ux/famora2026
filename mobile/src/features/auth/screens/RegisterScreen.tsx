@@ -7,7 +7,7 @@ import { ChevronLeft, UserPlus } from 'lucide-react-native';
 import { AppText, Button, Card, IconButton, Screen, TextField } from '../../../shared/ui';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { Appear } from '../../../shared/ui/soft/Appear';
-import { colors, spacing } from '../../../shared/theme';
+import { spacing, usePreferences } from '../../../shared/theme';
 import { useAppDispatch } from '../../../app/store';
 import { register } from '../authSlice';
 import { FormError } from '../components/FormError';
@@ -26,6 +26,7 @@ const fields: { name: Field; label: string; hint?: string; secure?: boolean; ema
 ];
 
 export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
+  const { palette } = usePreferences();
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
   const [submitting, setSubmitting] = useState(false);
@@ -66,10 +67,10 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
       <SkyBackground height={360} />
       <IconButton icon={ChevronLeft} label="Quay lại đăng nhập" onPress={() => navigation.goBack()} />
       <Appear style={styles.header}>
-        <AppText variant="display" color={colors.primaryDeep} accessibilityRole="header">
+        <AppText variant="display" color={palette.primaryDeep} accessibilityRole="header">
           Tạo tài khoản
         </AppText>
-        <AppText variant="body" color={colors.textSecondary}>
+        <AppText variant="body" color={palette.textSecondary}>
           Sau khi tạo, bạn có thể lập gia đình mới hoặc nhập mã mời từ người thân.
         </AppText>
       </Appear>

@@ -29,6 +29,7 @@ import org.springframework.stereotype.Component;
 public class StompAuthInterceptor implements ChannelInterceptor {
 
     static final String NOTIFICATIONS = "/user/queue/notifications";
+    static final String SYNC = "/user/queue/sync";
 
     private final JwtDecoder jwtDecoder;
 
@@ -47,7 +48,8 @@ public class StompAuthInterceptor implements ChannelInterceptor {
             case CONNECT, STOMP -> stomp.setUser(authenticate(stomp.getNativeHeader("Authorization")));
             case SUBSCRIBE -> {
                 requireUser(stomp);
-                if (!NOTIFICATIONS.equals(stomp.getDestination())) {
+                String dest = stomp.getDestination();
+                if (!NOTIFICATIONS.equals(dest) && !SYNC.equals(dest)) {
                     throw new MessageDeliveryException("Chỉ được nhận thông báo của chính mình");
                 }
             }

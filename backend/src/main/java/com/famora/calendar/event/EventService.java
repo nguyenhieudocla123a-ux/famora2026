@@ -28,6 +28,7 @@ import com.famora.common.config.ClockConfig;
 import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
 import com.famora.family.FamilyAccessService;
+import com.famora.notification.realtime.RealtimeSyncRequested;
 
 /**
  * Family events. Permissions follow the matrix: every member reads; creating depends on the family setting
@@ -63,6 +64,8 @@ public class EventService {
         FamilyEvent saved = events.saveAndFlush(event);
         publisher.publishEvent(new EventChanged(saved.getId()));
         publisher.publishEvent(new EventCreated(saved.getId(), userId));
+        publisher.publishEvent(
+                new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Events", "Family")));
         return EventResponse.from(saved);
     }
 
@@ -87,6 +90,8 @@ public class EventService {
         }
         events.flush(); // bumps the version now, inside the transaction
         publisher.publishEvent(new EventChanged(event.getId()));
+        publisher.publishEvent(
+                new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Events", "Family")));
         return EventResponse.from(event);
     }
 
@@ -96,7 +101,10 @@ public class EventService {
         FamilyEvent event = load(familyId, eventId);
         access.requireCanEditEvent(familyId, userId, event.getCreatedBy());
         event.delete(Instant.now(clock));
+        events.flush();
         publisher.publishEvent(new EventChanged(event.getId()));
+        publisher.publishEvent(
+                new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Events", "Family")));
     }
 
     /** A live event as other modules (reminders) need it; empty if deleted. */

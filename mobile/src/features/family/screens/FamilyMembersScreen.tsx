@@ -2,7 +2,7 @@ import React from 'react';
 import { ActionSheetIOS, Alert, Platform, StyleSheet, View } from 'react-native';
 import { Flame, MoreVertical, UserPlus } from 'lucide-react-native';
 import { AppText, Avatar, Button, Card, Divider, ErrorState, IconButton, ListRow, LoadingState, RoleBadge, Screen, SectionHeader } from '../../../shared/ui';
-import { colors, eventTypeStyles, spacing } from '../../../shared/theme';
+import { eventTypeStyles, spacing, usePreferences } from '../../../shared/theme';
 import { FamilyMember } from '../../../shared/types/domain';
 import { formatDate, formatDayMonth } from '../../../shared/utils/date';
 import { runAction } from '../../../shared/api/runAction';
@@ -18,6 +18,7 @@ import {
 } from '../api/familyApi';
 
 export function FamilyMembersScreen({ route, navigation }: RootScreenProps<'FamilyMembers'>) {
+  const { palette } = usePreferences();
   const { familyId } = route.params;
   const { families, user } = useSession();
   const family = families.find(f => f.id === familyId);
@@ -140,12 +141,12 @@ export function FamilyMembersScreen({ route, navigation }: RootScreenProps<'Fami
 
       <View style={styles.section}>
         <SectionHeader title="Người đã khuất" icon={Flame} iconColor={eventTypeStyles.DEATH_ANNIVERSARY.color} />
-        <AppText variant="caption" color={colors.textSecondary}>
+        <AppText variant="caption" color={palette.textSecondary}>
           Lưu ngày mất theo âm lịch để cả nhà được nhắc ngày giỗ hằng năm.
         </AppText>
         <Card style={styles.listCard}>
           {deceased.length === 0 ? (
-            <AppText variant="body" color={colors.textSecondary} style={styles.emptyLine}>
+            <AppText variant="body" color={palette.textSecondary} style={styles.emptyLine}>
               Chưa ghi nhận ai.
             </AppText>
           ) : (
@@ -186,7 +187,7 @@ export function FamilyMembersScreen({ route, navigation }: RootScreenProps<'Fami
       {can.managePersons(myRole) && (
         <Button label="Thêm người thân" variant="ghost" onPress={() => navigation.navigate('AddPerson', { familyId })} />
       )}
-      <AppText variant="caption" color={colors.textSecondary} align="center">
+      <AppText variant="caption" color={palette.textSecondary} align="center">
         Chỉ chủ nhà đổi được vai trò thành viên.
       </AppText>
     </Screen>

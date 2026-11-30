@@ -4,7 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check } from 'lucide-react-native';
 import { AppText, Button, Card, Screen, SelectField, TextField } from '../../../shared/ui';
-import { colors, spacing } from '../../../shared/theme';
+import { spacing, usePreferences } from '../../../shared/theme';
 import { parseIso, toIso, todayVn } from '../../../shared/utils/date';
 import { useSession } from '../../../app/session/SessionContext';
 import type { RootScreenProps } from '../../../app/navigation/types';
@@ -23,6 +23,7 @@ const YEAR_OPTIONS = range(1900, parseIso(todayVn()).y)
 
 /** Name and birthday. The email is the sign-in and is not changed here. */
 export function EditProfileScreen({ navigation }: RootScreenProps<'EditProfile'>) {
+  const { palette } = usePreferences();
   const { user } = useSession();
   const [updateProfile, { isLoading }] = useUpdateProfileMutation();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -126,7 +127,7 @@ export function EditProfileScreen({ navigation }: RootScreenProps<'EditProfile'>
             )}
           />
           {formState.errors.day?.message && (
-            <AppText variant="caption" color={colors.dangerText}>
+            <AppText variant="caption" color={palette.dangerText}>
               {formState.errors.day.message}
             </AppText>
           )}
@@ -134,7 +135,7 @@ export function EditProfileScreen({ navigation }: RootScreenProps<'EditProfile'>
         </View>
 
         <View style={styles.group}>
-          <AppText variant="caption" color={colors.textSecondary}>
+          <AppText variant="caption" color={palette.textSecondary}>
             Email đăng nhập
           </AppText>
           <AppText variant="body">{user?.email}</AppText>

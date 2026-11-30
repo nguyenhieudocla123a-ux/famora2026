@@ -18,7 +18,7 @@ describe('utilities data & auspicious hours', () => {
     expect(giangSinh?.timeline.length).toBeGreaterThan(0);
 
     for (const holiday of HOLIDAYS_CATALOG) {
-      expect(holiday.images.length).toBeGreaterThanOrEqual(3);
+      expect(holiday.images.length).toBeGreaterThanOrEqual(4);
       if (holiday.ritualId) {
         expect(findRitualById(holiday.ritualId)).toBeDefined();
       }

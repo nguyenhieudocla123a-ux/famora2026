@@ -8,7 +8,7 @@ import { AppText, Button, Card, Screen, TextField } from '../../../shared/ui';
 import { BrandLogo } from '../../../shared/ui/family/Brand';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { Appear } from '../../../shared/ui/soft/Appear';
-import { colors, spacing } from '../../../shared/theme';
+import { spacing, usePreferences } from '../../../shared/theme';
 import { useAppDispatch } from '../../../app/store';
 import { login } from '../authSlice';
 import { FormError } from '../components/FormError';
@@ -18,6 +18,7 @@ import type { RootScreenProps } from '../../../app/navigation/types';
 import { LoginForm, loginSchema } from '../schemas';
 
 export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
+  const { palette } = usePreferences();
   const dispatch = useAppDispatch();
   const [serverError, setServerError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
@@ -51,7 +52,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
       <SkyBackground height={380} />
       <Appear style={styles.header}>
         <BrandLogo width={210} />
-        <AppText variant="body" color={colors.textSecondary} align="center">
+        <AppText variant="body" color={palette.textSecondary} align="center">
           Đăng nhập để xem lịch chung và nhận nhắc nhở của cả nhà
         </AppText>
       </Appear>
@@ -107,7 +108,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
       </Appear>
 
       <Appear index={2} style={styles.footer}>
-        <AppText variant="body" color={colors.textSecondary}>
+        <AppText variant="body" color={palette.textSecondary}>
           Chưa có tài khoản?
         </AppText>
         <Button label="Tạo tài khoản" variant="ghost" onPress={() => navigation.navigate('Register')} />

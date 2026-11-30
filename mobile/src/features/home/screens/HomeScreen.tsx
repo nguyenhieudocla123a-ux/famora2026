@@ -8,17 +8,15 @@ import {
   CalendarPlus,
   ChevronRight,
   CloudSun,
-  Droplets,
   Flame,
   Heart,
-  MapPin,
+  Lock,
   Moon,
   Sparkles,
   Sun,
   Users,
   Volume2,
   VolumeX,
-  Wind,
   type LucideIcon,
 } from 'lucide-react-native';
 import { AppText, Avatar, Card, Divider } from '../../../shared/ui';
@@ -50,7 +48,7 @@ import { WelcomeCard } from '../components/WelcomeCard';
 import { EventRow } from '../../calendar/components/EventRow';
 import { TearOffSheet, SheetDay } from '../components/TearOffSheet';
 import { FamilyHero } from '../components/FamilyHero';
-import { getMyLocationWeather, type WeatherSummary } from '../../utilities/api/weatherApi';
+import { fetchCityWeather, type WeatherSummary } from '../../utilities/api/weatherApi';
 
 function hourVn(): number {
   return new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
@@ -89,10 +87,11 @@ function moodBadgeFor(mood: DayMood, h: number): { icon: LucideIcon; label: stri
 
 export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   const insets = useSafeAreaInsets();
-  const { effectsEnabled, palette } = usePreferences();
+  const { effectsEnabled, palette, weatherCity } = usePreferences();
   const {
     user,
     activeFamily,
+    personalCalendar,
     familiesLoading,
     unreadCount,
     soundOn,
@@ -113,6 +112,10 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
 
   // one request for the next 120 days feeds the sheet, the memorial card and the "upcoming" list
   const { data: soon = [] } = useGetUpcomingQuery({ familyId, days: 120 }, { skip: !familyId });
+  const { data: personalSoon = [] } = useGetUpcomingQuery(
+    { familyId: personalCalendar?.id ?? '', days: 30 },
+    { skip: !personalCalendar?.id },
+  );
   // lunar dates come from the server, for the month on the sheet and the next one
   const [sheetDate, setSheetDate] = useState(today);
   const { lunarOf } = useLunarDays(sheetDate);
@@ -120,7 +123,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
 
   useEffect(() => {
     let active = true;
-    getMyLocationWeather(false)
+    fetchCityWeather(weatherCity)
       .then(res => {
         if (active) setMyWeather(res);
       })
@@ -130,7 +133,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [weatherCity]);
 
   const getDay = useCallback(
     (date: IsoDate): SheetDay => ({
@@ -154,29 +157,29 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     {
       icon: CalendarDays,
       label: 'Lịch\ncả nhà',
-      tint: colors.primary,
-      soft: colors.primarySoft,
+      tint: palette.primary,
+      soft: palette.primarySoft,
       onPress: () => navigation.navigate('Calendar'),
     },
     {
       icon: Users,
       label: 'Thành\nviên',
-      tint: colors.leaf,
-      soft: colors.successSoft,
+      tint: palette.leaf,
+      soft: palette.successSoft,
       onPress: () => navigation.navigate('FamilyMembers', { familyId }),
     },
     {
       icon: Bell,
       label: 'Nhắc\nnhở',
-      tint: colors.goldText,
-      soft: colors.goldSoft,
+      tint: palette.goldText,
+      soft: palette.goldSoft,
       onPress: () => navigation.navigate('Notifications'),
     },
     {
       icon: CalendarPlus,
       label: 'Thêm\nsự kiện',
-      tint: colors.danger,
-      soft: colors.dangerSoft,
+      tint: palette.danger,
+      soft: palette.dangerSoft,
       onPress: () => navigation.navigate('CreateEvent', { date: today }),
     },
   ];
@@ -187,18 +190,47 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + spacing.md },
+          {
+            paddingTop: insets.top + spacing.md,
+            paddingLeft: spacing.md + insets.left,
+            paddingRight: spacing.md + insets.right,
+            paddingBottom: 110 + insets.bottom,
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {myWeather ? (
+          <PressScale
+            onPress={() => navigation.navigate('Utilities', { section: 'WEATHER' })}
+            style={[
+              styles.weatherCornerPill,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+            accessibilityLabel={`Thời tiết ${myWeather.city.name} ${myWeather.currentTemp} độ`}
+          >
+            <CloudSun size={14} color={palette.primary} />
+            <AppText
+              variant="caption"
+              color={palette.textSecondary}
+              numberOfLines={1}
+              style={styles.weatherCornerCity}
+            >
+              {myWeather.city.addressDetail ?? myWeather.city.name}
+            </AppText>
+            <AppText variant="label" color={palette.primary}>
+              {myWeather.currentTemp}°
+            </AppText>
+          </PressScale>
+        ) : null}
 
         <Appear style={styles.header}>
           <Avatar name={user?.fullName ?? ''} face="bo" size={52} ring />
           <View style={styles.flex}>
-            <AppText variant="caption" color={colors.textSecondary}>
+            <AppText variant="caption" color={palette.textSecondary}>
               {greeting(h)},
             </AppText>
             <AppText
+              color={palette.text}
               style={styles.name}
               accessibilityRole="header"
               numberOfLines={1}
@@ -252,32 +284,57 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
           </>
         )}
 
-        {myWeather ? (
+        {personalCalendar ? (
           <Appear index={3}>
-            <PressScale onPress={() => navigation.navigate('Utilities', { section: 'WEATHER' })}>
-              <Card style={{ ...styles.weatherHomeCard, borderColor: palette.borderStrong }}>
-                <View style={styles.weatherHomeLeft}>
-                  <View style={styles.weatherAddrRow}>
-                    <MapPin size={14} color={palette.primary} />
-                    <AppText variant="label" color={palette.primary} numberOfLines={1} style={styles.flex}>
-                      {myWeather.city.addressDetail ?? myWeather.city.name}
+            <Card
+              onPress={() => navigation.navigate('Calendar', { scope: 'PERSONAL' })}
+              style={{ ...styles.personalHomeCard, borderColor: palette.borderStrong }}
+              accessibilityLabel="Mở lịch cá nhân"
+            >
+              <View style={styles.personalHomeHead}>
+                <View style={styles.personalBadge}>
+                  <Lock size={13} color={palette.goldText} />
+                  <AppText variant="caption" color={palette.goldText}>
+                    Lịch cá nhân · Riêng tư
+                  </AppText>
+                </View>
+                <View style={styles.personalOpenRow}>
+                  <AppText variant="caption" color={palette.primary}>
+                    Mở lịch
+                  </AppText>
+                  <ChevronRight size={14} color={palette.primary} />
+                </View>
+              </View>
+              {personalSoon[0] ? (
+                <View style={styles.personalEventRow}>
+                  <AppText variant="bodyStrong" color={palette.text} numberOfLines={1} style={styles.flex}>
+                    {personalSoon[0].title}
+                  </AppText>
+                  <AppText variant="caption" color={palette.primary}>
+                    {formatDayMonth(personalSoon[0].date)}
+                  </AppText>
+                </View>
+              ) : (
+                <View style={styles.personalEventRow}>
+                  <AppText variant="caption" color={palette.textSecondary} style={styles.flex}>
+                    Chưa có việc cá nhân sắp tới
+                  </AppText>
+                  <PressScale
+                    onPress={() =>
+                      navigation.navigate('CreateEvent', {
+                        date: today,
+                        familyId: personalCalendar.id,
+                      })
+                    }
+                    hitSlop={8}
+                  >
+                    <AppText variant="label" color={palette.primary}>
+                      + Thêm ngay
                     </AppText>
-                  </View>
-                  <AppText variant="caption" color={palette.textSecondary} numberOfLines={1}>
-                    {myWeather.label} · Độ ẩm {myWeather.humidity}% · Gió {myWeather.windSpeed} km/h
-                  </AppText>
+                  </PressScale>
                 </View>
-                <View style={styles.weatherHomeRight}>
-                  <AppText style={[styles.weatherHomeTemp, { color: palette.primary }]}>
-                    {myWeather.currentTemp}°
-                  </AppText>
-                  <View style={styles.weatherMiniIcons}>
-                    <Droplets size={12} color={palette.textSecondary} />
-                    <Wind size={12} color={palette.textSecondary} />
-                  </View>
-                </View>
-              </Card>
-            </PressScale>
+              )}
+            </Card>
           </Appear>
         ) : null}
 
@@ -286,12 +343,12 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
             <AppText variant="title" accessibilityRole="header">
               Tờ lịch hôm nay
             </AppText>
-            <AppText variant="caption" color={colors.textSecondary}>
+            <AppText variant="caption" color={palette.textSecondary}>
               Vuốt lên để xé sang ngày mai
             </AppText>
           </View>
           {effectsEnabled && (
-            <View style={styles.moodChip}>
+            <View style={[styles.moodChip, { backgroundColor: palette.surface, borderColor: palette.border }]}>
               <moodBadge.icon size={15} color={moodBadge.tint} />
               <AppText style={[styles.moodChipText, { color: moodBadge.tint }]}>{moodBadge.label}</AppText>
             </View>
@@ -325,10 +382,10 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
             hitSlop={10}
             style={styles.link}
           >
-            <AppText variant="label" color={colors.primary}>
+            <AppText variant="label" color={palette.primary}>
               Mở lịch
             </AppText>
-            <ChevronRight size={iconSize.sm} color={colors.primary} />
+            <ChevronRight size={iconSize.sm} color={palette.primary} />
           </PressScale>
         </Appear>
         <Appear index={7}>
@@ -336,7 +393,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
             {others.length === 0 ? (
               <AppText
                 variant="body"
-                color={colors.textSecondary}
+                color={palette.textSecondary}
                 style={styles.empty}
               >
                 Không có sự kiện nào trong 30 ngày tới.
@@ -407,18 +464,19 @@ function QuickAction({
   soft,
   onPress,
 }: QuickActionProps) {
+  const { palette } = usePreferences();
   return (
     <PressScale
       onPress={onPress}
       depth={0.93}
       accessibilityRole="button"
       accessibilityLabel={label.replace('\n', ' ')}
-      style={styles.action}
+      style={[styles.action, { backgroundColor: palette.surface, borderColor: palette.border }]}
     >
       <View style={[styles.actionIcon, { backgroundColor: soft }]}>
         <Icon size={22} color={tint} strokeWidth={2.2} />
       </View>
-      <AppText style={styles.actionLabel} numberOfLines={2}>
+      <AppText style={[styles.actionLabel, { color: palette.text }]} numberOfLines={2}>
         {label}
       </AppText>
     </PressScale>
@@ -433,7 +491,7 @@ interface RoundIconProps {
   muted?: boolean;
 }
 
-/** A white round button for the header; 48 dp, with a badge for unread counts. */
+/** A round button for the header; 48 dp, with a badge for unread counts. */
 function RoundIcon({
   icon: Icon,
   label,
@@ -441,6 +499,7 @@ function RoundIcon({
   badge = 0,
   muted,
 }: RoundIconProps) {
+  const { palette } = usePreferences();
   const has = badge > 0;
   return (
     <PressScale
@@ -448,19 +507,19 @@ function RoundIcon({
       depth={0.9}
       accessibilityRole="button"
       accessibilityLabel={has ? `${label}, ${badge} chưa đọc` : label}
-      style={styles.round}
+      style={[styles.round, { backgroundColor: palette.surface, borderColor: palette.border }]}
     >
       <Icon
         size={iconSize.md}
-        color={muted ? colors.textSecondary : colors.primary}
+        color={muted ? palette.textSecondary : palette.primary}
         strokeWidth={2}
       />
       {has && (
         <View
-          style={styles.badge}
+          style={[styles.badge, { backgroundColor: palette.accent }]}
           importantForAccessibility="no-hide-descendants"
         >
-          <AppText style={styles.badgeText}>
+          <AppText style={[styles.badgeText, { color: palette.textOnPrimary }]}>
             {badge > 9 ? '9+' : String(badge)}
           </AppText>
         </View>
@@ -510,7 +569,7 @@ function MemorialCard({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1 },
   content: {
     paddingHorizontal: spacing.lg,
     paddingBottom: 110,
@@ -522,16 +581,14 @@ const styles = StyleSheet.create({
     fontFamily: fonts.display,
     fontSize: 26,
     lineHeight: 32,
-    color: colors.text,
   },
   round: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: colors.surface,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow.card,
   },
   badge: {
     position: 'absolute',
@@ -541,7 +598,6 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     paddingHorizontal: 4,
-    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -549,7 +605,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansSemiBold,
     fontSize: 11,
     lineHeight: 14,
-    color: colors.text,
   },
   actions: { flexDirection: 'row', gap: spacing.md },
   action: {
@@ -558,8 +613,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: spacing.md,
     borderRadius: radius.xl,
-    backgroundColor: colors.surface,
-    ...shadow.card,
+    borderWidth: 1,
   },
   actionIcon: {
     width: 44,
@@ -572,7 +626,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 13,
     lineHeight: 17,
-    color: colors.text,
     textAlign: 'center',
   },
   sectionHead: {
@@ -638,15 +691,21 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
   },
-  weatherHomeCard: {
+  weatherCornerPill: {
+    alignSelf: 'flex-end',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    marginBottom: -spacing.xs,
   },
-  weatherHomeLeft: { flex: 1, gap: 4 },
-  weatherAddrRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  weatherHomeRight: { alignItems: 'flex-end', gap: 2 },
-  weatherHomeTemp: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32 },
-  weatherMiniIcons: { flexDirection: 'row', gap: 6 },
+  weatherCornerCity: { maxWidth: 160 },
+  personalHomeCard: { gap: spacing.xs, paddingVertical: spacing.md },
+  personalHomeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  personalBadge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  personalOpenRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  personalEventRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

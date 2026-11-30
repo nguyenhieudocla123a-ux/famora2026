@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Platform, ScrollView, ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, KeyRound, Plus, Users } from 'lucide-react-native';
 import { AppText, Button, Card, EmptyState, LoadingState, RoleBadge, SectionHeader, TextField } from '../../../shared/ui';
-import { colors, iconSize, spacing } from '../../../shared/theme';
+import { useKeyboardHeight } from '../../../shared/ui/useKeyboardHeight';
+import { iconSize, spacing, usePreferences } from '../../../shared/theme';
 import { runAction } from '../../../shared/api/runAction';
 import { useJoinFamilyMutation } from '../api/familyApi';
 import { useSession } from '../../../app/session/SessionContext';
@@ -13,6 +14,9 @@ import type { TabScreenProps } from '../../../app/navigation/types';
 import { JoinForm, joinSchema } from '../schemas';
 
 export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
+  const { palette } = usePreferences();
+  const keyboardHeight = useKeyboardHeight();
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const { families, familiesLoading, activeFamily, setActiveFamily } = useSession();
   const [joinFamily] = useJoinFamilyMutation();
   const [joining, setJoining] = useState(false);
@@ -42,10 +46,20 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
     }
   });
 
+  const androidKbPad = Platform.OS === 'android' ? keyboardHeight : 0;
+
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <AppText variant="display" color={colors.primary} accessibilityRole="header">
+    <SafeAreaView
+      style={[styles.root, { backgroundColor: palette.background }, androidKbPad > 0 && { paddingBottom: androidKbPad }]}
+      edges={['top', 'left', 'right']}
+    >
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[styles.content, keyboardHeight > 0 && styles.contentKeyboardOpen]}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+      >
+        <AppText variant="display" color={palette.primary} accessibilityRole="header">
           Gia đình của bạn
         </AppText>
 
@@ -68,7 +82,7 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
                   key={f.id}
                   onPress={() => navigation.navigate('FamilyDetail', { familyId: f.id })}
                   accessibilityLabel={`${f.name}, ${f.memberCount} thành viên${active ? ', đang xem' : ''}`}
-                  style={active ? styles.activeCard : undefined}
+                  style={active ? { ...styles.activeCard, borderColor: palette.primary } : undefined}
                 >
                   <View style={styles.cardTop}>
                     <AppText variant="title" style={styles.flex}>
@@ -77,18 +91,18 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
                     <RoleBadge role={f.myRole} />
                   </View>
                   {f.description && (
-                    <AppText variant="body" color={colors.textSecondary}>
+                    <AppText variant="body" color={palette.textSecondary}>
                       {f.description}
                     </AppText>
                   )}
                   <View style={styles.cardBottom}>
-                    <AppText variant="caption" color={colors.textSecondary}>
+                    <AppText variant="caption" color={palette.textSecondary}>
                       {f.memberCount} thành viên
                     </AppText>
                     {active ? (
                       <View style={styles.activeTag}>
-                        <CheckCircle2 size={iconSize.sm} color={colors.success} />
-                        <AppText variant="label" color={colors.success}>
+                        <CheckCircle2 size={iconSize.sm} color={palette.success} />
+                        <AppText variant="label" color={palette.success}>
                           Đang xem
                         </AppText>
                       </View>
@@ -118,6 +132,9 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
                   autoCorrect={false}
                   maxLength={8}
                   value={field.value}
+                  onFocus={() => {
+                    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
+                  }}
                   onChangeText={t => field.onChange(t.toUpperCase())}
                   onBlur={field.onBlur}
                   error={formState.errors.code?.message}
@@ -133,10 +150,11 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
+  root: { flex: 1 },
+  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 120 },
+  contentKeyboardOpen: { paddingBottom: 40 },
   list: { gap: spacing.md },
-  activeCard: { borderColor: colors.primary, borderWidth: 2 },
+  activeCard: { borderWidth: 2 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   cardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm, minHeight: 48 },
   activeTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

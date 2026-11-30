@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,9 @@ import com.famora.common.security.RateLimiterService;
 import com.famora.family.dto.FamilyRequests;
 import com.famora.family.dto.FamilySummary;
 import com.famora.family.dto.InvitationResponse;
+import com.famora.family.dto.MemberResponse;
+import com.famora.notification.NotificationService;
+import com.famora.notification.realtime.RealtimeSyncRequested;
 
 /** Invitation codes: OWNER and ADMIN create and revoke them; any signed-in user can join with one. */
 @Service
@@ -34,17 +38,21 @@ public class InvitationService {
     private final FamilyMemberRepository members;
     private final FamilyAccessService access;
     private final RateLimiterService rateLimiter;
+    private final NotificationService notifications;
+    private final ApplicationEventPublisher publisher;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public InvitationService(FamilyInvitationRepository invitations, FamilyRepository families,
             FamilyMemberRepository members, FamilyAccessService access, RateLimiterService rateLimiter,
-            Clock clock) {
+            NotificationService notifications, ApplicationEventPublisher publisher, Clock clock) {
         this.invitations = invitations;
         this.families = families;
         this.members = members;
         this.access = access;
         this.rateLimiter = rateLimiter;
+        this.notifications = notifications;
+        this.publisher = publisher;
         this.clock = clock;
     }
 
@@ -62,6 +70,7 @@ public class InvitationService {
         int days = req.validDays() == null ? DEFAULT_VALID_DAYS : req.validDays();
         FamilyInvitation saved = invitations.save(new FamilyInvitation(familyId, newCode(), role, maxUses, now,
                 now.plus(Duration.ofDays(days)), userId));
+        publisher.publishEvent(new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Invitations")));
         return InvitationResponse.from(saved);
     }
 
@@ -77,6 +86,7 @@ public class InvitationService {
         invitations.findByIdAndFamilyId(invitationId, familyId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVITATION_NOT_FOUND))
                 .revoke(Instant.now(clock));
+        publisher.publishEvent(new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Invitations")));
     }
 
     /**
@@ -99,10 +109,31 @@ public class InvitationService {
             throw invalidCode(rateKey);
         }
         rateLimiter.reset("join", rateKey);
-        members.save(new FamilyMember(family.getId(), userId, inv.getDefaultRole(),
+        List<Long> existingMemberIds = access.activeUserIds(family.getId());
+        members.saveAndFlush(new FamilyMember(family.getId(), userId, inv.getDefaultRole(),
                 FamilyService.blankToNull(req.nickname()), now));
+
+        List<MemberResponse> allMembers = access.activeMembers(family.getId());
+        String joinerName = allMembers.stream()
+                .filter(m -> m.userId() == userId)
+                .findFirst()
+                .map(m -> m.nickname() != null && !m.nickname().isBlank() ? m.nickname() : m.fullName())
+                .orElse("Thành viên mới");
+
+        for (Long existingId : existingMemberIds) {
+            if (existingId != userId) {
+                notifications.create(existingId, family.getId(), "MEMBER_JOINED",
+                        joinerName + " đã tham gia gia đình",
+                        "Gia đình \"" + family.getName() + "\" vừa có thêm thành viên mới.",
+                        "FAMILY", family.getId());
+            }
+        }
+        List<Long> allUserIds = allMembers.stream().map(MemberResponse::userId).toList();
+        publisher.publishEvent(
+                new RealtimeSyncRequested(allUserIds, List.of("Families", "Family", "Members", "Invitations")));
+
         return new FamilySummary(family.getId(), family.getName(), family.getDescription(), inv.getDefaultRole(),
-                members.countActive(family.getId()), family.isMemberCanCreateEvents());
+                allMembers.size(), family.isMemberCanCreateEvents());
     }
 
     private BusinessException invalidCode(String rateKey) {

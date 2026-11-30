@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 import {
   AppText,
@@ -14,14 +14,15 @@ import {
   SwitchRow,
 } from '../../../shared/ui';
 import {
-  colors,
+  APP_THEMES,
+  radius,
   spacing,
   usePreferences,
   type AppLanguage,
   type FontScale,
-  type ThemeMode,
   type WeekStart,
 } from '../../../shared/theme';
+import { playSound } from '../../../shared/sound/soundEngine';
 import { runAction } from '../../../shared/api/runAction';
 import { useSession } from '../../../app/session/SessionContext';
 import type { RootScreenProps } from '../../../app/navigation/types';
@@ -30,10 +31,11 @@ import { MySettings, useGetMySettingsQuery, useUpdateMySettingsMutation } from '
 const TIMES = ['06:00', '08:00', '19:00'];
 
 export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
-  const { soundOn, toggleSound, musicOn, toggleMusic } = useSession();
+  const { soundOn, toggleSound } = useSession();
   const {
-    themeMode,
-    setThemeMode,
+    appTheme,
+    setAppTheme,
+    palette,
     language,
     setLanguage,
     fontScale,
@@ -94,15 +96,48 @@ export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
           <Divider />
           <View style={styles.option}>
             <AppText variant="bodyStrong">{t('settingsTheme')}</AppText>
-            <Segmented<ThemeMode>
-              accessibilityLabel={t('settingsTheme')}
-              value={themeMode}
-              onChange={setThemeMode}
-              options={[
-                { value: 'dark', label: t('settingsThemeDark') },
-                { value: 'light', label: t('settingsThemeLight') },
-              ]}
-            />
+            <View style={styles.themeGrid}>
+              {APP_THEMES.map(item => {
+                const selected = appTheme === item.id;
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => {
+                      playSound('tap');
+                      setAppTheme(item.id);
+                    }}
+                    style={[
+                      styles.themeCard,
+                      {
+                        backgroundColor: item.colors.surface,
+                        borderColor: selected ? palette.primary : item.colors.border,
+                      },
+                      selected && styles.themeCardSelected,
+                    ]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`${item.name} - ${item.subtitle}`}
+                  >
+                    <View style={styles.swatchRow}>
+                      <View style={[styles.swatchDot, { backgroundColor: item.colors.background, borderColor: item.colors.borderStrong }]} />
+                      <View style={[styles.swatchDot, { backgroundColor: item.colors.primary, borderColor: item.colors.borderStrong }]} />
+                      <View style={[styles.swatchDot, { backgroundColor: item.colors.gold, borderColor: item.colors.borderStrong }]} />
+                      {selected && (
+                        <View style={[styles.themeCheck, { backgroundColor: palette.primary }]}>
+                          <Check size={11} color={palette.textOnPrimary} strokeWidth={3} />
+                        </View>
+                      )}
+                    </View>
+                    <AppText variant="bodyStrong" color={item.colors.text} numberOfLines={1}>
+                      {item.name}
+                    </AppText>
+                    <AppText variant="caption" color={item.colors.textSecondary} numberOfLines={1}>
+                      {item.subtitle}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
           <Divider />
           <View style={styles.option}>
@@ -165,7 +200,7 @@ export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
               onChange={set('remindTime')}
               options={times.map(tm => ({ value: tm, label: tm.replace(/^0/, '') }))}
             />
-            <AppText variant="caption" color={colors.textSecondary}>
+            <AppText variant="caption" color={palette.textSecondary}>
               Tính theo giờ Việt Nam, kể cả khi bạn đang ở nước ngoài.
             </AppText>
           </View>
@@ -190,17 +225,10 @@ export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
             value={soundOn}
             onChange={toggleSound}
           />
-          <Divider />
-          <SwitchRow
-            label="Nhạc nền ấm áp"
-            description="Giai điệu piano & ngũ cung nhẹ nhàng khi mở app"
-            value={musicOn}
-            onChange={toggleMusic}
-          />
         </Card>
       </View>
 
-      <AppText variant="caption" color={colors.textSecondary} align="center">
+      <AppText variant="caption" color={palette.textSecondary} align="center">
         Famora 0.1.0
       </AppText>
     </Screen>
@@ -211,4 +239,23 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   card: { paddingVertical: spacing.sm },
   option: { gap: spacing.sm, paddingVertical: spacing.sm },
+  themeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  themeCard: {
+    width: '48%',
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    padding: spacing.sm + 2,
+    gap: 4,
+  },
+  themeCardSelected: { borderWidth: 2 },
+  swatchRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  swatchDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1 },
+  themeCheck: {
+    marginLeft: 'auto',
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

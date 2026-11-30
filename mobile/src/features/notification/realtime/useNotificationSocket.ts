@@ -7,16 +7,49 @@ import { baseApi } from '../../../shared/api/baseApi';
 import { playSound } from '../../../shared/sound/soundEngine';
 import { useAppDispatch } from '../../../app/store';
 
-/** The one queue the server lets a user subscribe to (see StompAuthInterceptor). */
+/** Queues the server allows a signed-in user to subscribe to (see StompAuthInterceptor). */
 export const NOTIFICATION_QUEUE = '/user/queue/notifications';
+export const SYNC_QUEUE = '/user/queue/sync';
+
+const VALID_SCOPES = new Set([
+  'Me',
+  'Families',
+  'Family',
+  'Members',
+  'Invitations',
+  'Persons',
+  'Events',
+  'Reminders',
+  'Notifications',
+  'Settings',
+]);
+
+type SyncScope =
+  | 'Me'
+  | 'Families'
+  | 'Family'
+  | 'Members'
+  | 'Invitations'
+  | 'Persons'
+  | 'Events'
+  | 'Reminders'
+  | 'Notifications'
+  | 'Settings';
+
+const RECONNECT_SCOPES: SyncScope[] = [
+  'Notifications',
+  'Families',
+  'Family',
+  'Members',
+  'Invitations',
+  'Persons',
+  'Events',
+];
 
 /**
- * While signed in, keeps a STOMP connection to /ws so a new notification shows up at once:
- * - CONNECT carries a fresh access token (the server checks it only then);
- * - a dropped connection retries every 5 s, each time with a fresh token;
- * - a message only tells the notification queries to fetch again (the REST list stays the one truth)
- *   and rings the bell;
- * - coming back to the app refetches, in case something arrived while the socket was asleep.
+ * While signed in, keeps a STOMP connection to /ws so notifications AND shared family changes
+ * (member joined/left/role changed, event created/edited/deleted, relatives updated, family edited/dissolved)
+ * reflect on all connected devices immediately.
  */
 export function useNotificationSocket(enabled: boolean) {
   const dispatch = useAppDispatch();
@@ -25,7 +58,7 @@ export function useNotificationSocket(enabled: boolean) {
     if (!enabled) {
       return;
     }
-    const refresh = () => dispatch(baseApi.util.invalidateTags(['Notifications']));
+    const refreshAll = () => dispatch(baseApi.util.invalidateTags(RECONNECT_SCOPES));
 
     const client = new Client({
       brokerURL: WS_URL,
@@ -44,16 +77,37 @@ export function useNotificationSocket(enabled: boolean) {
       onConnect: () => {
         client.subscribe(NOTIFICATION_QUEUE, () => {
           playSound('chuong', 0.6);
-          refresh();
+          dispatch(
+            baseApi.util.invalidateTags(['Notifications', 'Families', 'Family', 'Members', 'Events']),
+          );
         });
-        refresh(); // whatever arrived while disconnected
+
+        client.subscribe(SYNC_QUEUE, frame => {
+          try {
+            const parsed = JSON.parse(frame.body) as { scopes?: unknown };
+            if (Array.isArray(parsed.scopes)) {
+              const tags = parsed.scopes.filter(
+                (s): s is SyncScope => typeof s === 'string' && VALID_SCOPES.has(s),
+              );
+              if (tags.length > 0) {
+                dispatch(baseApi.util.invalidateTags(tags));
+                return;
+              }
+            }
+          } catch {
+            // fallback to full refresh if payload cannot be parsed
+          }
+          refreshAll();
+        });
+
+        refreshAll(); // catch up on anything that changed while disconnected
       },
     });
     client.activate();
 
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active') {
-        refresh();
+        refreshAll();
       }
     });
 

@@ -10,19 +10,16 @@
  *   tap      soft tactile wooden droplet click (buttons, switches, segments)
  *   tab      warm marimba pop (tab bar switches)
  *   success  gentle two-note ascending chime
- *   bgm      16-second seamless warm pentatonic piano/pad family loop
+ *   splash   1.7-second warm pentatonic intro chord & chime for app launch
  */
-import { AudioBuffer, AudioBufferSourceNode, AudioContext } from 'react-native-audio-api';
+import { AudioBuffer, AudioContext } from 'react-native-audio-api';
 
-export type SoundName = 'trong' | 'mo' | 'chuong' | 'chime' | 'tear' | 'tap' | 'tab' | 'success';
+export type SoundName = 'trong' | 'mo' | 'chuong' | 'chime' | 'tear' | 'tap' | 'tab' | 'success' | 'splash';
 
 const RATE = 44100;
 let ctx: AudioContext | null = null;
 const cache = new Map<SoundName, AudioBuffer>();
-let bgmBuffer: AudioBuffer | null = null;
-let bgmSource: AudioBufferSourceNode | null = null;
 let enabled = true;
-let musicWanted = false;
 
 /** Deterministic pseudo-random numbers so a sound is identical on every play. */
 function seeded(seed: number) {
@@ -130,73 +127,29 @@ const recipes: Record<SoundName, () => AudioBuffer> = {
         return tk < 0 ? x : x + (Math.sin(2 * Math.PI * f * tk) + 0.2 * Math.sin(2 * Math.PI * f * 2 * tk)) * env(tk, 0.003, 0.18);
       }, 0), 0.4);
   },
-};
-
-/**
- * Renders a 16-second seamless loop of gentle C-major pentatonic felt piano + warm pad chords
- * (C -> Am -> F -> G), tuned so t=0 and t=16 wrap smoothly with zero click.
- */
-function buildBgmBuffer(): AudioBuffer {
-  const duration = 16;
-  const audio = getContext();
-  const n = Math.floor(duration * RATE);
-  const buffer = audio.createBuffer(1, n, RATE);
-  const data = buffer.getChannelData(0);
-
-  // [startSec, freqHz] — C major pentatonic (C, D, E, G, A)
-  const melody: [number, number][] = [
-    [0.0, 523.25], [1.0, 659.25], [2.0, 783.99], [3.0, 659.25],
-    [4.0, 587.33], [5.0, 659.25], [6.0, 880.0], [7.0, 783.99],
-    [8.0, 659.25], [9.0, 783.99], [10.0, 880.0], [11.0, 1046.5],
-    [12.0, 880.0], [13.0, 783.99], [14.0, 659.25], [15.0, 587.33],
-  ];
-
-  // Warm sustained 4-second pad chords: [startSec, rootHz, fifthHz, thirdHz]
-  const pads: [number, number, number, number][] = [
-    [0, 130.81, 196.0, 329.63],   // C3 + G3 + E4
-    [4, 110.0, 164.81, 261.63],   // A2 + E3 + C4
-    [8, 174.61, 261.63, 329.63],  // F3 + C4 + E4
-    [12, 196.0, 293.66, 392.0],   // G3 + D4 + G4
-  ];
-
-  for (const [start, freq] of melody) {
-    const startIdx = Math.floor(start * RATE);
-    const lenIdx = Math.min(n - startIdx, Math.floor(2.6 * RATE));
-    for (let j = 0; j < lenIdx; j++) {
-      const t = j / RATE;
-      const e = env(t, 0.03, 0.85);
-      const tone =
-        Math.sin(2 * Math.PI * freq * t) +
-        0.24 * Math.sin(2 * Math.PI * freq * 2 * t) +
-        0.06 * Math.sin(2 * Math.PI * freq * 3 * t);
-      data[startIdx + j] += tone * e * 0.24;
-    }
-  }
-
-  for (const [start, f1, f2, f3] of pads) {
-    const startIdx = Math.floor(start * RATE);
-    const lenIdx = Math.min(n - startIdx, Math.floor(4.0 * RATE));
-    for (let j = 0; j < lenIdx; j++) {
-      const t = j / RATE;
-      // Smooth sine arch over 4 seconds so chord transitions never click
-      const arch = Math.sin((Math.PI * t) / 4.0);
+  splash: () => {
+    // Warm pentatonic intro: C4 pad + ascending C5-E5-G5-C6 chime over 1.7s
+    const chimeNotes = [523.25, 659.25, 783.99, 1046.5];
+    return render(1.75, t => {
       const pad =
-        0.5 * Math.sin(2 * Math.PI * f1 * t) +
-        0.35 * Math.sin(2 * Math.PI * f2 * t) +
-        0.25 * Math.sin(2 * Math.PI * f3 * t);
-      data[startIdx + j] += pad * arch * 0.14;
-    }
-  }
-
-  let max = 1e-9;
-  for (let i = 0; i < n; i++) {
-    max = Math.max(max, Math.abs(data[i]));
-  }
-  for (let i = 0; i < n; i++) {
-    data[i] = (data[i] / max) * 0.45;
-  }
-  return buffer;
-}
+        (0.45 * Math.sin(2 * Math.PI * 261.63 * t) +
+          0.32 * Math.sin(2 * Math.PI * 392.0 * t)) *
+        env(t, 0.08, 0.72);
+      const arp = chimeNotes.reduce((acc, f, k) => {
+        const tk = t - k * 0.14;
+        if (tk < 0) {
+          return acc;
+        }
+        return (
+          acc +
+          (Math.sin(2 * Math.PI * f * tk) + 0.25 * Math.sin(2 * Math.PI * f * 2 * tk)) *
+            env(tk, 0.004, 0.48)
+        );
+      }, 0);
+      return pad * 0.5 + arp * 0.42;
+    }, 0.55);
+  },
+};
 
 function getContext(): AudioContext {
   if (!ctx) {
@@ -207,62 +160,10 @@ function getContext(): AudioContext {
 
 export function setSoundEnabled(on: boolean) {
   enabled = on;
-  if (!on) {
-    stopMusicInternal();
-  } else if (musicWanted) {
-    startMusicInternal();
-  }
 }
 
 export function isSoundEnabled() {
   return enabled;
-}
-
-export function setMusicEnabled(on: boolean) {
-  musicWanted = on;
-  if (on && enabled) {
-    startMusicInternal();
-  } else {
-    stopMusicInternal();
-  }
-}
-
-function startMusicInternal(volume = 0.2) {
-  if (!enabled || bgmSource) {
-    return;
-  }
-  try {
-    const audio = getContext();
-    if (!bgmBuffer) {
-      bgmBuffer = buildBgmBuffer();
-    }
-    const source = audio.createBufferSource();
-    source.buffer = bgmBuffer;
-    source.loop = true;
-    const gain = audio.createGain();
-    gain.gain.value = volume;
-    source.connect(gain);
-    gain.connect(audio.destination);
-    source.start();
-    bgmSource = source;
-  } catch (e) {
-    if (__DEV__) {
-      console.warn('music failed', e);
-    }
-  }
-}
-
-function stopMusicInternal() {
-  if (!bgmSource) {
-    return;
-  }
-  try {
-    bgmSource.stop();
-  } catch {
-    // ignore if already stopped
-  } finally {
-    bgmSource = null;
-  }
 }
 
 export function playSound(name: SoundName, volume = 1) {

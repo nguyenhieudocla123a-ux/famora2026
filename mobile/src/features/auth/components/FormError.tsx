@@ -2,17 +2,18 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CircleAlert } from 'lucide-react-native';
 import { AppText } from '../../../shared/ui';
-import { colors, radius, spacing } from '../../../shared/theme';
+import { radius, spacing, usePreferences } from '../../../shared/theme';
 
 /** A server-side error under a form (wrong password, no connection), announced to screen readers. */
 export function FormError({ message }: { message: string | null }) {
+  const { palette } = usePreferences();
   if (!message) {
     return null;
   }
   return (
-    <View style={styles.box} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-      <CircleAlert size={20} color={colors.dangerText} />
-      <AppText variant="body" color={colors.dangerText} style={styles.text}>
+    <View style={[styles.box, { backgroundColor: palette.dangerSoft }]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+      <CircleAlert size={20} color={palette.dangerText} />
+      <AppText variant="body" color={palette.dangerText} style={styles.text}>
         {message}
       </AppText>
     </View>
@@ -26,7 +27,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     padding: spacing.md,
     borderRadius: radius.md,
-    backgroundColor: colors.dangerSoft,
   },
   text: { flex: 1 },
 });

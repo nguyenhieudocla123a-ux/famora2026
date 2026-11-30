@@ -1,14 +1,8 @@
-import { Platform } from 'react-native';
-
 /**
- * Where the Famora backend runs.
- * - Android emulator: 10.0.2.2 is the emulator's alias for the computer it runs on.
- * - iOS simulator: shares the computer's network, so localhost works.
- * - A real phone needs the computer's LAN address instead (change here while testing).
- * Deliberately not tied to __DEV__: the APK used for testing bundles JS with --dev false and must still
- * reach the local backend. Phase 9 adds a per-environment build setting for the deployed API.
+ * Where the Famora backend runs on the local Wi-Fi LAN so both Android emulators
+ * and real phones on the same Wi-Fi network can talk to the same server simultaneously.
  */
-export const API_BASE_URL = Platform.OS === 'android' ? 'http://10.0.2.2:8080' : 'http://localhost:8080';
+export const API_BASE_URL = 'http://192.168.100.37:8080';
 
 /**
  * Google sign-in: the OAuth "Web application" client ID. The Google SDK asks for an ID token issued for it,

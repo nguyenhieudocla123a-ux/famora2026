@@ -71,9 +71,12 @@ public class User {
         updatedAt = Instant.now();
     }
 
-    public void updateProfile(String fullName, LocalDate dateOfBirth) {
+    public void updateProfile(String fullName, LocalDate dateOfBirth, String avatarUrl) {
         this.fullName = fullName;
         this.dateOfBirth = dateOfBirth;
+        if (avatarUrl != null) {
+            this.avatarUrl = avatarUrl.isBlank() ? null : avatarUrl.trim();
+        }
     }
 
     public boolean hasPassword() {

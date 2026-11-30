@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BookOpenText,
+  ChevronDown,
   ChevronRight,
   Cloud,
   CloudFog,
@@ -18,6 +19,7 @@ import {
   Sparkles,
   Sun,
   Wind,
+  X,
 } from 'lucide-react-native';
 import { AppText, Card, Divider } from '../../../shared/ui';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
@@ -67,15 +69,20 @@ function WeatherGlyph({ kind, color, size = 22 }: { kind: WeatherKind; color: st
 
 const RITUAL_CATEGORY_ORDER: RitualCategory[] = ['COMMON', 'TET', 'FORTUNE', 'HOME_FAMILY'];
 
+function currentZodiacIndexVn(): number {
+  const hour = new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
+  return Math.floor(((hour + 1) % 24) / 2);
+}
+
 export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities'>) {
-  const { palette } = usePreferences();
+  const { palette, weatherCity: city, setWeatherCity: setCity } = usePreferences();
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<UtilityTab>(route.params?.section ?? 'WEATHER');
-  const [city, setCity] = useState<WeatherCity>({ id: 'my-location', name: 'Vị trí của tôi', lat: VN_CITIES[0].lat, lon: VN_CITIES[0].lon });
   const [weather, setWeather] = useState<WeatherSummary | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
   const [weatherError, setWeatherError] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [cityModalOpen, setCityModalOpen] = useState(false);
   const [cityQuery, setCityQuery] = useState('');
   const [cityResults, setCityResults] = useState<WeatherCity[]>([]);
   const [ritualQuery, setRitualQuery] = useState('');
@@ -94,21 +101,25 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
     return () => clearTimeout(timer);
   }, [cityQuery]);
 
-  const handleDetectLocation = useCallback(async (force = true) => {
-    setLocating(true);
-    setWeatherLoading(true);
-    setWeatherError(false);
-    try {
-      const summary = await getMyLocationWeather(force);
-      setCity(summary.city);
-      setWeather(summary);
-    } catch {
-      setWeatherError(true);
-    } finally {
-      setLocating(false);
-      setWeatherLoading(false);
-    }
-  }, []);
+  const handleDetectLocation = useCallback(
+    async (force = true) => {
+      setLocating(true);
+      setWeatherLoading(true);
+      setWeatherError(false);
+      try {
+        const summary = await getMyLocationWeather(force);
+        setCity(summary.city);
+        setWeather(summary);
+        setCityModalOpen(false);
+      } catch {
+        setWeatherError(true);
+      } finally {
+        setLocating(false);
+        setWeatherLoading(false);
+      }
+    },
+    [setCity],
+  );
 
   useEffect(() => {
     if (route.params?.section) {
@@ -130,12 +141,8 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
   }, []);
 
   useEffect(() => {
-    if (city.id === 'my-location') {
-      handleDetectLocation(false);
-    } else {
-      loadWeather(city);
-    }
-  }, [city, handleDetectLocation, loadWeather]);
+    loadWeather(city);
+  }, [city, loadWeather]);
 
   const today = todayVn();
   const { y, m } = parseIso(today);
@@ -146,6 +153,7 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
   }, [monthQuery.data, today]);
 
   const hours = useMemo(() => auspiciousHours(today), [today]);
+  const currentHourIdx = currentZodiacIndexVn();
 
   const groupedRituals = useMemo(() => {
     const q = ritualQuery.trim().toLowerCase();
@@ -166,17 +174,29 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
     return map;
   }, [ritualQuery]);
 
+  const chartSlots = useMemo(() => (weather?.hourly ?? []).slice(0, 6), [weather?.hourly]);
+  const chartMin = useMemo(() => Math.min(...chartSlots.map(s => s.temp), 15), [chartSlots]);
+  const chartMax = useMemo(() => Math.max(...chartSlots.map(s => s.temp), chartMin + 1), [chartSlots, chartMin]);
+
   return (
     <View style={[styles.root, { backgroundColor: palette.background }]}>
       <SkyBackground height={420 + insets.top} />
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.sm }]}
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingTop: insets.top + spacing.sm,
+            paddingLeft: spacing.md + insets.left,
+            paddingRight: spacing.md + insets.right,
+            paddingBottom: 110 + insets.bottom,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Famora Header */}
+        {/* Famora Editorial Header */}
         <View style={styles.headerRow}>
-          <View>
-            <AppText style={[styles.eyebrow, { color: palette.primary }]}>CẨM NANG GIA ĐÌNH</AppText>
+          <View style={styles.flex}>
+            <AppText style={[styles.eyebrow, { color: palette.primary }]}>CẨM NANG SƠN MÀI</AppText>
             <AppText variant="display">Tiện ích & Văn khấn</AppText>
           </View>
           <PressScale
@@ -196,8 +216,8 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
         <View style={[styles.segmentWrap, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
           {(
             [
-              { key: 'WEATHER', label: 'Thời tiết & Lịch' },
-              { key: 'RITUALS', label: 'Văn khấn & Lễ vật' },
+              { key: 'WEATHER', label: 'Thời tiết & Canh giờ' },
+              { key: 'RITUALS', label: 'Sổ Văn khấn & Lễ vật' },
             ] as const
           ).map(tab => {
             const selected = activeTab === tab.key;
@@ -228,125 +248,27 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
 
         {activeTab === 'WEATHER' ? (
           <View style={styles.sectionGap}>
-            {/* Search exact district/city */}
-            <View style={[styles.searchBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-              <Search color={palette.textSecondary} size={17} />
-              <TextInput
-                value={cityQuery}
-                onChangeText={setCityQuery}
-                placeholder="Tìm quận, huyện, tỉnh/thành phố của bạn..."
-                placeholderTextColor={palette.placeholder}
-                style={[styles.searchInput, { color: palette.text }]}
-              />
-            </View>
-            {cityResults.length > 0 ? (
-              <Card style={{ borderColor: palette.borderStrong }}>
-                {cityResults.map((res, idx) => (
-                  <Pressable
-                    key={res.id}
-                    onPress={() => {
-                      playSound('tap');
-                      setCity(res);
-                      setCityQuery('');
-                      setCityResults([]);
-                    }}
-                    style={[
-                      styles.geoRow,
-                      idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
-                    ]}
-                  >
-                    <MapPin color={palette.primary} size={15} />
-                    <AppText variant="body" style={styles.flex} numberOfLines={1}>
-                      {res.addressDetail ?? res.name}
-                    </AppText>
-                  </Pressable>
-                ))}
-              </Card>
-            ) : null}
-
-            {/* City selector */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cityRow}>
-              <Pressable
-                onPress={() => {
-                  playSound('tap');
-                  handleDetectLocation(true);
-                }}
-                disabled={locating}
-                style={[
-                  styles.cityChip,
-                  {
-                    backgroundColor: city.id === 'my-location' ? palette.primarySoft : palette.surface,
-                    borderColor: city.id === 'my-location' ? palette.primary : palette.border,
-                  },
-                ]}
-              >
-                <LocateFixed color={city.id === 'my-location' ? palette.primary : palette.textSecondary} size={13} />
-                <AppText
-                  style={[
-                    styles.cityText,
-                    { color: city.id === 'my-location' ? palette.primary : palette.textSecondary },
-                  ]}
-                >
-                  {locating ? 'Đang định vị...' : 'Vị trí của tôi'}
-                </AppText>
-              </Pressable>
-              {VN_CITIES.map(item => {
-                const selected = item.id === city.id;
-                return (
-                  <Pressable
-                    key={item.id}
-                    onPress={() => {
-                      playSound('tap');
-                      setCity(item);
-                    }}
-                    style={[
-                      styles.cityChip,
-                      {
-                        backgroundColor: selected ? palette.primarySoft : palette.surface,
-                        borderColor: selected ? palette.primary : palette.border,
-                      },
-                    ]}
-                  >
-                    <MapPin color={selected ? palette.primary : palette.textSecondary} size={13} />
-                    <AppText
-                      style={[
-                        styles.cityText,
-                        { color: selected ? palette.primary : palette.textSecondary },
-                      ]}
-                    >
-                      {item.name}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            {/* Hero Weather Card */}
+            {/* Split-pane Weather Card */}
             <Card style={{ ...styles.heroCard, borderColor: palette.borderStrong }}>
               <View style={styles.weatherTopRow}>
-                <View style={styles.weatherLocation}>
-                  <MapPin color={palette.primary} size={16} />
-                  <View style={styles.locationTextWrap}>
-                    <AppText variant="heading" numberOfLines={1}>
-                      {city.addressDetail ?? city.name}
-                    </AppText>
-                    {city.id === 'my-location' ? (
-                      <AppText variant="caption" color={palette.textSecondary}>
-                        {city.source === 'gps'
-                          ? 'Định vị GPS thiết bị'
-                          : 'Ước lượng theo IP (bạn có thể tìm địa chỉ ở trên)'}
-                      </AppText>
-                    ) : null}
-                  </View>
-                </View>
                 <Pressable
                   onPress={() => {
                     playSound('tap');
-                    if (city.id === 'my-location') {
-                      handleDetectLocation(true);
-                    } else {
-                      loadWeather(city);
-                    }
+                    setCityModalOpen(true);
+                  }}
+                  style={[styles.locationPill, { backgroundColor: palette.surfaceSunken, borderColor: palette.borderStrong }]}
+                >
+                  <MapPin color={palette.primary} size={15} />
+                  <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
+                    {city.addressDetail ?? city.name}
+                  </AppText>
+                  <ChevronDown color={palette.textSecondary} size={15} />
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    playSound('tap');
+                    if (city.id === 'my-location') handleDetectLocation(true);
+                    else loadWeather(city);
                   }}
                   style={[styles.refreshBtn, { borderColor: palette.border }]}
                   accessibilityLabel="Cập nhật thời tiết"
@@ -359,7 +281,7 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                 <View style={styles.weatherStateBox}>
                   <ActivityIndicator color={palette.primary} />
                   <AppText variant="caption" color={palette.textSecondary}>
-                    Đang cập nhật thời tiết thực tế...
+                    Đang cập nhật thời tiết...
                   </AppText>
                 </View>
               ) : weatherError || !weather ? (
@@ -368,31 +290,55 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                 </View>
               ) : (
                 <>
-                  <View style={styles.tempHeroRow}>
-                    <View style={styles.tempLeft}>
-                      <AppText style={[styles.tempBig, { color: palette.primary }]}>
-                        {weather.currentTemp}°
-                      </AppText>
-                      <View>
-                        <AppText variant="title">{weather.label}</AppText>
-                        <View style={styles.metricsRow}>
-                          <View style={styles.metricItem}>
-                            <Droplets color={palette.textSecondary} size={13} />
-                            <AppText variant="caption" color={palette.textSecondary}>
-                              {weather.humidity}%
-                            </AppText>
-                          </View>
-                          <View style={styles.metricItem}>
-                            <Wind color={palette.textSecondary} size={13} />
-                            <AppText variant="caption" color={palette.textSecondary}>
-                              {weather.windSpeed} km/h
-                            </AppText>
-                          </View>
+                  {/* Split Pane: Left Summary + Right 6-hour Bar Chart */}
+                  <View style={styles.splitWeatherRow}>
+                    <View style={styles.splitLeft}>
+                      <View style={styles.tempIconRow}>
+                        <AppText style={[styles.tempBig, { color: palette.primary }]}>{weather.currentTemp}°</AppText>
+                        <WeatherGlyph kind={weather.kind} color={palette.primary} size={28} />
+                      </View>
+                      <AppText variant="title">{weather.label}</AppText>
+                      <View style={styles.metricsRow}>
+                        <View style={styles.metricItem}>
+                          <Droplets color={palette.textSecondary} size={13} />
+                          <AppText variant="caption" color={palette.textSecondary}>
+                            {weather.humidity}%
+                          </AppText>
+                        </View>
+                        <View style={styles.metricItem}>
+                          <Wind color={palette.textSecondary} size={13} />
+                          <AppText variant="caption" color={palette.textSecondary}>
+                            {weather.windSpeed} km/h
+                          </AppText>
                         </View>
                       </View>
                     </View>
-                    <View style={[styles.weatherIconBadge, { backgroundColor: palette.primarySoft }]}>
-                      <WeatherGlyph kind={weather.kind} color={palette.primary} size={34} />
+
+                    <View style={[styles.splitRight, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
+                      <AppText style={[styles.chartCaption, { color: palette.primary }]}>NHIỆT ĐỘ TỚI</AppText>
+                      <View style={styles.barsWrap}>
+                        {chartSlots.map((slot, idx) => {
+                          const ratio = (slot.temp - chartMin) / Math.max(1, chartMax - chartMin);
+                          const barH = Math.round(14 + ratio * 30);
+                          return (
+                            <View key={`${slot.time}-${idx}`} style={styles.barCol}>
+                              <AppText style={[styles.barTemp, { color: palette.text }]}>{slot.temp}°</AppText>
+                              <View
+                                style={[
+                                  styles.barFill,
+                                  {
+                                    height: barH,
+                                    backgroundColor: idx === 0 ? palette.primary : palette.borderStrong,
+                                  },
+                                ]}
+                              />
+                              <AppText style={[styles.barHour, { color: palette.textSecondary }]}>
+                                {slot.time.slice(0, 2)}h
+                              </AppText>
+                            </View>
+                          );
+                        })}
+                      </View>
                     </View>
                   </View>
 
@@ -401,32 +347,6 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                       {weather.advice}
                     </AppText>
                   </View>
-
-                  {/* Hourly forecast */}
-                  <AppText style={[styles.subTitle, { color: palette.primary }]}>DỰ BÁO THEO GIỜ</AppText>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hourlyStrip}>
-                    {weather.hourly.map((slot, idx) => (
-                      <View
-                        key={`${slot.time}-${idx}`}
-                        style={[
-                          styles.hourCard,
-                          {
-                            backgroundColor: idx === 0 ? palette.primarySoft : palette.surfaceSunken,
-                            borderColor: idx === 0 ? palette.primary : palette.border,
-                          },
-                        ]}
-                      >
-                        <AppText variant="caption" style={{ color: idx === 0 ? palette.primary : palette.textSecondary }}>
-                          {slot.time}
-                        </AppText>
-                        <WeatherGlyph kind={slot.kind} color={idx === 0 ? palette.primary : palette.text} size={20} />
-                        <AppText variant="title">{slot.temp}°</AppText>
-                        <AppText style={[styles.hourRain, { color: palette.textSecondary }]}>
-                          {slot.rainProb}% mưa
-                        </AppText>
-                      </View>
-                    ))}
-                  </ScrollView>
 
                   {/* 5-day forecast */}
                   <Divider />
@@ -451,52 +371,52 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
               )}
             </Card>
 
-            {/* Can Chi & Giờ Hoàng Đạo Card */}
+            {/* Horizontal 12-Canh Wheel (Bánh xe 12 Canh giờ) */}
             <Card style={{ borderColor: palette.borderStrong }}>
               <View style={styles.almanacHeader}>
-                <View>
-                  <AppText style={[styles.subTitle, { color: palette.primary }]}>NHẬT LỊCH & GIỜ HOÀNG ĐẠO</AppText>
+                <View style={styles.flex}>
+                  <AppText style={[styles.subTitle, { color: palette.primary }]}>BÁNH XE 12 CANH GIỜ</AppText>
                   <AppText variant="heading">{formatLongDate(today)}</AppText>
                 </View>
                 <Compass color={palette.primary} size={22} />
               </View>
 
               <View style={[styles.lunarStrip, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
-                <View style={styles.lunarCol}>
-                  <AppText variant="caption" color={palette.textSecondary}>
-                    Âm lịch hôm nay
-                  </AppText>
-                  <AppText variant="title" style={{ color: palette.primary }}>
-                    {todayLunar
-                      ? `${formatLunar(todayLunar)} · ${lunarMonthName(todayLunar.month, todayLunar.leap)}`
-                      : 'Đang đồng bộ...'}
-                  </AppText>
-                </View>
-                <View style={styles.canChiCol}>
-                  <AppText variant="caption" color={palette.textSecondary}>
-                    Ngày {canChiDay(today)}
-                  </AppText>
-                  {todayLunar ? (
-                    <AppText variant="caption" color={palette.textSecondary}>
-                      Tháng {canChiMonth(todayLunar.month, todayLunar.year)} · Năm {canChiYear(todayLunar.year)}
-                    </AppText>
-                  ) : null}
-                </View>
+                <AppText variant="title" style={{ color: palette.primary }}>
+                  {todayLunar
+                    ? `${formatLunar(todayLunar)} · ${lunarMonthName(todayLunar.month, todayLunar.leap)}`
+                    : 'Đang đồng bộ...'}
+                </AppText>
+                <AppText variant="caption" color={palette.textSecondary}>
+                  Ngày {canChiDay(today)}
+                  {todayLunar
+                    ? ` · Tháng ${canChiMonth(todayLunar.month, todayLunar.year)} · Năm ${canChiYear(todayLunar.year)}`
+                    : ''}
+                </AppText>
               </View>
 
-              <View style={styles.hoursGrid}>
-                {hours.map(item => (
-                  <View
-                    key={item.chi}
-                    style={[
-                      styles.hourBadge,
-                      {
-                        backgroundColor: item.auspicious ? palette.primarySoft : palette.surfaceSunken,
-                        borderColor: item.auspicious ? palette.borderStrong : palette.border,
-                      },
-                    ]}
-                  >
-                    <View style={styles.hourBadgeTop}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.wheelScroll}>
+                {hours.map((item, idx) => {
+                  const isNow = idx === currentHourIdx;
+                  return (
+                    <View
+                      key={item.chi}
+                      style={[
+                        styles.wheelCard,
+                        {
+                          backgroundColor: item.auspicious ? palette.primarySoft : palette.surfaceSunken,
+                          borderColor: isNow ? palette.primary : item.auspicious ? palette.borderStrong : palette.border,
+                        },
+                      ]}
+                    >
+                      {isNow ? (
+                        <View style={[styles.nowTag, { backgroundColor: palette.primary }]}>
+                          <AppText style={[styles.nowText, { color: palette.textOnPrimary }]}>HIỆN TẠI</AppText>
+                        </View>
+                      ) : item.auspicious ? (
+                        <View style={[styles.goodDot, { backgroundColor: palette.primary }]} />
+                      ) : null}
+
                       {ZODIAC_ICONS[item.chi] ? (
                         <View
                           style={[
@@ -506,37 +426,30 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                               : { backgroundColor: palette.surface, borderColor: palette.border },
                           ]}
                         >
-                          <Image
-                            source={ZODIAC_ICONS[item.chi]}
-                            style={styles.zodiacImg}
-                            resizeMode="contain"
-                          />
+                          <Image source={ZODIAC_ICONS[item.chi]} style={styles.zodiacImg} resizeMode="contain" />
                         </View>
                       ) : null}
-                      {item.auspicious ? (
-                        <View style={[styles.goodDot, { backgroundColor: palette.primary }]} />
-                      ) : null}
+
+                      <AppText
+                        style={[
+                          styles.hourChi,
+                          { color: item.auspicious ? palette.primary : palette.textSecondary },
+                        ]}
+                      >
+                        Giờ {item.chi}
+                      </AppText>
+                      <AppText style={[styles.hourRange, { color: palette.textSecondary }]}>{item.range}h</AppText>
                     </View>
-                    <AppText
-                      style={[
-                        styles.hourChi,
-                        { color: item.auspicious ? palette.primary : palette.textSecondary },
-                      ]}
-                    >
-                      {item.chi}
-                    </AppText>
-                    <AppText style={[styles.hourRange, { color: palette.textSecondary }]}>{item.range}h</AppText>
-                  </View>
-                ))}
-              </View>
+                  );
+                })}
+              </ScrollView>
               <AppText variant="caption" color={palette.textSecondary} style={styles.legendText}>
-                Chấm vàng biểu thị Giờ Hoàng Đạo thuận lợi cho việc trọng đại và lễ cúng gia đình.
+                Vuốt ngang để xem đủ 12 canh giờ · Chấm vàng là Giờ Hoàng Đạo.
               </AppText>
             </Card>
           </View>
         ) : (
           <View style={styles.sectionGap}>
-            {/* Search Rituals */}
             <View style={[styles.searchBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
               <Search color={palette.textSecondary} size={18} />
               <TextInput
@@ -582,14 +495,83 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
           </View>
         )}
       </ScrollView>
+
+      {/* Location Picker Modal */}
+      <Modal visible={cityModalOpen} transparent animationType="fade" onRequestClose={() => setCityModalOpen(false)}>
+        <View style={[styles.modalBackdrop, { backgroundColor: palette.scrim }]}>
+          <Card style={{ ...styles.modalCard, borderColor: palette.borderStrong }}>
+            <View style={styles.modalHead}>
+              <AppText variant="title">Chọn địa điểm thời tiết</AppText>
+              <Pressable onPress={() => setCityModalOpen(false)} hitSlop={8} accessibilityLabel="Đóng">
+                <X color={palette.textSecondary} size={20} />
+              </Pressable>
+            </View>
+
+            <Pressable
+              onPress={() => {
+                playSound('tap');
+                handleDetectLocation(true);
+              }}
+              disabled={locating}
+              style={[styles.gpsBtn, { backgroundColor: palette.primarySoft, borderColor: palette.borderStrong }]}
+            >
+              <LocateFixed color={palette.primary} size={16} />
+              <AppText variant="bodyStrong" color={palette.primary}>
+                {locating ? 'Đang định vị...' : 'Dùng vị trí hiện tại của tôi'}
+              </AppText>
+            </Pressable>
+
+            <View style={[styles.searchBox, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
+              <Search color={palette.textSecondary} size={17} />
+              <TextInput
+                value={cityQuery}
+                onChangeText={setCityQuery}
+                placeholder="Tìm quận, huyện, tỉnh/thành phố..."
+                placeholderTextColor={palette.placeholder}
+                style={[styles.searchInput, { color: palette.text }]}
+              />
+            </View>
+
+            <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false}>
+              {(cityResults.length > 0 ? cityResults : VN_CITIES).map((item, idx) => (
+                <Pressable
+                  key={item.id}
+                  onPress={() => {
+                    playSound('tap');
+                    setCity(item);
+                    setCityQuery('');
+                    setCityResults([]);
+                    setCityModalOpen(false);
+                  }}
+                  style={[
+                    styles.geoRow,
+                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
+                  ]}
+                >
+                  <MapPin color={item.id === city.id ? palette.primary : palette.textSecondary} size={15} />
+                  <AppText
+                    variant="body"
+                    color={item.id === city.id ? palette.primary : palette.text}
+                    style={styles.flex}
+                    numberOfLines={1}
+                  >
+                    {item.addressDetail ?? item.name}
+                  </AppText>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </Card>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { paddingHorizontal: spacing.md, paddingBottom: 110, gap: spacing.md },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  flex: { flex: 1 },
+  scroll: { paddingHorizontal: spacing.md, gap: spacing.md },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   eyebrow: { fontFamily: fonts.sansSemiBold, fontSize: 11, letterSpacing: 1.2 },
   exploreBtn: {
     flexDirection: 'row',
@@ -615,50 +597,42 @@ const styles = StyleSheet.create({
   },
   segmentLabel: { fontFamily: fonts.sansSemiBold, fontSize: 13 },
   sectionGap: { gap: spacing.md },
-  cityRow: { gap: spacing.xs, paddingRight: spacing.md },
-  cityChip: {
+  heroCard: { gap: spacing.md },
+  weatherTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  locationPill: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
-  cityText: { fontFamily: fonts.sansMedium, fontSize: 13 },
-  heroCard: { gap: spacing.md },
-  weatherTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  weatherLocation: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  locationTextWrap: { flex: 1, gap: 1 },
-  flex: { flex: 1 },
-  geoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 10 },
-  refreshBtn: { padding: 8, borderRadius: radius.pill, borderWidth: 1 },
+  refreshBtn: { padding: 9, borderRadius: radius.pill, borderWidth: 1 },
   weatherStateBox: { paddingVertical: spacing.lg, alignItems: 'center', gap: spacing.xs },
-  tempHeroRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  tempLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  tempBig: { fontFamily: fonts.display, fontSize: 46, lineHeight: 52 },
-  metricsRow: { flexDirection: 'row', gap: spacing.md, marginTop: 4 },
+  splitWeatherRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
+  splitLeft: { flex: 1, justifyContent: 'center', gap: 4 },
+  tempIconRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  tempBig: { fontFamily: fonts.display, fontSize: 42, lineHeight: 48 },
+  metricsRow: { flexDirection: 'row', gap: spacing.md, marginTop: 2 },
   metricItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  weatherIconBadge: {
-    width: 62,
-    height: 62,
+  splitRight: {
+    width: '52%',
+    padding: spacing.sm,
     borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: 1,
+    justifyContent: 'space-between',
+    gap: 8,
   },
+  chartCaption: { fontFamily: fonts.sansSemiBold, fontSize: 10, lineHeight: 14, letterSpacing: 0.8 },
+  barsWrap: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', minHeight: 84, paddingTop: 4 },
+  barCol: { alignItems: 'center', gap: 4, flex: 1 },
+  barTemp: { fontFamily: fonts.sansSemiBold, fontSize: 10, lineHeight: 13 },
+  barFill: { width: 10, borderRadius: 5 },
+  barHour: { fontSize: 10, lineHeight: 13 },
   adviceBox: { padding: spacing.sm, borderRadius: radius.md, borderWidth: 1 },
   subTitle: { fontFamily: fonts.sansSemiBold, fontSize: 11, letterSpacing: 1 },
-  hourlyStrip: { gap: spacing.sm },
-  hourCard: {
-    width: 78,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    gap: 6,
-  },
-  hourRain: { fontSize: 11 },
   dailyList: { gap: spacing.xs },
   dailyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
   dailyDate: { width: 52, fontFamily: fonts.sansMedium, fontSize: 13 },
@@ -668,26 +642,26 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
-    gap: 4,
+    gap: 3,
     marginBottom: spacing.md,
   },
-  lunarCol: { gap: 2 },
-  canChiCol: { gap: 2 },
-  hoursGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  hourBadge: {
-    width: '23.5%',
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    borderRadius: radius.md,
+  wheelScroll: { gap: spacing.sm, paddingVertical: 2 },
+  wheelCard: {
+    width: 92,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.lg,
     borderWidth: 1,
     alignItems: 'center',
-    gap: 3,
+    gap: 5,
+    position: 'relative',
   },
-  hourBadgeTop: { width: '100%', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', position: 'relative' },
-  zodiacCircle: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  nowTag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.pill },
+  nowText: { fontFamily: fonts.sansSemiBold, fontSize: 9, letterSpacing: 0.5 },
+  zodiacCircle: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   zodiacCircleGood: { backgroundColor: 'rgba(201, 157, 84, 0.14)' },
-  zodiacImg: { width: 26, height: 26 },
-  goodDot: { width: 7, height: 7, borderRadius: 4, position: 'absolute', right: 0, top: 0 },
+  zodiacImg: { width: 28, height: 28 },
+  goodDot: { width: 7, height: 7, borderRadius: 4, position: 'absolute', right: 8, top: 8 },
   hourChi: { fontFamily: fonts.sansSemiBold, fontSize: 13 },
   hourRange: { fontSize: 11 },
   legendText: { marginTop: spacing.sm },
@@ -713,4 +687,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ritualInfo: { flex: 1, gap: 2 },
+  modalBackdrop: { flex: 1, justifyContent: 'center', padding: spacing.lg },
+  modalCard: { gap: spacing.sm, maxHeight: '78%' },
+  modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  gpsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  modalList: { maxHeight: 260 },
+  geoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 11 },
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText, EventTypeIcon } from '../../../shared/ui';
-import { colors, eventTypeStyles, spacing, touch } from '../../../shared/theme';
+import { eventTypeStyles, spacing, touch, usePreferences } from '../../../shared/theme';
 import { EventOccurrence, IsoDate } from '../../../shared/types/domain';
 import { formatDayMonth, relativeDays, weekdayName } from '../../../shared/utils/date';
 import { formatLunar } from '../../../shared/utils/lunarFormat';
@@ -15,6 +15,7 @@ interface EventRowProps {
 }
 
 export function EventRow({ event, today, onPress, showDate = true }: EventRowProps) {
+  const { palette } = usePreferences();
   const type = eventTypeStyles[event.type];
   const when = [
     showDate ? `${weekdayName(event.date)} ${formatDayMonth(event.date)}` : null,
@@ -38,12 +39,12 @@ export function EventRow({ event, today, onPress, showDate = true }: EventRowPro
         <AppText variant="bodyStrong" numberOfLines={2}>
           {event.title}
         </AppText>
-        <AppText variant="caption" color={colors.textSecondary}>
+        <AppText variant="caption" color={palette.textSecondary}>
           {when || event.location}
         </AppText>
       </View>
       {showDate && (
-        <AppText variant="label" color={soon ? colors.accentText : colors.textSecondary}>
+        <AppText variant="label" color={soon ? palette.accentText : palette.textSecondary}>
           {relative}
         </AppText>
       )}

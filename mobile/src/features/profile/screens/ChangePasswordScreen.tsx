@@ -4,7 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { KeyRound } from 'lucide-react-native';
 import { AppText, Button, Card, Screen, TextField } from '../../../shared/ui';
-import { colors, spacing } from '../../../shared/theme';
+import { spacing, usePreferences } from '../../../shared/theme';
 import { isApiError } from '../../../shared/api/apiError';
 import { useAppDispatch } from '../../../app/store';
 import { useSession } from '../../../app/session/SessionContext';
@@ -27,6 +27,7 @@ const fields: { name: Field; label: string; hint?: string; autoComplete: 'curren
  * working). This phone signs straight back in with the new password, so the person stays in the app.
  */
 export function ChangePasswordScreen({ navigation }: RootScreenProps<'ChangePassword'>) {
+  const { palette } = usePreferences();
   const dispatch = useAppDispatch();
   const { user } = useSession();
   const [changePassword] = useChangePasswordMutation();
@@ -66,7 +67,7 @@ export function ChangePasswordScreen({ navigation }: RootScreenProps<'ChangePass
   return (
     <Screen footer={<Button label="Đổi mật khẩu" icon={KeyRound} onPress={onSubmit} loading={saving} fullWidth />}>
       <Card style={styles.card}>
-        <AppText variant="body" color={colors.textSecondary}>
+        <AppText variant="body" color={palette.textSecondary}>
           Đổi xong, Famora sẽ đăng xuất tài khoản trên mọi thiết bị khác để giữ an toàn.
         </AppText>
         {fields.map((f, i) => (

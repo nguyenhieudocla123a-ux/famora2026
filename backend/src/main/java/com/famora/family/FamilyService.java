@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,6 +12,7 @@ import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
 import com.famora.family.dto.FamilyRequests;
 import com.famora.family.dto.FamilySummary;
+import com.famora.notification.realtime.RealtimeSyncRequested;
 
 /** Creating, reading, editing and dissolving families. Every method checks access first. */
 @Service
@@ -19,13 +21,15 @@ public class FamilyService {
     private final FamilyRepository families;
     private final FamilyMemberRepository members;
     private final FamilyAccessService access;
+    private final ApplicationEventPublisher publisher;
     private final Clock clock;
 
     public FamilyService(FamilyRepository families, FamilyMemberRepository members, FamilyAccessService access,
-            Clock clock) {
+            ApplicationEventPublisher publisher, Clock clock) {
         this.families = families;
         this.members = members;
         this.access = access;
+        this.publisher = publisher;
         this.clock = clock;
     }
 
@@ -45,6 +49,18 @@ public class FamilyService {
         return members.listFamiliesOf(userId);
     }
 
+    /** Returns the user's private personal calendar, creating it lazily on first access. */
+    @Transactional
+    public FamilySummary getOrCreatePersonal(long userId) {
+        Family personal = families.findFirstByCreatedByAndPersonalTrueAndDeletedAtIsNull(userId)
+                .orElseGet(() -> {
+                    Family created = families.save(Family.personalFor(userId));
+                    members.save(new FamilyMember(created.getId(), userId, FamilyRole.OWNER, null, Instant.now(clock)));
+                    return created;
+                });
+        return summary(personal, FamilyRole.OWNER, 1);
+    }
+
     @Transactional(readOnly = true)
     public FamilySummary get(long familyId, long userId) {
         FamilyMember me = access.requireMember(familyId, userId);
@@ -56,6 +72,9 @@ public class FamilyService {
         FamilyMember me = access.require(familyId, userId, FamilyRole.ADMIN);
         Family family = load(familyId);
         family.update(req.name().trim(), blankToNull(req.description()), req.memberCanCreateEvents());
+        families.saveAndFlush(family);
+        publisher.publishEvent(
+                new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Families", "Family")));
         return summary(family, me.getRole(), members.countActive(familyId));
     }
 
@@ -63,7 +82,12 @@ public class FamilyService {
     @Transactional
     public void dissolve(long familyId, long userId) {
         access.require(familyId, userId, FamilyRole.OWNER);
-        load(familyId).dissolve(Instant.now(clock));
+        List<Long> affectedUsers = access.activeUserIds(familyId);
+        Family family = load(familyId);
+        family.dissolve(Instant.now(clock));
+        families.saveAndFlush(family);
+        publisher.publishEvent(
+                new RealtimeSyncRequested(affectedUsers, List.of("Families", "Family", "Members", "Events")));
     }
 
     private Family load(long familyId) {

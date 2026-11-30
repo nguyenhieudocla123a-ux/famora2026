@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Edge, SafeAreaView } from 'react-native-safe-area-context';
 import { spacing, usePreferences } from '../theme';
+import { useKeyboardHeight } from './useKeyboardHeight';
 
 interface ScreenProps {
   children: React.ReactNode;
@@ -20,13 +21,21 @@ interface ScreenProps {
   footer?: React.ReactNode;
 }
 
-/** Page wrapper: theme background, safe areas, keyboard avoidance, one horizontal gutter. */
-export function Screen({ children, scroll = true, edges = [], contentStyle, footer }: ScreenProps) {
+/** Page wrapper: theme background, safe areas, edge-to-edge keyboard avoidance, one horizontal gutter. */
+export function Screen({ children, scroll = true, edges = ['left', 'right', 'bottom'], contentStyle, footer }: ScreenProps) {
   const { palette } = usePreferences();
+  const keyboardHeight = useKeyboardHeight();
+  const androidKbPad = Platform.OS === 'android' ? keyboardHeight : 0;
+
   const body = scroll ? (
     <ScrollView
-      contentContainerStyle={[styles.content, contentStyle]}
+      contentContainerStyle={[
+        styles.content,
+        keyboardHeight > 0 && styles.contentKeyboardOpen,
+        contentStyle,
+      ]}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       showsVerticalScrollIndicator={false}
     >
       {children}
@@ -37,7 +46,7 @@ export function Screen({ children, scroll = true, edges = [], contentStyle, foot
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: palette.background }]} edges={edges}>
       <KeyboardAvoidingView
-        style={styles.fill}
+        style={[styles.fill, androidKbPad > 0 && { paddingBottom: androidKbPad }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {body}
@@ -54,7 +63,8 @@ export function Screen({ children, scroll = true, edges = [], contentStyle, foot
 const styles = StyleSheet.create({
   root: { flex: 1 },
   fill: { flex: 1 },
-  content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
+  content: { padding: spacing.lg, paddingBottom: spacing.xxl + 16, gap: spacing.lg },
+  contentKeyboardOpen: { paddingBottom: spacing.xxl + 48 },
   footer: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,

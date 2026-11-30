@@ -31,6 +31,9 @@ public class Family {
     @Column(name = "member_can_create_events", nullable = false)
     private boolean memberCanCreateEvents = true;
 
+    @Column(nullable = false)
+    private boolean personal = false;
+
     @Column(name = "created_by", nullable = false, updatable = false)
     private Long createdBy;
 
@@ -51,6 +54,12 @@ public class Family {
         this.description = description;
         this.memberCanCreateEvents = memberCanCreateEvents;
         this.createdBy = createdBy;
+    }
+
+    static Family personalFor(Long userId) {
+        Family f = new Family("Lịch cá nhân", "Lịch riêng tư của bạn", false, userId);
+        f.personal = true;
+        return f;
     }
 
     @PrePersist

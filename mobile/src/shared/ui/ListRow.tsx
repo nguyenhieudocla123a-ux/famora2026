@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
-import { colors, iconSize, spacing, touch } from '../theme';
+import { iconSize, spacing, touch, usePreferences } from '../theme';
 import { AppText } from './AppText';
 
 interface ListRowProps {
@@ -26,21 +26,22 @@ export function ListRow({
   danger,
   showChevron = !!onPress,
 }: ListRowProps) {
+  const { palette } = usePreferences();
   const content = (
     <>
       {leading}
       <View style={styles.text}>
-        <AppText variant="bodyStrong" color={danger ? colors.danger : colors.text}>
+        <AppText variant="bodyStrong" color={danger ? palette.danger : palette.text}>
           {title}
         </AppText>
         {subtitle && (
-          <AppText variant="caption" color={colors.textSecondary}>
+          <AppText variant="caption" color={palette.textSecondary}>
             {subtitle}
           </AppText>
         )}
       </View>
       {trailing}
-      {showChevron && <ChevronRight size={iconSize.sm} color={colors.textSecondary} />}
+      {showChevron && <ChevronRight size={iconSize.sm} color={palette.textSecondary} />}
     </>
   );
   if (!onPress) {
@@ -59,7 +60,8 @@ export function ListRow({
 }
 
 export function Divider() {
-  return <View style={styles.divider} />;
+  const { palette } = usePreferences();
+  return <View style={[styles.divider, { backgroundColor: palette.border }]} />;
 }
 
 const styles = StyleSheet.create({
@@ -72,5 +74,5 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.7 },
   text: { flex: 1, gap: 2 },
-  divider: { height: 1, backgroundColor: colors.border },
+  divider: { height: 1 },
 });

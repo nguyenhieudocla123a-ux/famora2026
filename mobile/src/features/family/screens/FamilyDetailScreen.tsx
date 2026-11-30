@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { CalendarDays, LogOut, Pencil, Trash2, UserPlus, Users } from 'lucide-react-native';
 import { AppText, Button, Card, Divider, EmptyState, ListRow, RoleBadge, Screen, SectionHeader } from '../../../shared/ui';
-import { colors, iconSize, spacing } from '../../../shared/theme';
+import { iconSize, spacing, usePreferences } from '../../../shared/theme';
 import { todayVn } from '../../../shared/utils/date';
 import { runAction } from '../../../shared/api/runAction';
 import { useDissolveFamilyMutation, useLeaveFamilyMutation } from '../api/familyApi';
@@ -13,6 +13,7 @@ import { useGetUpcomingQuery } from '../../calendar/api/calendarApi';
 import { can } from '../permissions';
 
 export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'FamilyDetail'>) {
+  const { palette } = usePreferences();
   const { families, setActiveFamily } = useSession();
   const family = families.find(f => f.id === route.params.familyId);
   const { data: events = [] } = useGetUpcomingQuery(
@@ -76,13 +77,13 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
     <Screen>
       <Card>
         <View style={styles.titleRow}>
-          <AppText variant="display" color={colors.primary} style={styles.flex} accessibilityRole="header">
+          <AppText variant="display" color={palette.primary} style={styles.flex} accessibilityRole="header">
             {family.name}
           </AppText>
           <RoleBadge role={role} />
         </View>
         {family.description && (
-          <AppText variant="body" color={colors.textSecondary}>
+          <AppText variant="body" color={palette.textSecondary}>
             {family.description}
           </AppText>
         )}
@@ -95,14 +96,14 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
       <Card style={styles.menu}>
         <ListRow
           title="Lịch gia đình"
-          leading={<CalendarDays size={iconSize.md} color={colors.primary} />}
+          leading={<CalendarDays size={iconSize.md} color={palette.primary} />}
           onPress={openCalendar}
         />
         <Divider />
         <ListRow
           title="Thành viên và người thân"
           subtitle={`${family.memberCount} thành viên`}
-          leading={<Users size={iconSize.md} color={colors.primary} />}
+          leading={<Users size={iconSize.md} color={palette.primary} />}
           onPress={() => navigation.navigate('FamilyMembers', { familyId: family.id })}
         />
         {can.invite(role) && (
@@ -111,7 +112,7 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
             <ListRow
               title="Mời người thân"
               subtitle="Tạo mã mời để người thân tham gia"
-              leading={<UserPlus size={iconSize.md} color={colors.primary} />}
+              leading={<UserPlus size={iconSize.md} color={palette.primary} />}
               onPress={() => navigation.navigate('InviteMember', { familyId: family.id })}
             />
           </>
@@ -121,7 +122,7 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
             <Divider />
             <ListRow
               title="Sửa thông tin gia đình"
-              leading={<Pencil size={iconSize.md} color={colors.primary} />}
+              leading={<Pencil size={iconSize.md} color={palette.primary} />}
               onPress={() => navigation.navigate('CreateFamily', { familyId: family.id })}
             />
           </>
@@ -132,7 +133,7 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
         <SectionHeader title="30 ngày tới" />
         <Card style={styles.listCard}>
           {events.length === 0 ? (
-            <AppText variant="body" color={colors.textSecondary} style={styles.emptyLine}>
+            <AppText variant="body" color={palette.textSecondary} style={styles.emptyLine}>
               Chưa có sự kiện nào trong 30 ngày tới.
             </AppText>
           ) : (
@@ -150,7 +151,7 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
       {can.disband(role) && (
         <>
           <Button label="Giải tán gia đình" icon={Trash2} variant="danger" onPress={confirmDisband} />
-          <AppText variant="caption" color={colors.textSecondary} align="center">
+          <AppText variant="caption" color={palette.textSecondary} align="center">
             Chủ nhà muốn rời gia đình cần chuyển quyền chủ nhà cho người khác trước.
           </AppText>
         </>
@@ -160,12 +161,13 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
 }
 
 function Stat({ value, label }: { value: number; label: string }) {
+  const { palette } = usePreferences();
   return (
     <View style={styles.stat}>
-      <AppText variant="display" color={colors.accent}>
+      <AppText variant="display" color={palette.accent}>
         {value}
       </AppText>
-      <AppText variant="caption" color={colors.textSecondary}>
+      <AppText variant="caption" color={palette.textSecondary}>
         {label}
       </AppText>
     </View>

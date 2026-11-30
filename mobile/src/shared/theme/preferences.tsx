@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { darkColors, lightColors, type ThemeColors } from './colors';
+import { APP_THEMES, darkColors, type AppThemeId, type ThemeColors } from './colors';
 import { translations, type AppLanguage, type TranslationKey } from './i18n';
+import { VN_CITIES, type WeatherCity } from '../../features/utilities/api/weatherApi';
 
 export type ThemeMode = 'dark' | 'light';
 export type FontScale = 0.9 | 1.0 | 1.15;
@@ -27,6 +28,8 @@ const DEFAULT_SPECIAL_REMINDERS: SpecialReminderPrefs = {
 };
 
 interface PreferencesValue {
+  appTheme: AppThemeId;
+  setAppTheme: (id: AppThemeId) => void;
   themeMode: ThemeMode;
   setThemeMode: (mode: ThemeMode) => void;
   palette: ThemeColors;
@@ -41,18 +44,30 @@ interface PreferencesValue {
   specialReminders: SpecialReminderPrefs;
   toggleSpecialReminder: (key: keyof SpecialReminderPrefs) => void;
   setAllSpecialReminders: (enabled: boolean) => void;
+  weatherCity: WeatherCity;
+  setWeatherCity: (city: WeatherCity) => void;
   t: (key: TranslationKey) => string;
 }
 
 const PreferencesContext = createContext<PreferencesValue | null>(null);
 
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {
-  const [themeMode, setThemeMode] = useState<ThemeMode>('dark');
+  const [appTheme, setAppTheme] = useState<AppThemeId>('son_mai');
   const [language, setLanguage] = useState<AppLanguage>('vi');
   const [fontScale, setFontScale] = useState<FontScale>(1.0);
   const [weekStartsOn, setWeekStartsOn] = useState<WeekStart>('MON');
   const [effectsEnabled, setEffectsEnabled] = useState(true);
   const [specialReminders, setSpecialReminders] = useState<SpecialReminderPrefs>(DEFAULT_SPECIAL_REMINDERS);
+  const [weatherCity, setWeatherCity] = useState<WeatherCity>(VN_CITIES[0]);
+
+  const setThemeMode = useCallback((mode: ThemeMode) => {
+    setAppTheme(mode === 'dark' ? 'son_mai' : 'giay_do');
+  }, []);
+
+  const currentTheme = useMemo(
+    () => APP_THEMES.find(item => item.id === appTheme) ?? APP_THEMES[0],
+    [appTheme],
+  );
 
   const toggleSpecialReminder = useCallback((key: keyof SpecialReminderPrefs) => {
     setSpecialReminders(prev => ({ ...prev, [key]: !prev[key] }));
@@ -74,9 +89,11 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
   const value = useMemo<PreferencesValue>(
     () => ({
-      themeMode,
+      appTheme,
+      setAppTheme,
+      themeMode: currentTheme.mode,
       setThemeMode,
-      palette: themeMode === 'dark' ? darkColors : lightColors,
+      palette: currentTheme.colors,
       language,
       setLanguage,
       fontScale,
@@ -88,10 +105,14 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       specialReminders,
       toggleSpecialReminder,
       setAllSpecialReminders,
+      weatherCity,
+      setWeatherCity,
       t,
     }),
     [
-      themeMode,
+      appTheme,
+      currentTheme,
+      setThemeMode,
       language,
       fontScale,
       weekStartsOn,
@@ -99,6 +120,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       specialReminders,
       toggleSpecialReminder,
       setAllSpecialReminders,
+      weatherCity,
       t,
     ],
   );
@@ -107,6 +129,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 }
 
 const FALLBACK_VALUE: PreferencesValue = {
+  appTheme: 'son_mai',
+  setAppTheme: () => {},
   themeMode: 'dark',
   setThemeMode: () => {},
   palette: darkColors,
@@ -121,6 +145,8 @@ const FALLBACK_VALUE: PreferencesValue = {
   specialReminders: DEFAULT_SPECIAL_REMINDERS,
   toggleSpecialReminder: () => {},
   setAllSpecialReminders: () => {},
+  weatherCity: VN_CITIES[0],
+  setWeatherCity: () => {},
   t: key => translations.vi[key],
 };
 

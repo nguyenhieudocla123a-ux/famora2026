@@ -1,23 +1,29 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { colors, eventTypeStyles, iconSize, radius, spacing } from '../theme';
+import { eventTypeStyles, iconSize, radius, spacing, usePreferences } from '../theme';
 import { EventType, FamilyRole } from '../types/domain';
 import { AppText } from './AppText';
 
-const roleStyles: Record<FamilyRole, { label: string; bg: string; fg: string }> = {
-  OWNER: { label: 'Chủ nhà', bg: colors.highlightSoft, fg: colors.highlightText },
-  ADMIN: { label: 'Quản trị', bg: '#EFE4D2', fg: colors.primary },
-  MEMBER: { label: 'Thành viên', bg: colors.surfaceSunken, fg: colors.textSecondary },
+const ROLE_LABELS: Record<FamilyRole, string> = {
+  OWNER: 'Chủ nhà',
+  ADMIN: 'Quản trị',
+  MEMBER: 'Thành viên',
 };
 
-export const roleLabel = (role: FamilyRole) => roleStyles[role].label;
+export const roleLabel = (role: FamilyRole) => ROLE_LABELS[role];
 
 export function RoleBadge({ role }: { role: FamilyRole }) {
-  const s = roleStyles[role];
+  const { palette } = usePreferences();
+  const s =
+    role === 'OWNER'
+      ? { bg: palette.highlightSoft, fg: palette.highlightText }
+      : role === 'ADMIN'
+        ? { bg: palette.primarySoft, fg: palette.primary }
+        : { bg: palette.surfaceSunken, fg: palette.textSecondary };
   return (
     <View style={[styles.pill, { backgroundColor: s.bg }]}>
       <AppText variant="caption" color={s.fg}>
-        {s.label}
+        {ROLE_LABELS[role]}
       </AppText>
     </View>
   );

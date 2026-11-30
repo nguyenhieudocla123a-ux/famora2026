@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
 import { Check, Copy, KeyRound, Share2, XCircle } from 'lucide-react-native';
 import { AppText, Button, Card, Divider, ErrorState, LoadingState, Screen, SectionHeader, Segmented } from '../../../shared/ui';
-import { colors, fonts, radius, spacing } from '../../../shared/theme';
+import { fonts, radius, spacing, usePreferences } from '../../../shared/theme';
 import { Invitation } from '../../../shared/types/domain';
 import { formatDate } from '../../../shared/utils/date';
 import { copyToClipboard } from '../../../shared/utils/clipboard';
@@ -14,6 +14,7 @@ import { useCreateInvitationMutation, useGetInvitationsQuery, useRevokeInvitatio
 import { can } from '../permissions';
 
 export function InviteMemberScreen({ route }: RootScreenProps<'InviteMember'>) {
+  const { palette } = usePreferences();
   const { familyId } = route.params;
   const { families } = useSession();
   const family = families.find(f => f.id === familyId);
@@ -62,7 +63,7 @@ export function InviteMemberScreen({ route }: RootScreenProps<'InviteMember'>) {
 
   return (
     <Screen>
-      <AppText variant="body" color={colors.textSecondary}>
+      <AppText variant="body" color={palette.textSecondary}>
         Gửi mã cho người thân qua Zalo, Messenger hoặc tin nhắn. Họ nhập mã trong mục Gia đình để tham gia.
       </AppText>
 
@@ -70,31 +71,50 @@ export function InviteMemberScreen({ route }: RootScreenProps<'InviteMember'>) {
         const copied = copiedId === inv.id;
         return (
           <Card key={inv.id} tone="highlight" style={styles.codeCard}>
-            <AppText variant="label" color={colors.highlightText}>
-              Mã đang dùng (chạm để sao chép)
-            </AppText>
-            <Pressable onPress={() => copyCode(inv)} accessibilityRole="button" accessibilityLabel={`Sao chép mã ${inv.code}`}>
+            <View style={styles.codeHeaderRow}>
+              <AppText variant="label" color={palette.highlightText}>
+                Mã đang dùng
+              </AppText>
+              {copied && (
+                <AppText variant="caption" color={palette.primary}>
+                  Đã sao chép!
+                </AppText>
+              )}
+            </View>
+            <View style={[styles.codeBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
               <AppText
                 style={styles.code}
-                color={colors.primary}
+                color={palette.primary}
                 accessibilityLabel={`Mã mời ${inv.code.split('').join(' ')}`}
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 selectable
               >
                 {inv.code}
               </AppText>
-            </Pressable>
-            <AppText variant="caption" color={colors.text}>
+              <Pressable
+                onPress={() => copyCode(inv)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Sao chép mã ${inv.code}`}
+                style={({ pressed }) => [
+                  styles.copyMiniBtn,
+                  { backgroundColor: copied ? palette.primary : palette.primarySoft },
+                  pressed && styles.copyMiniPressed,
+                ]}
+              >
+                {copied ? (
+                  <Check size={16} color={palette.textOnPrimary} strokeWidth={2.5} />
+                ) : (
+                  <Copy size={16} color={palette.primary} strokeWidth={2.2} />
+                )}
+              </Pressable>
+            </View>
+            <AppText variant="caption" color={palette.text}>
               Vai trò khi vào: {inv.role === 'ADMIN' ? 'Quản trị' : 'Thành viên'} · Đã dùng {inv.usedCount}/{inv.maxUses} lượt · Hết hạn{' '}
               {formatDate(inv.expiresAt)}
             </AppText>
             <View style={styles.actions}>
-              <Button
-                label={copied ? 'Đã chép' : 'Sao chép'}
-                icon={copied ? Check : Copy}
-                variant="secondary"
-                onPress={() => copyCode(inv)}
-                style={styles.flex}
-              />
               <Button label="Gửi mã" icon={Share2} onPress={() => share(inv)} style={styles.flex} />
               <Button label="Thu hồi" icon={XCircle} variant="danger" onPress={() => revoke(inv)} />
             </View>
@@ -164,16 +184,33 @@ function Option({ label, children }: { label: string; children: React.ReactNode 
 
 const styles = StyleSheet.create({
   codeCard: { gap: spacing.sm, alignItems: 'stretch' },
-  code: {
-    fontFamily: fonts.display,
-    fontSize: 36,
-    lineHeight: 46,
-    letterSpacing: 6,
-    textAlign: 'center',
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.surface,
+  codeHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  codeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
+    paddingVertical: spacing.xs + 2,
     borderRadius: radius.md,
+    borderWidth: 1,
   },
+  code: {
+    flex: 1,
+    fontFamily: fonts.display,
+    fontSize: 28,
+    lineHeight: 36,
+    letterSpacing: 4,
+    textAlign: 'center',
+  },
+  copyMiniBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  copyMiniPressed: { opacity: 0.8 },
   actions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
   flex: { flex: 1 },
   section: { gap: spacing.sm },

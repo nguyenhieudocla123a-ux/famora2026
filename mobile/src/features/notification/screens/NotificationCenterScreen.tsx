@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Bell, BellRing, CalendarPlus, CheckCheck, EyeOff } from 'lucide-react-native';
 import { AppText, Button, EmptyState, ErrorState, LoadingState } from '../../../shared/ui';
-import { colors, fonts, iconSize, radius, spacing, usePreferences, type SpecialReminderPrefs } from '../../../shared/theme';
+import { fonts, iconSize, radius, spacing, usePreferences, type SpecialReminderPrefs } from '../../../shared/theme';
 import { AppNotification } from '../../../shared/types/domain';
 import { useSession } from '../../../app/session/SessionContext';
 import type { RootScreenProps } from '../../../app/navigation/types';
@@ -53,7 +53,7 @@ const TRADITIONAL_HOLIDAYS: { key: keyof SpecialReminderPrefs; title: string; su
 
 export function NotificationCenterScreen({ navigation }: RootScreenProps<'Notifications'>) {
   const { families, activeFamily, setActiveFamily } = useSession();
-  const { t, specialReminders, toggleSpecialReminder, setAllSpecialReminders } = usePreferences();
+  const { palette, t, specialReminders, toggleSpecialReminder, setAllSpecialReminders } = usePreferences();
   const [tab, setTab] = useState<TabKey>('INBOX');
   const { data, isLoading, isError, refetch, isFetching } = useGetNotificationsQuery();
   const [markRead] = useMarkReadMutation();
@@ -83,13 +83,33 @@ export function NotificationCenterScreen({ navigation }: RootScreenProps<'Notifi
   }
 
   return (
-    <View style={styles.root}>
-      <View style={styles.tabRow}>
-        <Pressable onPress={() => setTab('INBOX')} style={[styles.tabBtn, tab === 'INBOX' && styles.tabBtnActive]}>
-          <AppText style={[styles.tabText, tab === 'INBOX' && styles.tabTextActive]}>{t('notifTabInbox')}</AppText>
+    <View style={[styles.root, { backgroundColor: palette.background }]}>
+      <View style={[styles.tabRow, { borderBottomColor: palette.border }]}>
+        <Pressable
+          onPress={() => setTab('INBOX')}
+          style={[styles.tabBtn, tab === 'INBOX' && { borderBottomColor: palette.primary }]}
+        >
+          <AppText
+            style={[
+              styles.tabText,
+              { color: tab === 'INBOX' ? palette.primary : palette.textSecondary },
+              tab === 'INBOX' && styles.tabTextActive,
+            ]}
+          >
+            {t('notifTabInbox')}
+          </AppText>
         </Pressable>
-        <Pressable onPress={() => setTab('REMINDERS')} style={[styles.tabBtn, tab === 'REMINDERS' && styles.tabBtnActive]}>
-          <AppText style={[styles.tabText, tab === 'REMINDERS' && styles.tabTextActive]}>
+        <Pressable
+          onPress={() => setTab('REMINDERS')}
+          style={[styles.tabBtn, tab === 'REMINDERS' && { borderBottomColor: palette.primary }]}
+        >
+          <AppText
+            style={[
+              styles.tabText,
+              { color: tab === 'REMINDERS' ? palette.primary : palette.textSecondary },
+              tab === 'REMINDERS' && styles.tabTextActive,
+            ]}
+          >
             {t('notifTabSettings')}
           </AppText>
         </Pressable>
@@ -99,7 +119,7 @@ export function NotificationCenterScreen({ navigation }: RootScreenProps<'Notifi
         <FlatList
           style={styles.flex}
           refreshControl={
-            <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => { refetch(); }} colors={[colors.primary]} />
+            <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => { refetch(); }} colors={[palette.primary]} />
           }
           contentContainerStyle={notifications.length === 0 ? styles.emptyContent : styles.content}
           data={notifications}
@@ -117,25 +137,30 @@ export function NotificationCenterScreen({ navigation }: RootScreenProps<'Notifi
               onPress={() => open(item)}
               accessibilityRole="button"
               accessibilityLabel={`${item.read ? '' : 'Chưa đọc. '}${item.title}. ${item.body}`}
-              style={({ pressed }) => [styles.item, !item.read && styles.unread, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.item,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+                !item.read && { borderColor: palette.primary, backgroundColor: palette.primarySoft },
+                pressed && styles.pressed,
+              ]}
             >
-              <View style={[styles.icon, !item.read && styles.iconUnread]}>
+              <View style={[styles.icon, { backgroundColor: item.read ? palette.surfaceSunken : palette.surface }]}>
                 {item.type === 'NEW_EVENT' ? (
-                  <CalendarPlus size={iconSize.md} color={item.read ? colors.textSecondary : colors.primary} />
+                  <CalendarPlus size={iconSize.md} color={item.read ? palette.textSecondary : palette.primary} />
                 ) : (
-                  <BellRing size={iconSize.md} color={item.read ? colors.textSecondary : colors.goldText} />
+                  <BellRing size={iconSize.md} color={item.read ? palette.textSecondary : palette.goldText} />
                 )}
               </View>
               <View style={styles.text}>
                 <AppText variant={item.read ? 'body' : 'bodyStrong'}>{item.title}</AppText>
-                <AppText variant="caption" color={colors.textSecondary}>
+                <AppText variant="caption" color={palette.textSecondary}>
                   {item.body}
                 </AppText>
-                <AppText variant="caption" color={colors.textSecondary}>
+                <AppText variant="caption" color={palette.textSecondary}>
                   {timeAgo(item.createdAt)}
                 </AppText>
               </View>
-              {!item.read && <View style={styles.dot} />}
+              {!item.read && <View style={[styles.dot, { backgroundColor: palette.primary }]} />}
             </Pressable>
           )}
         />
@@ -143,20 +168,20 @@ export function NotificationCenterScreen({ navigation }: RootScreenProps<'Notifi
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.bulkRow}>
             <Pressable onPress={() => setAllSpecialReminders(false)} style={styles.bulkBtn}>
-              <EyeOff size={15} color={colors.textSecondary} />
-              <AppText variant="caption" color={colors.textSecondary}>
+              <EyeOff size={15} color={palette.textSecondary} />
+              <AppText variant="caption" color={palette.textSecondary}>
                 {t('notifDisableAll')}
               </AppText>
             </Pressable>
             <Pressable onPress={() => setAllSpecialReminders(true)} style={styles.bulkBtn}>
-              <CheckCheck size={15} color={colors.primary} />
-              <AppText variant="caption" color={colors.primary}>
+              <CheckCheck size={15} color={palette.primary} />
+              <AppText variant="caption" color={palette.primary}>
                 {t('notifEnableAll')}
               </AppText>
             </Pressable>
           </View>
 
-          <AppText style={styles.sectionKicker}>{t('notifImportantLunar')}</AppText>
+          <AppText style={[styles.sectionKicker, { color: palette.primary }]}>{t('notifImportantLunar')}</AppText>
           {IMPORTANT_LUNAR.map(item => (
             <ReminderToggleRow
               key={item.key}
@@ -168,7 +193,7 @@ export function NotificationCenterScreen({ navigation }: RootScreenProps<'Notifi
             />
           ))}
 
-          <AppText style={[styles.sectionKicker, styles.sectionSpaced]}>{t('notifTraditional')}</AppText>
+          <AppText style={[styles.sectionKicker, styles.sectionSpaced, { color: palette.primary }]}>{t('notifTraditional')}</AppText>
           {TRADITIONAL_HOLIDAYS.map(item => (
             <ReminderToggleRow
               key={item.key}
@@ -198,22 +223,23 @@ function ReminderToggleRow({
   value: boolean;
   onToggle: () => void;
 }) {
+  const { palette } = usePreferences();
   return (
-    <View style={styles.remRow}>
+    <View style={[styles.remRow, { backgroundColor: palette.surface, borderColor: palette.border }]}>
       <View style={styles.flex}>
         <AppText variant="bodyStrong">{title}</AppText>
-        <AppText variant="caption" color={colors.textSecondary}>
+        <AppText variant="caption" color={palette.textSecondary}>
           ({sub})
         </AppText>
-        <View style={styles.timeBadge}>
-          <AppText style={styles.timeText}>{time}</AppText>
+        <View style={[styles.timeBadge, { backgroundColor: palette.surfaceSunken }]}>
+          <AppText style={[styles.timeText, { color: palette.textSecondary }]}>{time}</AppText>
         </View>
       </View>
       <Switch
         value={value}
         onValueChange={onToggle}
-        trackColor={{ false: colors.border, true: colors.primary }}
-        thumbColor={value ? colors.textOnPrimary : colors.textSecondary}
+        trackColor={{ false: palette.border, true: palette.primary }}
+        thumbColor={value ? palette.textOnPrimary : palette.textSecondary}
       />
     </View>
   );
@@ -224,12 +250,11 @@ function Separator() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1 },
   flex: { flex: 1 },
   tabRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
     paddingHorizontal: spacing.lg,
   },
   tabBtn: {
@@ -239,9 +264,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
   },
-  tabBtnActive: { borderBottomColor: colors.primary },
-  tabText: { fontFamily: fonts.sansMedium, fontSize: 15, color: colors.textSecondary },
-  tabTextActive: { fontFamily: fonts.sansSemiBold, color: colors.primary },
+  tabText: { fontFamily: fonts.sansMedium, fontSize: 15 },
+  tabTextActive: { fontFamily: fonts.sansSemiBold },
   content: { padding: spacing.lg, gap: spacing.sm },
   emptyContent: { flexGrow: 1 },
   headerBtn: { minHeight: 40, paddingHorizontal: spacing.sm },
@@ -250,27 +274,22 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     padding: spacing.lg,
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
   },
-  unread: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   pressed: { opacity: 0.75 },
   icon: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.surfaceSunken,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconUnread: { backgroundColor: colors.surface },
   text: { flex: 1, gap: 2 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary, marginTop: 6 },
+  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
   separator: { height: spacing.sm },
   bulkRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.lg, paddingBottom: spacing.xs },
   bulkBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  sectionKicker: { fontFamily: fonts.sansSemiBold, fontSize: 12, letterSpacing: 1.2, color: colors.primary },
+  sectionKicker: { fontFamily: fonts.sansSemiBold, fontSize: 12, letterSpacing: 1.2 },
   sectionSpaced: { marginTop: spacing.md },
   remRow: {
     flexDirection: 'row',
@@ -278,9 +297,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: spacing.md,
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
   },
   timeBadge: {
     alignSelf: 'flex-start',
@@ -288,7 +305,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 2,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceSunken,
   },
-  timeText: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.textSecondary },
+  timeText: { fontFamily: fonts.sansMedium, fontSize: 12 },
 });
