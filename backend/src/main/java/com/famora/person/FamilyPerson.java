@@ -63,6 +63,18 @@ public class FamilyPerson {
     @Column(name = "death_lunar_leap", nullable = false)
     private boolean deathLunarLeap;
 
+    @Column(name = "father_id")
+    private Long fatherId;
+
+    @Column(name = "mother_id")
+    private Long motherId;
+
+    @Column(name = "spouse_id")
+    private Long spouseId;
+
+    @Column(name = "generation")
+    private Short generation;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -93,7 +105,7 @@ public class FamilyPerson {
     /** Every editable field at once; the service has already checked the combination. */
     void apply(Long memberId, String fullName, String nickname, Gender gender, LocalDate birthDateSolar,
             boolean deceased, LocalDate deathDateSolar, Integer deathLunarDay, Integer deathLunarMonth,
-            boolean deathLunarLeap) {
+            boolean deathLunarLeap, Long fatherId, Long motherId, Long spouseId, Integer generation) {
         this.memberId = memberId;
         this.fullName = fullName;
         this.nickname = nickname;
@@ -104,9 +116,37 @@ public class FamilyPerson {
         this.deathLunarDay = deathLunarDay == null ? null : deathLunarDay.shortValue();
         this.deathLunarMonth = deathLunarMonth == null ? null : deathLunarMonth.shortValue();
         this.deathLunarLeap = deathLunarLeap;
+        this.fatherId = fatherId;
+        this.motherId = motherId;
+        this.spouseId = spouseId;
+        this.generation = generation == null ? null : generation.shortValue();
+    }
+
+    void setSpouseId(Long spouseId) {
+        this.spouseId = spouseId;
+    }
+
+    boolean unlinkRelative(long removedId) {
+        boolean changed = false;
+        if (fatherId != null && fatherId == removedId) {
+            fatherId = null;
+            changed = true;
+        }
+        if (motherId != null && motherId == removedId) {
+            motherId = null;
+            changed = true;
+        }
+        if (spouseId != null && spouseId == removedId) {
+            spouseId = null;
+            changed = true;
+        }
+        return changed;
     }
 
     void delete(Instant now) {
+        fatherId = null;
+        motherId = null;
+        spouseId = null;
         deletedAt = now;
     }
 
@@ -156,5 +196,21 @@ public class FamilyPerson {
 
     public boolean isDeathLunarLeap() {
         return deathLunarLeap;
+    }
+
+    public Long getFatherId() {
+        return fatherId;
+    }
+
+    public Long getMotherId() {
+        return motherId;
+    }
+
+    public Long getSpouseId() {
+        return spouseId;
+    }
+
+    public Integer getGeneration() {
+        return generation == null ? null : generation.intValue();
     }
 }

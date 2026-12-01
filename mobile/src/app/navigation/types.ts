@@ -1,7 +1,7 @@
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps, NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { EventType, IsoDate } from '../../shared/types/domain';
+import type { EventType, IsoDate, PersonGender } from '../../shared/types/domain';
 
 export type MainTabParamList = {
   Home: undefined;
@@ -15,12 +15,22 @@ export type RootStackParamList = {
   Splash: undefined;
   Login: undefined;
   Register: undefined;
+  ForgotPassword: { initialEmail?: string } | undefined;
   Main: NavigatorScreenParams<MainTabParamList>;
   FamilyDetail: { familyId: string };
   FamilyMembers: { familyId: string };
+  FamilyTree: { familyId: string };
   /** With familyId: edit that family instead of creating one. */
   CreateFamily: { familyId?: string } | undefined;
-  AddPerson: { familyId: string };
+  AddPerson: {
+    familyId: string;
+    personId?: string;
+    presetFatherId?: string;
+    presetMotherId?: string;
+    presetSpouseId?: string;
+    presetGender?: PersonGender;
+    childIdToLinkParent?: string;
+  };
   InviteMember: { familyId: string };
   EventDetail: { eventId: string; date: IsoDate; familyId?: string };
   /** With eventId: edit that event instead of creating one. */

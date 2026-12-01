@@ -15,9 +15,16 @@ public record UpdateProfileRequest(
         LocalDate dateOfBirth,
 
         @Size(max = 500, message = "Đường dẫn ảnh tối đa 500 ký tự")
-        String avatarUrl) {
+        String avatarUrl,
+
+        @Size(max = 25, message = "Số điện thoại tối đa 25 ký tự")
+        String phone) {
 
     public UpdateProfileRequest(String fullName, LocalDate dateOfBirth) {
-        this(fullName, dateOfBirth, null);
+        this(fullName, dateOfBirth, null, null);
+    }
+
+    public UpdateProfileRequest(String fullName, LocalDate dateOfBirth, String avatarUrl) {
+        this(fullName, dateOfBirth, avatarUrl, null);
     }
 }

@@ -18,10 +18,18 @@ public record RegisterRequest(
 
         @NotBlank(message = "Nhập họ tên")
         @Size(max = 100, message = "Họ tên tối đa 100 ký tự")
-        String fullName) {
+        String fullName,
+
+        @Size(max = 25, message = "Số điện thoại tối đa 25 ký tự")
+        String phone) {
 
     /** Spaces around a pasted email are not the user's intent: trim before validating. */
     public RegisterRequest {
         email = email == null ? null : email.strip();
+        phone = phone == null ? null : phone.strip();
+    }
+
+    public RegisterRequest(String email, String password, String fullName) {
+        this(email, password, fullName, null);
     }
 }

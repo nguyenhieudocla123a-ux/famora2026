@@ -3,6 +3,7 @@ import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Check, ChevronDown } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { iconSize, radius, spacing, touch, usePreferences } from '../theme';
+import { playSound } from '../sound/soundEngine';
 import { AppText } from './AppText';
 
 export interface SelectOption<T> {
@@ -31,7 +32,10 @@ export function SelectField<T>({ label, value, options, onChange, placeholder = 
     <View style={styles.wrap}>
       <AppText variant="label">{label}</AppText>
       <Pressable
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          playSound('tap', 0.72);
+          setOpen(true);
+        }}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${selected?.label ?? 'chưa chọn'}`}
         accessibilityHint="Mở danh sách để chọn"
@@ -73,6 +77,7 @@ export function SelectField<T>({ label, value, options, onChange, placeholder = 
                 return (
                   <Pressable
                     onPress={() => {
+                      playSound('tap', 0.72);
                       onChange(item.value);
                       setOpen(false);
                     }}

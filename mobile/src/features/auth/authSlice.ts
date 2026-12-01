@@ -20,6 +20,7 @@ const initialState: AuthState = { status: 'booting', user: null };
 export interface UserDto {
   id: number;
   email: string;
+  phone?: string;
   fullName: string;
   dateOfBirth?: string;
   avatarUrl?: string;
@@ -29,6 +30,7 @@ export interface UserDto {
 export const toUser = (u: UserDto): UserProfile => ({
   id: String(u.id),
   email: u.email,
+  phone: u.phone,
   fullName: u.fullName,
   dateOfBirth: u.dateOfBirth,
   avatarUrl: u.avatarUrl,
@@ -103,7 +105,7 @@ export const googleSignIn = createAsyncThunk<UserProfile, void, { rejectValue: A
 
 export const register = createAsyncThunk<
   UserProfile,
-  { fullName: string; email: string; password: string },
+  { fullName: string; email: string; phone?: string; password: string },
   { rejectValue: ApiError }
 >('auth/register', async (body, { rejectWithValue }) => {
   try {

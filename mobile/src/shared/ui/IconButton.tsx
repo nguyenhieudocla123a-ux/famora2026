@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { iconSize, radius, touch, usePreferences } from '../theme';
+import { playSound } from '../sound/soundEngine';
 import { AppText } from './AppText';
 
 interface IconButtonProps {
@@ -26,7 +27,10 @@ export function IconButton({
   const hasBadge = typeof badgeCount === 'number' && badgeCount > 0;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        playSound('tap', 0.72);
+        onPress();
+      }}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={hasBadge ? `${label}, ${badgeCount} chưa đọc` : label}

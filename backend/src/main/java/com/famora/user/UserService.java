@@ -42,6 +42,17 @@ public class UserService {
     @Transactional
     public UserResponse updateProfile(long userId, UpdateProfileRequest req) {
         User user = activeUser(userId);
+        if (req.phone() != null) {
+            if (req.phone().isBlank()) {
+                user.setPhone(null);
+            } else {
+                String normPhone = PhoneNormalizer.normalize(req.phone());
+                if (users.existsByPhoneAndIdNot(normPhone, userId)) {
+                    throw new BusinessException(ErrorCode.PHONE_TAKEN);
+                }
+                user.setPhone(normPhone);
+            }
+        }
         user.updateProfile(req.fullName().trim(), req.dateOfBirth(), req.avatarUrl());
         users.saveAndFlush(user);
 

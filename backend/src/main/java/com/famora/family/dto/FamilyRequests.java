@@ -23,7 +23,9 @@ public final class FamilyRequests {
             /** Defaults to true: everyone in the family may add events. */
             Boolean memberCanCreateEvents,
             @Size(max = 50, message = "Cách gọi tối đa 50 ký tự")
-            String nickname) {
+            String nickname,
+            /** Optional: populate sample family users, 3-generation family tree, and sample events. */
+            Boolean seedSample) {
     }
 
     public record UpdateFamily(

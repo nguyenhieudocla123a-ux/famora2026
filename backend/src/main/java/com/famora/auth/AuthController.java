@@ -15,6 +15,11 @@ import com.famora.auth.dto.RefreshRequest;
 import com.famora.auth.dto.RegisterRequest;
 import com.famora.auth.dto.TokenResponse;
 import com.famora.auth.google.GoogleAuthService;
+import com.famora.auth.reset.PasswordResetDtos.ForgotPasswordRequest;
+import com.famora.auth.reset.PasswordResetDtos.ForgotPasswordResponse;
+import com.famora.auth.reset.PasswordResetDtos.ResetPasswordRequest;
+import com.famora.auth.reset.PasswordResetDtos.VerifyResetOtpRequest;
+import com.famora.auth.reset.PasswordResetService;
 import com.famora.common.security.CurrentUser;
 import com.famora.user.UserResponse;
 
@@ -26,10 +31,12 @@ public class AuthController {
 
     private final AuthService auth;
     private final GoogleAuthService google;
+    private final PasswordResetService passwordReset;
 
-    public AuthController(AuthService auth, GoogleAuthService google) {
+    public AuthController(AuthService auth, GoogleAuthService google, PasswordResetService passwordReset) {
         this.auth = auth;
         this.google = google;
+        this.passwordReset = passwordReset;
     }
 
     @PostMapping("/register")
@@ -58,5 +65,22 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody RefreshRequest req) {
         auth.logout(CurrentUser.id(jwt), jwt.getId(), jwt.getExpiresAt(), req.refreshToken());
+    }
+
+    @PostMapping("/forgot-password")
+    public ForgotPasswordResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
+        return passwordReset.requestOtp(req);
+    }
+
+    @PostMapping("/verify-reset-otp")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyResetOtp(@Valid @RequestBody VerifyResetOtpRequest req) {
+        passwordReset.verifyOtp(req);
+    }
+
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+        passwordReset.resetPassword(req);
     }
 }

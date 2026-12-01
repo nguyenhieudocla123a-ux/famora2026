@@ -3,8 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check } from 'lucide-react-native';
-import { AppText, Button, Card, Screen, SwitchRow, TextField } from '../../../shared/ui';
-import { colors, spacing } from '../../../shared/theme';
+import { AppText, Button, Card, Divider, Screen, SwitchRow, TextField } from '../../../shared/ui';
+import { spacing, usePreferences } from '../../../shared/theme';
 import { runAction } from '../../../shared/api/runAction';
 import { useSession } from '../../../app/session/SessionContext';
 import type { RootScreenProps } from '../../../app/navigation/types';
@@ -13,6 +13,7 @@ import { useCreateFamilyMutation, useUpdateFamilyMutation } from '../api/familyA
 
 /** Creates a family (the creator becomes OWNER), or edits one when opened with a familyId. */
 export function CreateFamilyScreen({ navigation, route }: RootScreenProps<'CreateFamily'>) {
+  const { palette } = usePreferences();
   const editId = route.params?.familyId;
   const { families, setActiveFamily } = useSession();
   const editing = editId ? families.find(f => f.id === editId) : undefined;
@@ -25,6 +26,7 @@ export function CreateFamilyScreen({ navigation, route }: RootScreenProps<'Creat
       name: editing?.name ?? '',
       description: editing?.description ?? '',
       memberCanCreateEvents: editing?.memberCanCreateEvents ?? true,
+      seedSample: !editId,
     },
   });
 
@@ -34,7 +36,12 @@ export function CreateFamilyScreen({ navigation, route }: RootScreenProps<'Creat
 
   const onSubmit = handleSubmit(async values => {
     setSaving(true);
-    const body = { name: values.name.trim(), description: values.description.trim(), memberCanCreateEvents: values.memberCanCreateEvents };
+    const body = {
+      name: values.name.trim(),
+      description: values.description.trim(),
+      memberCanCreateEvents: values.memberCanCreateEvents,
+      seedSample: editId ? undefined : Boolean(values.seedSample),
+    };
     const saved = await runAction(
       () => (editId ? updateFamily({ familyId: editId, ...body }).unwrap() : createFamily(body).unwrap()),
       e => {
@@ -74,7 +81,7 @@ export function CreateFamilyScreen({ navigation, route }: RootScreenProps<'Creat
       }
     >
       {!editId && (
-        <AppText variant="body" color={colors.textSecondary}>
+        <AppText variant="body" color={palette.textSecondary}>
           Bạn sẽ là chủ nhà của gia đình này. Sau khi tạo, hãy mời người thân bằng mã mời.
         </AppText>
       )}
@@ -108,7 +115,7 @@ export function CreateFamilyScreen({ navigation, route }: RootScreenProps<'Creat
           />
         )}
       />
-      <Card>
+      <Card style={styles.optionsCard}>
         <Controller
           control={control}
           name="memberCanCreateEvents"
@@ -121,6 +128,23 @@ export function CreateFamilyScreen({ navigation, route }: RootScreenProps<'Creat
             />
           )}
         />
+        {!editId && (
+          <>
+            <Divider />
+            <Controller
+              control={control}
+              name="seedSample"
+              render={({ field }) => (
+                <SwitchRow
+                  label="Tạo kèm thành viên & gia phả mẫu (3 thế hệ)"
+                  description="Có sẵn tài khoản mẫu (Bố, Mẹ, Cô Út, Em Gái), Ông Bà & ngày giỗ để dễ hình dung ngay."
+                  value={Boolean(field.value)}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+          </>
+        )}
       </Card>
     </Screen>
   );
@@ -129,4 +153,5 @@ export function CreateFamilyScreen({ navigation, route }: RootScreenProps<'Creat
 const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: spacing.md },
   flex: { flex: 1 },
+  optionsCard: { gap: spacing.sm },
 });

@@ -11,8 +11,16 @@ export interface TokenPair {
   refreshExpiresAt: string;
 }
 
-/** Endpoints that must never trigger a token refresh themselves. */
-const AUTH_PATHS = ['/api/auth/login', '/api/auth/register', '/api/auth/refresh'];
+/** Public auth endpoints that never carry a session Bearer token or trigger a token refresh. */
+const AUTH_PATHS = [
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/google',
+  '/api/auth/refresh',
+  '/api/auth/forgot-password',
+  '/api/auth/verify-reset-otp',
+  '/api/auth/reset-password',
+];
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
@@ -98,8 +106,9 @@ export function createApiClient(options: { baseURL?: string; adapter?: AxiosAdap
   };
 
   http.interceptors.request.use(req => {
+    const isPublicAuth = AUTH_PATHS.some(p => req.url?.startsWith(p));
     const token = tokenStore.getAccess();
-    if (token && !req.headers.Authorization) {
+    if (!isPublicAuth && token && !req.headers.Authorization) {
       req.headers.Authorization = `Bearer ${token}`;
     }
     return req;

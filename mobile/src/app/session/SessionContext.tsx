@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { FamilySummary, UserProfile } from '../../shared/types/domain';
-import { setSoundEnabled } from '../../shared/sound/soundEngine';
+import { playSound, setSoundEnabled } from '../../shared/sound/soundEngine';
 import { useAppDispatch, useAppSelector } from '../store';
 import { logout } from '../../features/auth/authSlice';
 import { useGetFamiliesQuery, useGetPersonalCalendarQuery } from '../../features/family/api/familyApi';
@@ -38,7 +38,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const [soundOn, setSoundOn] = useState(true);
 
-  const toggleSound = useCallback(() => setSoundOn(on => !on), []);
+  const toggleSound = useCallback(() => {
+    setSoundOn(on => {
+      const next = !on;
+      setSoundEnabled(next);
+      if (next) {
+        playSound('tap', 0.85);
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     setSoundEnabled(soundOn);

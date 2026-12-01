@@ -27,6 +27,10 @@ public class User {
     @Column(nullable = false, length = 254)
     private String email;
 
+    /** Optional normalised phone number (e.g. "0912345678"); unique when present. */
+    @Column(length = 20)
+    private String phone;
+
     /** BCrypt hash; null for an account that only signs in with Google. */
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
@@ -77,6 +81,14 @@ public class User {
         if (avatarUrl != null) {
             this.avatarUrl = avatarUrl.isBlank() ? null : avatarUrl.trim();
         }
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getPhone() {
+        return phone;
     }
 
     public boolean hasPassword() {

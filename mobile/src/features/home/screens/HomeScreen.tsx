@@ -1,17 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Bell,
   BookOpenText,
   CalendarDays,
-  CalendarPlus,
   ChevronRight,
   CloudSun,
   Flame,
   Heart,
   Lock,
   Moon,
+  Plus,
   Sparkles,
   Sun,
   Users,
@@ -35,7 +35,8 @@ import {
   spacing,
   usePreferences,
 } from '../../../shared/theme';
-import type { DayMood } from '../../../shared/theme';
+import type { DayMood, ThemeColors } from '../../../shared/theme';
+import { playSound } from '../../../shared/sound/soundEngine';
 import { EventOccurrence, IsoDate } from '../../../shared/types/domain';
 import { addDays, diffDays, formatDayMonth, todayVn } from '../../../shared/utils/date';
 import { useSession } from '../../../app/session/SessionContext';
@@ -46,9 +47,11 @@ import { useLunarDays } from '../../calendar/useLunarDays';
 import { useGetMembersQuery } from '../../family/api/familyApi';
 import { WelcomeCard } from '../components/WelcomeCard';
 import { EventRow } from '../../calendar/components/EventRow';
-import { TearOffSheet, SheetDay } from '../components/TearOffSheet';
+import { TearOffSheet, SheetDay, SheetEvent } from '../components/TearOffSheet';
 import { FamilyHero } from '../components/FamilyHero';
 import { fetchCityWeather, type WeatherSummary } from '../../utilities/api/weatherApi';
+
+type UpcomingScope = 'ALL' | 'FAMILY' | 'PERSONAL';
 
 function hourVn(): number {
   return new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
@@ -67,21 +70,25 @@ function greeting(h: number): string {
   return 'Chào buổi tối';
 }
 
-function moodBadgeFor(mood: DayMood, h: number): { icon: LucideIcon; label: string; tint: string } {
+function moodBadgeFor(
+  mood: DayMood,
+  h: number,
+  palette: ThemeColors,
+): { icon: LucideIcon; label: string; tint: string } {
   switch (mood) {
     case 'memorial':
-      return { icon: Flame, label: 'Tưởng nhớ', tint: colors.goldText };
+      return { icon: Flame, label: 'Tưởng nhớ', tint: palette.goldText };
     case 'birthday':
-      return { icon: Sparkles, label: 'Sinh nhật', tint: colors.goldText };
+      return { icon: Sparkles, label: 'Sinh nhật', tint: palette.goldText };
     case 'wedding':
-      return { icon: Heart, label: 'Kỷ niệm', tint: colors.primary };
+      return { icon: Heart, label: 'Kỷ niệm', tint: palette.primary };
     case 'holiday':
-      return { icon: Sparkles, label: 'Ngày lễ', tint: colors.primary };
+      return { icon: Sparkles, label: 'Ngày lễ', tint: palette.primary };
     default:
       if (h >= 20 || h < 5) {
-        return { icon: Moon, label: 'Bình an', tint: colors.goldText };
+        return { icon: Moon, label: 'Bình an', tint: palette.goldText };
       }
-      return { icon: Sun, label: 'Ấm áp', tint: colors.goldText };
+      return { icon: Sun, label: 'Ấm áp', tint: palette.goldText };
   }
 }
 
@@ -100,6 +107,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   const today = todayVn();
   const h = hourVn();
   const familyId = activeFamily?.id ?? '';
+  const personalId = personalCalendar?.id ?? '';
   const firstName = useMemo(
     () => user?.fullName.split(' ').pop() ?? '',
     [user],
@@ -107,17 +115,16 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   const { data: members = [] } = useGetMembersQuery(familyId, {
     skip: !familyId,
   });
-  // a brand-new account belongs to no family yet: welcome them instead of showing an empty family card
   const noFamily = !familiesLoading && !activeFamily;
 
-  // one request for the next 120 days feeds the sheet, the memorial card and the "upcoming" list
   const { data: soon = [] } = useGetUpcomingQuery({ familyId, days: 120 }, { skip: !familyId });
   const { data: personalSoon = [] } = useGetUpcomingQuery(
-    { familyId: personalCalendar?.id ?? '', days: 30 },
-    { skip: !personalCalendar?.id },
+    { familyId: personalId, days: 120 },
+    { skip: !personalId },
   );
-  // lunar dates come from the server, for the month on the sheet and the next one
+
   const [sheetDate, setSheetDate] = useState(today);
+  const [upcomingScope, setUpcomingScope] = useState<UpcomingScope>('ALL');
   const { lunarOf } = useLunarDays(sheetDate);
   const [myWeather, setMyWeather] = useState<WeatherSummary | null>(null);
 
@@ -135,53 +142,135 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     };
   }, [weatherCity]);
 
+  const familyScoped = useMemo<SheetEvent[]>(
+    () => soon.map(e => ({ ...e, isPersonal: false, targetFamilyId: familyId })),
+    [soon, familyId],
+  );
+  const personalScoped = useMemo<SheetEvent[]>(
+    () => personalSoon.map(e => ({ ...e, isPersonal: true, targetFamilyId: personalId })),
+    [personalSoon, personalId],
+  );
+
   const getDay = useCallback(
     (date: IsoDate): SheetDay => ({
       date,
       lunar: lunarOf(date),
-      events: soon.filter(e => e.date === date),
+      events: [
+        ...familyScoped.filter(e => e.date === date),
+        ...personalScoped.filter(e => e.date === date),
+      ],
     }),
-    [lunarOf, soon],
+    [lunarOf, familyScoped, personalScoped],
   );
-  const mood = moodOf(soon.filter(e => e.date === today).map(e => e.type));
-  const moodBadge = moodBadgeFor(mood, h);
-  const nextMemorial = soon.find(e => e.type === 'DEATH_ANNIVERSARY');
+
+  const todayMoodTypes = [
+    ...familyScoped.filter(e => e.date === today).map(e => e.type),
+    ...personalScoped.filter(e => e.date === today).map(e => e.type),
+  ];
+  const mood = moodOf(todayMoodTypes);
+  const moodBadge = moodBadgeFor(mood, h, palette);
+  const nextMemorial = familyScoped.find(e => e.type === 'DEATH_ANNIVERSARY');
+
   const in30 = addDays(today, 30);
-  const others = soon
-    .filter(e => e.type !== 'DEATH_ANNIVERSARY' && e.date <= in30)
-    .slice(0, 3);
-  const open = (e: EventOccurrence) =>
-    navigation.navigate('EventDetail', { eventId: e.eventId, date: e.date });
+  const familyUpcoming = useMemo(
+    () =>
+      familyScoped.filter(
+        e =>
+          e.date <= in30 &&
+          !(nextMemorial && e.eventId === nextMemorial.eventId && e.date === nextMemorial.date),
+      ),
+    [familyScoped, in30, nextMemorial],
+  );
+  const personalUpcoming = useMemo(
+    () => personalScoped.filter(e => e.date <= in30),
+    [personalScoped, in30],
+  );
+  const allUpcoming = useMemo(
+    () =>
+      [...familyUpcoming, ...personalUpcoming].sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) || (a.startTime ?? '').localeCompare(b.startTime ?? ''),
+      ),
+    [familyUpcoming, personalUpcoming],
+  );
+
+  const effectiveScope: UpcomingScope = noFamily ? 'PERSONAL' : upcomingScope;
+  const visibleUpcoming = useMemo(() => {
+    const src =
+      effectiveScope === 'FAMILY'
+        ? familyUpcoming
+        : effectiveScope === 'PERSONAL'
+          ? personalUpcoming
+          : allUpcoming;
+    return src.slice(0, 4);
+  }, [effectiveScope, familyUpcoming, personalUpcoming, allUpcoming]);
+
+  const open = (e: SheetEvent) =>
+    navigation.navigate('EventDetail', {
+      eventId: e.eventId,
+      date: e.date,
+      familyId: e.targetFamilyId || undefined,
+    });
 
   const actions: QuickActionProps[] = [
+    ...(noFamily
+      ? []
+      : [
+          {
+            icon: CalendarDays,
+            label: 'Lịch\ncả nhà',
+            tint: palette.primary,
+            soft: palette.primarySoft,
+            onPress: () => navigation.navigate('Calendar', { tab: 'MONTH', scope: 'FAMILY' }),
+          },
+        ]),
     {
-      icon: CalendarDays,
-      label: 'Lịch\ncả nhà',
-      tint: palette.primary,
-      soft: palette.primarySoft,
-      onPress: () => navigation.navigate('Calendar'),
-    },
-    {
-      icon: Users,
-      label: 'Thành\nviên',
-      tint: palette.leaf,
-      soft: palette.successSoft,
-      onPress: () => navigation.navigate('FamilyMembers', { familyId }),
-    },
-    {
-      icon: Bell,
-      label: 'Nhắc\nnhở',
+      icon: Lock,
+      label: 'Lịch\ncá nhân',
       tint: palette.goldText,
       soft: palette.goldSoft,
-      onPress: () => navigation.navigate('Notifications'),
+      onPress: () => navigation.navigate('Calendar', { tab: 'MONTH', scope: 'PERSONAL' }),
     },
     {
-      icon: CalendarPlus,
-      label: 'Thêm\nsự kiện',
+      icon: BookOpenText,
+      label: 'Văn\nkhấn',
+      tint: palette.leaf,
+      soft: palette.successSoft,
+      onPress: () => navigation.navigate('Utilities', { section: 'RITUALS' }),
+    },
+    {
+      icon: Sparkles,
+      label: 'Ngày\nlễ',
       tint: palette.danger,
       soft: palette.dangerSoft,
-      onPress: () => navigation.navigate('CreateEvent', { date: today }),
+      onPress: () => navigation.navigate('Calendar', { tab: 'HOLIDAYS' }),
     },
+  ];
+
+  const handleQuickCreate = () => {
+    const targetId =
+      effectiveScope === 'PERSONAL'
+        ? personalId || undefined
+        : familyId || personalId || undefined;
+    navigation.navigate('CreateEvent', { date: today, familyId: targetId });
+  };
+
+  const emptyMessage =
+    effectiveScope === 'PERSONAL'
+      ? 'Chưa có việc cá nhân nào trong 30 ngày tới.'
+      : effectiveScope === 'FAMILY'
+        ? 'Chưa có sự kiện cả nhà trong 30 ngày tới.'
+        : 'Không có sự kiện nào trong 30 ngày tới.';
+
+  const scopeTabs: Array<{
+    key: UpcomingScope;
+    label: string;
+    count: number;
+    icon?: LucideIcon;
+  }> = [
+    { key: 'ALL', label: 'Tất cả', count: allUpcoming.length },
+    { key: 'FAMILY', label: 'Cả nhà', count: familyUpcoming.length, icon: Users },
+    { key: 'PERSONAL', label: 'Cá nhân', count: personalUpcoming.length, icon: Lock },
   ];
 
   return (
@@ -260,83 +349,27 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
             />
           </Appear>
         ) : (
-          <>
-            <Appear index={1}>
-              <FamilyHero
-                mood={mood}
-                familyName={activeFamily?.name ?? ''}
-                memberCount={activeFamily?.memberCount ?? members.length}
-                members={members}
-                onSwitchFamily={() =>
-                  navigation.navigate('Main', { screen: 'Families' })
-                }
-                onOpenMembers={() =>
-                  navigation.navigate('FamilyMembers', { familyId })
-                }
-              />
-            </Appear>
-
-            <Appear index={2} style={styles.actions}>
-              {actions.map(a => (
-                <QuickAction key={a.label} {...a} />
-              ))}
-            </Appear>
-          </>
+          <Appear index={1}>
+            <FamilyHero
+              mood={mood}
+              familyName={activeFamily?.name ?? ''}
+              memberCount={activeFamily?.memberCount ?? members.length}
+              members={members}
+              onSwitchFamily={() =>
+                navigation.navigate('Main', { screen: 'Families' })
+              }
+              onOpenMembers={() =>
+                navigation.navigate('FamilyMembers', { familyId })
+              }
+            />
+          </Appear>
         )}
 
-        {personalCalendar ? (
-          <Appear index={3}>
-            <Card
-              onPress={() => navigation.navigate('Calendar', { scope: 'PERSONAL' })}
-              style={{ ...styles.personalHomeCard, borderColor: palette.borderStrong }}
-              accessibilityLabel="Mở lịch cá nhân"
-            >
-              <View style={styles.personalHomeHead}>
-                <View style={styles.personalBadge}>
-                  <Lock size={13} color={palette.goldText} />
-                  <AppText variant="caption" color={palette.goldText}>
-                    Lịch cá nhân · Riêng tư
-                  </AppText>
-                </View>
-                <View style={styles.personalOpenRow}>
-                  <AppText variant="caption" color={palette.primary}>
-                    Mở lịch
-                  </AppText>
-                  <ChevronRight size={14} color={palette.primary} />
-                </View>
-              </View>
-              {personalSoon[0] ? (
-                <View style={styles.personalEventRow}>
-                  <AppText variant="bodyStrong" color={palette.text} numberOfLines={1} style={styles.flex}>
-                    {personalSoon[0].title}
-                  </AppText>
-                  <AppText variant="caption" color={palette.primary}>
-                    {formatDayMonth(personalSoon[0].date)}
-                  </AppText>
-                </View>
-              ) : (
-                <View style={styles.personalEventRow}>
-                  <AppText variant="caption" color={palette.textSecondary} style={styles.flex}>
-                    Chưa có việc cá nhân sắp tới
-                  </AppText>
-                  <PressScale
-                    onPress={() =>
-                      navigation.navigate('CreateEvent', {
-                        date: today,
-                        familyId: personalCalendar.id,
-                      })
-                    }
-                    hitSlop={8}
-                  >
-                    <AppText variant="label" color={palette.primary}>
-                      + Thêm ngay
-                    </AppText>
-                  </PressScale>
-                </View>
-              )}
-            </Card>
-          </Appear>
-        ) : null}
+        <Appear index={2} style={styles.actions}>
+          {actions.map(a => (
+            <QuickAction key={a.label} {...a} />
+          ))}
+        </Appear>
 
         <Appear index={3} style={styles.sectionHead}>
           <View style={styles.flex}>
@@ -368,80 +401,127 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
           </Appear>
         )}
 
-        <Appear index={6} style={styles.sectionHead}>
-          <AppText
-            variant="title"
-            accessibilityRole="header"
-            style={styles.flex}
-          >
-            Sắp tới trong nhà
-          </AppText>
-          <PressScale
-            onPress={() => navigation.navigate('Calendar')}
-            accessibilityRole="link"
-            hitSlop={10}
-            style={styles.link}
-          >
-            <AppText variant="label" color={palette.primary}>
-              Mở lịch
+        <Appear index={6} style={styles.upcomingGroup}>
+          <View style={styles.upcomingHead}>
+            <AppText
+              variant="title"
+              accessibilityRole="header"
+              style={styles.flex}
+            >
+              Sự kiện sắp tới
             </AppText>
-            <ChevronRight size={iconSize.sm} color={palette.primary} />
-          </PressScale>
-        </Appear>
-        <Appear index={7}>
-          <Card style={styles.list}>
-            {others.length === 0 ? (
-              <AppText
-                variant="body"
-                color={palette.textSecondary}
-                style={styles.empty}
-              >
-                Không có sự kiện nào trong 30 ngày tới.
+            <PressScale
+              onPress={() =>
+                navigation.navigate('Calendar', {
+                  tab: 'MONTH',
+                  scope: effectiveScope === 'PERSONAL' ? 'PERSONAL' : 'FAMILY',
+                })
+              }
+              accessibilityRole="link"
+              hitSlop={10}
+              style={styles.link}
+            >
+              <AppText variant="label" color={palette.primary}>
+                Mở lịch
               </AppText>
+              <ChevronRight size={iconSize.sm} color={palette.primary} />
+            </PressScale>
+          </View>
+
+          {!noFamily && (
+            <View
+              style={[
+                styles.scopeSwitch,
+                { backgroundColor: palette.surfaceSunken, borderColor: palette.border },
+              ]}
+              accessibilityRole="tablist"
+            >
+              {scopeTabs.map(tab => {
+                const active = effectiveScope === tab.key;
+                const TabIcon = tab.icon;
+                const fg = active ? palette.textOnPrimary : palette.textSecondary;
+                return (
+                  <Pressable
+                    key={tab.key}
+                    onPress={() => {
+                      playSound('tap', 0.72);
+                      setUpcomingScope(tab.key);
+                    }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.scopePill,
+                      active && { backgroundColor: palette.primary },
+                    ]}
+                  >
+                    {TabIcon && <TabIcon size={12} color={fg} />}
+                    <AppText
+                      style={[styles.scopePillLabel, { color: fg }]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.15}
+                    >
+                      {tab.label}
+                    </AppText>
+                    {tab.count > 0 && (
+                      <View
+                        style={[
+                          styles.scopeCount,
+                          active
+                            ? styles.scopeCountActive
+                            : { backgroundColor: palette.surface },
+                        ]}
+                      >
+                        <AppText
+                          style={[
+                            styles.scopeCountText,
+                            { color: active ? palette.textOnPrimary : palette.text },
+                          ]}
+                          maxFontSizeMultiplier={1.1}
+                        >
+                          {tab.count}
+                        </AppText>
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          <Card style={styles.list}>
+            {visibleUpcoming.length === 0 ? (
+              <View style={styles.emptyWrap}>
+                <AppText variant="body" color={palette.textSecondary}>
+                  {emptyMessage}
+                </AppText>
+                <PressScale
+                  onPress={handleQuickCreate}
+                  style={[
+                    styles.addInlineBtn,
+                    { backgroundColor: palette.primarySoft, borderColor: palette.border },
+                  ]}
+                  accessibilityRole="button"
+                >
+                  <Plus size={15} color={palette.primary} />
+                  <AppText variant="label" color={palette.primary}>
+                    {effectiveScope === 'PERSONAL' ? 'Thêm việc cá nhân' : 'Thêm sự kiện'}
+                  </AppText>
+                </PressScale>
+              </View>
             ) : (
-              others.map((e, i) => (
-                <View key={`${e.eventId}-${e.date}`}>
+              visibleUpcoming.map((e, i) => (
+                <View key={`${e.isPersonal ? 'p' : 'f'}-${e.eventId}-${e.date}`}>
                   {i > 0 && <Divider />}
-                  <EventRow event={e} today={today} onPress={() => open(e)} />
+                  <EventRow
+                    event={e}
+                    today={today}
+                    isPersonal={e.isPersonal}
+                    onPress={() => open(e)}
+                  />
                 </View>
               ))
             )}
           </Card>
-        </Appear>
-
-        <Appear index={8} style={styles.sectionHead}>
-          <AppText variant="title" accessibilityRole="header" style={styles.flex}>
-            Cẩm nang & Tiện ích
-          </AppText>
-        </Appear>
-        <Appear index={9} style={styles.utilityRow}>
-          <PressScale
-            style={[styles.utilityCard, { backgroundColor: palette.surface, borderColor: palette.border }]}
-            onPress={() => navigation.navigate('Utilities', { section: 'WEATHER' })}
-          >
-            <CloudSun size={20} color={palette.primary} />
-            <AppText variant="label" numberOfLines={1}>
-              Thời tiết
-            </AppText>
-          </PressScale>
-          <PressScale
-            style={[styles.utilityCard, { backgroundColor: palette.surface, borderColor: palette.border }]}
-            onPress={() => navigation.navigate('Utilities', { section: 'RITUALS' })}
-          >
-            <BookOpenText size={20} color={palette.primary} />
-            <AppText variant="label" numberOfLines={1}>
-              Văn khấn
-            </AppText>
-          </PressScale>
-          <PressScale
-            style={[styles.utilityCard, { backgroundColor: palette.surface, borderColor: palette.border }]}
-            onPress={() => navigation.navigate('Calendar', { tab: 'HOLIDAYS' })}
-          >
-            <Sparkles size={20} color={palette.primary} />
-            <AppText variant="label" numberOfLines={1}>
-              Ngày lễ
-            </AppText>
-          </PressScale>
         </Appear>
       </ScrollView>
     </View>
@@ -493,13 +573,14 @@ interface RoundIconProps {
 
 /** A round button for the header; 48 dp, with a badge for unread counts. */
 function RoundIcon({
-  icon: Icon,
+  icon,
   label,
   onPress,
   badge = 0,
   muted,
 }: RoundIconProps) {
   const { palette } = usePreferences();
+  const Icon = icon;
   const has = badge > 0;
   return (
     <PressScale
@@ -606,7 +687,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 14,
   },
-  actions: { flexDirection: 'row', gap: spacing.md },
+  actions: { flexDirection: 'row', gap: spacing.sm },
   action: {
     flex: 1,
     alignItems: 'center',
@@ -632,7 +713,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
   moodChip: {
     flexDirection: 'row',
@@ -641,13 +722,56 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 245, 235, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 235, 220, 0.14)',
   },
   moodChipText: { fontFamily: fonts.sansSemiBold, fontSize: 12 },
   sheet: { marginHorizontal: spacing.xs },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44 },
+  upcomingGroup: { gap: spacing.sm, marginTop: spacing.xs },
+  upcomingHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 40 },
+  scopeSwitch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 4,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    gap: 4,
+  },
+  scopePill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: radius.pill,
+  },
+  scopePillLabel: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 12.5,
+    lineHeight: 16,
+  },
+  scopeCount: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scopeCountActive: {
+    backgroundColor: 'rgba(255,255,255,0.22)',
+  },
+  scopeCountText: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 10.5,
+    lineHeight: 13,
+  },
   memorial: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -676,19 +800,22 @@ const styles = StyleSheet.create({
     fontFamily: fonts.display,
     fontSize: 22,
     lineHeight: 26,
-    color: colors.text,
+    color: '#2A1810',
   },
-  countLbl: { fontFamily: fonts.sansMedium, fontSize: 11, color: colors.text },
+  countLbl: { fontFamily: fonts.sansMedium, fontSize: 11, color: '#2A1810' },
   list: { paddingVertical: spacing.xs },
-  empty: { paddingVertical: spacing.md },
-  utilityRow: { flexDirection: 'row', gap: spacing.sm },
-  utilityCard: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
+  emptyWrap: {
     paddingVertical: spacing.md,
-    borderRadius: radius.lg,
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  addInlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
     borderWidth: 1,
   },
   weatherCornerPill: {
@@ -703,9 +830,4 @@ const styles = StyleSheet.create({
     marginBottom: -spacing.xs,
   },
   weatherCornerCity: { maxWidth: 160 },
-  personalHomeCard: { gap: spacing.xs, paddingVertical: spacing.md },
-  personalHomeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  personalBadge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  personalOpenRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  personalEventRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

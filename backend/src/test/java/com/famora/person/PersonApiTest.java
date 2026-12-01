@@ -148,7 +148,84 @@ class PersonApiTest extends IntegrationTest {
                 {"type": "FAMILY_EVENT", "title": "Họp", "calendarType": "SOLAR", "solarDate": "2026-12-20",
                  "personIds": [%d]}
                 """.formatted(foreignPerson)).andExpect(status().isNotFound())
+                .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PERSON_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("Cây gia phả: vợ chồng liên kết hai chiều, chống vòng lặp cha-con (DFS) và dọn sạch liên kết khi xoá")
+    void familyTreeRelationsAndCycleDetection() throws Exception {
+        long ong = ((Number) TestApi.read(create(owner, """
+                {"fullName": "Nguyễn Văn Phúc", "nickname": "Ông nội", "gender": "MALE"}
+                """), "$.id")).longValue();
+        long ba = ((Number) TestApi.read(create(owner, """
+                {"fullName": "Phạm Thị Hòa", "nickname": "Bà nội", "gender": "FEMALE", "spouseId": %d}
+                """.formatted(ong)), "$.id")).longValue();
+
+        // Spouse link is mirrored automatically onto Ông nội
+        api.get(owner, base() + "/persons/" + ong).andExpect(status().isOk())
+                .andExpect(jsonPath("$.spouseId").value(ba));
+
+        long bo = ((Number) TestApi.read(create(owner, """
+                {"fullName": "Nguyễn Văn Hùng", "nickname": "Bố", "gender": "MALE",
+                 "fatherId": %d, "motherId": %d}
+                """.formatted(ong, ba)), "$.id")).longValue();
+        long chau = ((Number) TestApi.read(create(owner, """
+                {"fullName": "Nguyễn Văn Hiếu", "nickname": "Hiếu", "gender": "MALE", "fatherId": %d}
+                """.formatted(bo)), "$.id")).longValue();
+
+        // Cycle: setting Ông nội's father to his grandson Hiếu -> 400 TREE_CYCLE_DETECTED
+        api.put(owner, base() + "/persons/" + ong, """
+                {"fullName": "Nguyễn Văn Phúc", "nickname": "Ông nội", "gender": "MALE",
+                 "spouseId": %d, "fatherId": %d}
+                """.formatted(ba, chau))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("TREE_CYCLE_DETECTED"));
+
+        // Invalid: marrying an ancestor or self-parenting -> 400 INVALID_TREE_RELATION
+        api.put(owner, base() + "/persons/" + chau, """
+                {"fullName": "Nguyễn Văn Hiếu", "fatherId": %d, "spouseId": %d}
+                """.formatted(bo, ba))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_TREE_RELATION"));
+
+        // Deleting Bà nội unlinks Ông nội's spouseId and Bố's motherId cleanly
+        api.delete(owner, base() + "/persons/" + ba).andExpect(status().isNoContent());
+        api.get(owner, base() + "/persons/" + ong).andExpect(jsonPath("$.spouseId").doesNotExist());
+        api.get(owner, base() + "/persons/" + bo).andExpect(jsonPath("$.motherId").doesNotExist())
+                .andExpect(jsonPath("$.fatherId").value(ong));
+    }
+
+    @Test
+    @DisplayName("Đồng bộ thành viên gia đình vào cây gia phả: idempotent, không tạo trùng")
+    void syncMembersIntoTree() throws Exception {
+        api.post(owner, base() + "/persons/sync-members", "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+        // Calling sync-members again does not duplicate already-linked members
+        api.post(owner, base() + "/persons/sync-members", "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    @DisplayName("Tạo mẫu gia đình 3 thế hệ: tạo sẵn các User mẫu đăng nhập được, thêm vào thành viên và dựng cây gia phả")
+    void seedSampleUsersAndFamilyTree() throws Exception {
+        api.post(owner, base() + "/persons/seed-sample", "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(9)); // Ông, Bà, Bố, Mẹ, Cô Út, 2 human members, Em Gái, Bé Bắp
+
+        // Family now has 6 active members (2 original + 4 sample users: Bố, Mẹ, Cô Út, Em Gái)
+        api.get(owner, base() + "/members")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6));
+
+        // Sample account bo.demo@famora.vn is a real User that can sign in and see the family
+        api.post(null, "/api/auth/login", """
+                {"email": "bo.demo@famora.vn", "password": "%s"}
+                """.formatted(FamilySampleSeeder.DEMO_PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
     }
 
     private ResultActions create(String token, String body) throws Exception {

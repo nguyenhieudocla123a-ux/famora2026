@@ -18,9 +18,10 @@ import { RegisterForm, registerSchema } from '../schemas';
 
 type Field = keyof RegisterForm;
 
-const fields: { name: Field; label: string; hint?: string; secure?: boolean; email?: boolean }[] = [
+const fields: { name: Field; label: string; hint?: string; secure?: boolean; email?: boolean; phone?: boolean }[] = [
   { name: 'fullName', label: 'Họ và tên' },
   { name: 'email', label: 'Email', email: true },
+  { name: 'phone', label: 'Số điện thoại', phone: true, hint: 'Không bắt buộc — dùng khôi phục mật khẩu qua SMS' },
   { name: 'password', label: 'Mật khẩu', secure: true, hint: 'Ít nhất 8 ký tự, có chữ và số' },
   { name: 'confirmPassword', label: 'Nhập lại mật khẩu', secure: true },
 ];
@@ -36,7 +37,7 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
   const inputs = useRef<(TextInputInstance | null)[]>([]);
   const { control, handleSubmit, formState, setError } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: '', email: '', password: '', confirmPassword: '' },
+    defaultValues: { fullName: '', email: '', phone: '', password: '', confirmPassword: '' },
   });
 
   // POST /api/auth/register, then sign in: the navigator moves to the app on its own
@@ -44,7 +45,12 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
     setServerError(null);
     setSubmitting(true);
     const result = await dispatch(
-      register({ fullName: values.fullName.trim(), email: values.email.trim(), password: values.password }),
+      register({
+        fullName: values.fullName.trim(),
+        email: values.email.trim(),
+        phone: values.phone?.trim() || undefined,
+        password: values.password,
+      }),
     );
     setSubmitting(false);
     if (register.rejected.match(result) && result.payload) {
@@ -53,8 +59,12 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
         setError('email', { message: err.message });
         return;
       }
+      if (err.code === 'PHONE_TAKEN' || err.code === 'INVALID_PHONE') {
+        setError('phone', { message: err.message });
+        return;
+      }
       for (const [field, message] of Object.entries(err.fieldErrors)) {
-        if (field === 'email' || field === 'password' || field === 'fullName') {
+        if (field === 'email' || field === 'phone' || field === 'password' || field === 'fullName') {
           setError(field, { message });
         }
       }
@@ -92,13 +102,13 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
                     label={f.label}
                     hint={f.hint}
                     secureTextEntry={f.secure}
-                    keyboardType={f.email ? 'email-address' : 'default'}
+                    keyboardType={f.email ? 'email-address' : f.phone ? 'phone-pad' : 'default'}
                     autoCapitalize={f.name === 'fullName' ? 'words' : 'none'}
-                    autoComplete={f.email ? 'email' : f.secure ? 'new-password' : 'name'}
+                    autoComplete={f.email ? 'email' : f.phone ? 'tel' : f.secure ? 'new-password' : 'name'}
                     returnKeyType={last ? 'go' : 'next'}
                     submitBehavior={last ? 'blurAndSubmit' : 'submit'}
                     onSubmitEditing={() => (last ? onSubmit() : inputs.current[i + 1]?.focus())}
-                    value={field.value}
+                    value={field.value ?? ''}
                     onChangeText={field.onChange}
                     onBlur={field.onBlur}
                     error={formState.errors[f.name]?.message}

@@ -2,6 +2,7 @@ import React, { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '../../../shared/ui';
 import { eventTypeStyles, fonts, radius, usePreferences } from '../../../shared/theme';
+import { playSound } from '../../../shared/sound/soundEngine';
 import { CalendarCell, EventOccurrence, EventType, IsoDate, LunarDate } from '../../../shared/types/domain';
 import { WEEKDAY_SHORT, formatLongDate, weekdayMon0 } from '../../../shared/utils/date';
 
@@ -161,7 +162,10 @@ function DayCell({ cell, mode, isToday, isSelected, onPress }: DayCellProps) {
 
   return (
     <Pressable
-      onPress={() => onPress(cell.date)}
+      onPress={() => {
+        playSound('mo', 0.55);
+        onPress(cell.date);
+      }}
       accessibilityRole="button"
       accessibilityLabel={a11y}
       accessibilityState={{ selected: isSelected }}

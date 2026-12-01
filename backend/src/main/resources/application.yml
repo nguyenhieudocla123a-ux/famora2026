@@ -35,6 +35,16 @@ famora:
     refresh-ttl: 14d
   google:
     web-client-id: ${GOOGLE_WEB_CLIENT_ID:} # blank: Google sign-in answers "not enabled"
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:465}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+  sms:
+    webhook-url: ${SMS_WEBHOOK_URL:}
+    api-key: ${SMS_API_KEY:}
+  auth:
+    expose-dev-otp: ${EXPOSE_DEV_OTP:true}
 
 server:
   error:

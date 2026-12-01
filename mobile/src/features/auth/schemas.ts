@@ -15,10 +15,18 @@ export const loginSchema = z.object({
 });
 export type LoginForm = z.infer<typeof loginSchema>;
 
+export const optionalPhone = z
+  .string()
+  .trim()
+  .refine(v => v === '' || /^(\+84|84|0)\d{8,10}$/.test(v.replace(/[\s.\-()]/g, '')), {
+    error: 'Số điện thoại chưa đúng định dạng (ví dụ 0912345678)',
+  });
+
 export const registerSchema = z
   .object({
     fullName: z.string().trim().min(2, { error: 'Nhập họ và tên' }).max(100, { error: 'Họ tên tối đa 100 ký tự' }),
     email,
+    phone: optionalPhone.optional(),
     password,
     confirmPassword: z.string(),
   })

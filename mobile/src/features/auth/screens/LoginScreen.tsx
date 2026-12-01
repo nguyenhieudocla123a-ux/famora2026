@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { StyleSheet, TextInputInstance } from 'react-native';
+import { Pressable, StyleSheet, TextInputInstance } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -25,7 +25,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
   const passwordRef = useRef<TextInputInstance>(null);
   const [submitting, setSubmitting] = useState(false);
   const { googleLoading, signInWithGoogle } = useGoogleSignIn(setServerError);
-  const { control, handleSubmit, formState, setError } = useForm<LoginForm>({
+  const { control, handleSubmit, formState, setError, getValues } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
@@ -100,6 +100,17 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
         )}
       />
 
+      <Pressable
+        onPress={() => navigation.navigate('ForgotPassword', { initialEmail: getValues('email') })}
+        accessibilityRole="link"
+        hitSlop={8}
+        style={styles.forgotLink}
+      >
+        <AppText variant="label" color={palette.primary}>
+          Quên mật khẩu?
+        </AppText>
+      </Pressable>
+
       <FormError message={serverError} />
       <Button label="Đăng nhập" icon={LogIn} onPress={onSubmit} loading={submitting} disabled={googleLoading} fullWidth />
       <OrDivider />
@@ -121,5 +132,6 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: 'center', gap: spacing.lg, paddingHorizontal: spacing.xl },
   header: { alignItems: 'center', gap: spacing.md, marginBottom: spacing.xs },
   form: { gap: spacing.lg, padding: spacing.xl },
+  forgotLink: { alignSelf: 'flex-end', marginTop: -spacing.xs },
   footer: { alignItems: 'center', marginTop: spacing.sm },
 });

@@ -138,6 +138,64 @@ class AuthFlowTest extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
+    @Test
+    @DisplayName("Quên mật khẩu qua Email và Số điện thoại: nhận OTP 6 số, kiểm tra mã sai và đặt lại mật khẩu mới")
+    void forgotAndResetPasswordByEmailAndPhone() throws Exception {
+        String email = uniqueEmail();
+        String phone = "09" + "%08d".formatted(Math.abs(email.hashCode()) % 100_000_000);
+        String regBody = """
+                {"email": "%s", "password": "%s", "fullName": "Nguyễn Minh Châu", "phone": "%s"}
+                """.formatted(email, PASSWORD, phone);
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(regBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.phone").value(phone));
+
+        // 1. Recover via EMAIL
+        String emailRes = mvc.perform(post("/api/auth/forgot-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"channel\": \"EMAIL\", \"destination\": \"%s\"}".formatted(email)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.devOtp").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        String emailOtp = JsonPath.read(emailRes, "$.devOtp");
+
+        // Wrong OTP -> 400 INVALID_OR_EXPIRED_OTP
+        mvc.perform(post("/api/auth/verify-reset-otp")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"channel\": \"EMAIL\", \"destination\": \"%s\", \"otp\": \"000000\"}".formatted(email)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_OR_EXPIRED_OTP"));
+
+        // Correct OTP -> reset password
+        mvc.perform(post("/api/auth/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"channel": "EMAIL", "destination": "%s", "otp": "%s", "newPassword": "matkhaumoi1"}
+                        """.formatted(email, emailOtp)))
+                .andExpect(status().isNoContent());
+
+        login(email, "matkhaumoi1").andExpect(status().isOk());
+
+        // 2. Recover via PHONE (+84 format normalised automatically)
+        String plus84 = "+84" + phone.substring(1);
+        String phoneRes = mvc.perform(post("/api/auth/forgot-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"channel\": \"PHONE\", \"destination\": \"%s\"}".formatted(plus84)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.devOtp").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        String phoneOtp = JsonPath.read(phoneRes, "$.devOtp");
+
+        mvc.perform(post("/api/auth/reset-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"channel": "PHONE", "destination": "%s", "otp": "%s", "newPassword": "matkhaumoi2"}
+                        """.formatted(phone, phoneOtp)))
+                .andExpect(status().isNoContent());
+
+        login(email, "matkhaumoi2").andExpect(status().isOk());
+    }
+
     private ResultActions register(String email, String password, String fullName) throws Exception {
         String body = """
                 {"email": "%s", "password": "%s", "fullName": "%s"}

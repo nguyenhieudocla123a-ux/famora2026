@@ -14,7 +14,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { RotateCcw } from 'lucide-react-native';
+import { Lock, RotateCcw } from 'lucide-react-native';
 import { AppText } from '../../../shared/ui';
 import { eventTypeStyles, fonts, moods, moodOf, radius, spacing, usePreferences } from '../../../shared/theme';
 import type { DayMood } from '../../../shared/theme';
@@ -37,10 +37,15 @@ const PROVERBS: Record<DayMood, string[]> = {
 
 const SOUND_OF: Record<string, SoundName> = { mo: 'mo', chime: 'chime', bell: 'chuong' };
 
+export interface SheetEvent extends EventOccurrence {
+  isPersonal?: boolean;
+  targetFamilyId?: string;
+}
+
 export interface SheetDay {
   date: IsoDate;
   lunar: LunarDate | null;
-  events: EventOccurrence[];
+  events: SheetEvent[];
 }
 
 interface Props {
@@ -49,7 +54,7 @@ interface Props {
   /** Called with the date that is now on top, after a tear or reset. */
   onChange?: (date: IsoDate) => void;
   /** Optional handler when tapping the day's event pill. */
-  onEventPress?: (event: EventOccurrence) => void;
+  onEventPress?: (event: SheetEvent) => void;
 }
 
 const TEAR_UP = -90;
@@ -116,7 +121,7 @@ interface SheetCardProps {
   dragProgress: SharedValue<number>;
   onAdvance: () => void;
   onReset: () => void;
-  onEventPress?: (event: EventOccurrence) => void;
+  onEventPress?: (event: SheetEvent) => void;
 }
 
 function SheetCard({ day, isTop, showReset, dragProgress, onAdvance, onReset, onEventPress }: SheetCardProps) {
@@ -251,7 +256,7 @@ function Sheet({
   day: SheetDay;
   showReset: boolean;
   onReset?: () => void;
-  onEventPress?: (event: EventOccurrence) => void;
+  onEventPress?: (event: SheetEvent) => void;
 }) {
   const { palette, themeMode } = usePreferences();
   const { d, m, y } = parseIso(day.date);
@@ -282,7 +287,7 @@ function Sheet({
           <Pressable
             onPress={onReset}
             hitSlop={8}
-            style={({ pressed }) => [styles.resetBtn, pressed && { opacity: 0.75 }]}
+            style={({ pressed }) => [styles.resetBtn, pressed && styles.resetPressed]}
             accessibilityRole="button"
             accessibilityLabel="Quay lại hôm nay"
           >
@@ -319,8 +324,14 @@ function Sheet({
             disabled={!onEventPress}
             style={[styles.eventPill, { backgroundColor: eventTypeStyles[main.type].soft }]}
           >
-            <AppText variant="label" color={eventTypeStyles[main.type].color} numberOfLines={1}>
-              {style.label ? `${style.label} · ` : ''}
+            {main.isPersonal && <Lock size={12} color={eventTypeStyles[main.type].color} />}
+            <AppText
+              variant="label"
+              color={eventTypeStyles[main.type].color}
+              numberOfLines={1}
+              style={styles.eventPillText}
+            >
+              {main.isPersonal ? 'Cá nhân · ' : style.label ? `${style.label} · ` : ''}
               {main.title}
               {extraCount > 0 ? ` (+${extraCount})` : ''}
             </AppText>
@@ -399,6 +410,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: 'rgba(255,255,255,0.2)',
   },
+  resetPressed: { opacity: 0.75 },
   resetText: { fontFamily: fonts.sansSemiBold, fontSize: 12 },
   goldDot: { width: 8, height: 8, borderRadius: 4, opacity: 0.9 },
   stitchLine: { height: 2, opacity: 0.65 },
@@ -415,7 +427,17 @@ const styles = StyleSheet.create({
   tagPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
   tagText: { fontFamily: fonts.sansSemiBold, fontSize: 11 },
   day: { fontFamily: fonts.display, fontSize: 104, lineHeight: 114, letterSpacing: -2, includeFontPadding: false, marginTop: 2 },
-  eventPill: { paddingHorizontal: spacing.md, paddingVertical: 5, borderRadius: radius.pill, maxWidth: '100%', marginTop: 2 },
+  eventPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    maxWidth: '100%',
+    marginTop: 2,
+  },
+  eventPillText: { flexShrink: 1 },
   eventSpacer: { height: 28 },
   lunarCard: {
     flexDirection: 'row',

@@ -136,7 +136,7 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
                 label={t(TAB_LABEL_KEYS[name])}
                 focused={focused}
                 onPress={() => {
-                  playSound('tab', 0.55);
+                  playSound('tab', 0.8);
                   const event = navigation.emit({
                     type: 'tabPress',
                     target: route.key,
@@ -153,7 +153,7 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
 
         <Pressable
           onPress={() => {
-            playSound('tap', 0.6);
+            playSound('tap', 0.8);
             setQuickOpen(open => !open);
           }}
           style={({ pressed }) => [

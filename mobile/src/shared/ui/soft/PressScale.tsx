@@ -21,7 +21,7 @@ export function PressScale({ style, depth = 0.97, children, onPress, onPressIn, 
       {...rest}
       style={[style, animated]}
       onPress={onPress ? e => {
-        playSound('tap', 0.42);
+        playSound('tap', 0.75);
         onPress(e);
       } : undefined}
       onPressIn={e => {

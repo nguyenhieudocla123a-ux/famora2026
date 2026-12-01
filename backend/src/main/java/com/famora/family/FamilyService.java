@@ -90,6 +90,23 @@ public class FamilyService {
                 new RealtimeSyncRequested(affectedUsers, List.of("Families", "Family", "Members", "Events")));
     }
 
+    /** Idempotently adds a user as an active member of the family and returns their FamilyMember id. */
+    @Transactional
+    public Long ensureMember(long familyId, long userId, FamilyRole role, String nickname) {
+        return members.findActive(familyId, userId)
+                .map(FamilyMember::getId)
+                .orElseGet(() -> {
+                    FamilyMember saved = members.saveAndFlush(
+                            new FamilyMember(familyId, userId, role, blankToNull(nickname), Instant.now(clock)));
+                    return saved.getId();
+                });
+    }
+
+    @Transactional(readOnly = true)
+    public List<Family> listNonPersonalActiveFamilies() {
+        return families.findByPersonalFalseAndDeletedAtIsNull();
+    }
+
     private Family load(long familyId) {
         return families.findByIdAndDeletedAtIsNull(familyId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FAMILY_NOT_FOUND));

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { CalendarDays, LogOut, Pencil, Trash2, UserPlus, Users } from 'lucide-react-native';
+import { CalendarDays, GitBranch, LogOut, Pencil, Trash2, UserPlus, Users } from 'lucide-react-native';
 import { AppText, Button, Card, Divider, EmptyState, ListRow, RoleBadge, Screen, SectionHeader } from '../../../shared/ui';
 import { iconSize, spacing, usePreferences } from '../../../shared/theme';
 import { todayVn } from '../../../shared/utils/date';
@@ -94,6 +94,13 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
       </Card>
 
       <Card style={styles.menu}>
+        <ListRow
+          title="Cây gia phả"
+          subtitle="Sơ đồ các thế hệ, quan hệ & ngày giỗ"
+          leading={<GitBranch size={iconSize.md} color={palette.goldText} />}
+          onPress={() => navigation.navigate('FamilyTree', { familyId: family.id })}
+        />
+        <Divider />
         <ListRow
           title="Lịch gia đình"
           leading={<CalendarDays size={iconSize.md} color={palette.primary} />}

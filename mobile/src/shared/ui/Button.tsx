@@ -41,7 +41,7 @@ export function Button({
           : { bg: 'transparent', pressed: palette.surfaceSunken, fg: palette.primary };
   const inactive = disabled || loading;
   const handlePress = () => {
-    playSound('tap', 0.55);
+    playSound('tap', 0.8);
     onPress();
   };
   return (

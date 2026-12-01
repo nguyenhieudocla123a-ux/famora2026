@@ -36,7 +36,10 @@ export const DEFAULT_SETTINGS: MySettings = {
  */
 export const profileApi = baseApi.injectEndpoints({
   endpoints: build => ({
-    updateProfile: build.mutation<UserProfile, { fullName: string; dateOfBirth?: IsoDate; avatarUrl?: string }>({
+    updateProfile: build.mutation<
+      UserProfile,
+      { fullName: string; dateOfBirth?: IsoDate; avatarUrl?: string; phone?: string }
+    >({
       query: body => ({ url: '/api/users/me', method: 'PUT', body }),
       transformResponse: (u: UserDto) => toUser(u),
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {

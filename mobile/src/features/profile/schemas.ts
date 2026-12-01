@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { password } from '../auth/schemas';
+import { optionalPhone, password } from '../auth/schemas';
 import { daysInMonth } from '../../shared/utils/date';
 
 /** Same rules as the backend's UpdateProfileRequest; the birthday is optional but must be a real past day. */
 export const profileSchema = z
   .object({
-    fullName: z.string().trim().min(2, { error: 'Nhập họ và tên' }).max(100, { error: 'Họ tên tối đa 100 ký tự' }),
+    fullName: z.string().trim().min(2, { error: 'Nhập họ và tên' }).max(100, { error: 'Tối đa 100 ký tự' }),
+    phone: optionalPhone.optional(),
     day: z.number().optional(),
     month: z.number().optional(),
     year: z.number().optional(),

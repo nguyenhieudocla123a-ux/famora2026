@@ -12,14 +12,28 @@
  *   success  gentle two-note ascending chime
  *   splash   1.7-second warm pentatonic intro chord & chime for app launch
  */
-import { AudioBuffer, AudioContext } from 'react-native-audio-api';
+import { AppState } from 'react-native';
+import {
+  AudioContext,
+  type AudioBuffer,
+  type AudioBufferSourceNode,
+  type GainNode,
+} from 'react-native-audio-api';
 
 export type SoundName = 'trong' | 'mo' | 'chuong' | 'chime' | 'tear' | 'tap' | 'tab' | 'success' | 'splash';
 
-const RATE = 44100;
+const TARGET_RATE = 48000;
 let ctx: AudioContext | null = null;
 const cache = new Map<SoundName, AudioBuffer>();
 let enabled = true;
+let appStateSubscribed = false;
+
+/**
+ * CRITICAL: In react-native-audio-api v1.0.1, HostNode::~HostNode() calls graph_->removeNode(node_)
+ * as soon as Hermes garbage-collects the JS AudioNode wrapper. Keeping active voices in this Set
+ * until playback finishes prevents Hermes GC from tearing nodes out of the audio graph mid-sound.
+ */
+const activeVoices = new Set<{ source: AudioBufferSourceNode; gain: GainNode }>();
 
 /** Deterministic pseudo-random numbers so a sound is identical on every play. */
 function seeded(seed: number) {
@@ -36,23 +50,27 @@ function env(t: number, attack: number, decay: number) {
   return t < attack ? (e * t) / attack : e;
 }
 
-type Synth = (t: number, i: number, rand: () => number) => number;
+type Synth = (t: number, i: number, rand: () => number, rate: number) => number;
 
 function render(seconds: number, synth: Synth, peak: number, seed = 7): AudioBuffer {
   const audio = getContext();
-  const n = Math.floor(seconds * RATE);
-  const buffer = audio.createBuffer(1, n, RATE);
-  const data = buffer.getChannelData(0);
+  const rate = audio.sampleRate || TARGET_RATE;
+  const n = Math.floor(seconds * rate);
+  const buffer = audio.createBuffer(2, n, rate);
+  const left = buffer.getChannelData(0);
+  const right = buffer.getChannelData(1);
   const rand = seeded(seed);
   let max = 1e-9;
   for (let i = 0; i < n; i++) {
-    data[i] = synth(i / RATE, i, rand);
-    max = Math.max(max, Math.abs(data[i]));
+    left[i] = synth(i / rate, i, rand, rate);
+    max = Math.max(max, Math.abs(left[i]));
   }
-  const fade = Math.floor(0.08 * RATE);
+  const fade = Math.max(1, Math.min(Math.floor(0.08 * rate), Math.floor(n * 0.2)));
   for (let i = 0; i < n; i++) {
     const tail = i > n - fade ? ((n - i) / fade) ** 2 : 1;
-    data[i] = (data[i] / max) * peak * tail;
+    const sample = (left[i] / max) * peak * tail;
+    left[i] = sample;
+    right[i] = sample;
   }
   return buffer;
 }
@@ -63,25 +81,25 @@ const recipes: Record<SoundName, () => AudioBuffer> = {
     const partials: [number, number, number][] = [[2.31, 0.35, 0.55], [3.62, 0.22, 0.38], [5.07, 0.14, 0.25], [6.83, 0.08, 0.18]];
     let phase = 0;
     let noise = 0;
-    return render(2.4, (t, _i, rand) => {
-      phase += (2 * Math.PI * f0 * (1 + 0.35 * Math.exp(-t / 0.05))) / RATE;
+    return render(2.4, (t, _i, rand, rate) => {
+      phase += (2 * Math.PI * f0 * (1 + 0.35 * Math.exp(-t / 0.05))) / rate;
       let x = Math.sin(phase) * env(t, 0.004, 0.9);
       for (const [r, a, d] of partials) {
         x += a * Math.sin(2 * Math.PI * f0 * r * t + r) * env(t, 0.002, d);
       }
       noise = noise * 0.9 + (rand() * 2 - 1) * 0.1;
       return x + 0.35 * noise * env(t, 0.001, 0.02);
-    }, 0.8);
+    }, 0.9);
   },
   mo: () =>
-    render(0.3, (t, _i, rand) =>
-      Math.sin(2 * Math.PI * 820 * t) * env(t, 0.0008, 0.035) +
-      0.6 * Math.sin(2 * Math.PI * 1340 * t) * env(t, 0.0008, 0.02) +
-      0.25 * (rand() * 2 - 1) * env(t, 0.0005, 0.004), 0.55),
+    render(0.28, (t, _i, rand) =>
+      Math.sin(2 * Math.PI * 820 * t) * env(t, 0.0008, 0.042) +
+      0.6 * Math.sin(2 * Math.PI * 1340 * t) * env(t, 0.0008, 0.025) +
+      0.25 * (rand() * 2 - 1) * env(t, 0.0005, 0.004), 0.8),
   chuong: () => {
     const f = 660;
     const partials: [number, number, number][] = [[0.5, 0.35, 1.6], [1, 0.6, 1.2], [1.19, 0.45, 0.9], [1.5, 0.25, 0.7], [2, 0.5, 0.8], [2.51, 0.2, 0.45]];
-    return render(2.8, t => partials.reduce((x, [r, a, d]) => x + a * Math.sin(2 * Math.PI * f * r * t) * env(t, 0.003, d), 0), 0.6);
+    return render(2.8, t => partials.reduce((x, [r, a, d]) => x + a * Math.sin(2 * Math.PI * f * r * t) * env(t, 0.003, d), 0), 0.78);
   },
   chime: () => {
     const notes = [880, 1108.7, 1318.5];
@@ -92,7 +110,7 @@ const recipes: Record<SoundName, () => AudioBuffer> = {
           return x;
         }
         return x + (Math.sin(2 * Math.PI * f * tk) + 0.3 * Math.sin(2 * Math.PI * f * 2.76 * tk)) * env(tk, 0.002, 0.6);
-      }, 0), 0.5);
+      }, 0), 0.72);
   },
   tear: () => {
     let lp = 0;
@@ -106,29 +124,28 @@ const recipes: Record<SoundName, () => AudioBuffer> = {
       hp = 0.9 * (hp + lp - prev);
       prev = lp;
       return hp;
-    }, 0.5, 11);
+    }, 0.75, 11);
   },
   tap: () => {
     let phase = 0;
-    return render(0.05, t => {
-      const freq = 580 - 200 * (t / 0.05);
-      phase += (2 * Math.PI * freq) / RATE;
-      return Math.sin(phase) * env(t, 0.001, 0.012);
-    }, 0.36);
+    return render(0.11, (t, _i, _rand, rate) => {
+      const freq = 860 - 320 * (t / 0.11);
+      phase += (2 * Math.PI * freq) / rate;
+      return (Math.sin(phase) + 0.42 * Math.sin(phase * 1.94)) * env(t, 0.0012, 0.036);
+    }, 0.9);
   },
   tab: () =>
-    render(0.08, t =>
-      (Math.sin(2 * Math.PI * 740 * t) + 0.28 * Math.sin(2 * Math.PI * 1480 * t)) * env(t, 0.0015, 0.022), 0.34),
+    render(0.13, t =>
+      (Math.sin(2 * Math.PI * 780 * t) + 0.42 * Math.sin(2 * Math.PI * 1560 * t)) * env(t, 0.0015, 0.042), 0.88),
   success: () => {
-    const notes = [523.25, 783.99]; // C5 -> G5 warm fifth
+    const notes = [523.25, 783.99];
     return render(0.65, t =>
       notes.reduce((x, f, k) => {
         const tk = t - k * 0.09;
         return tk < 0 ? x : x + (Math.sin(2 * Math.PI * f * tk) + 0.2 * Math.sin(2 * Math.PI * f * 2 * tk)) * env(tk, 0.003, 0.18);
-      }, 0), 0.4);
+      }, 0), 0.78);
   },
   splash: () => {
-    // Warm pentatonic intro: C4 pad + ascending C5-E5-G5-C6 chime over 1.7s
     const chimeNotes = [523.25, 659.25, 783.99, 1046.5];
     return render(1.75, t => {
       const pad =
@@ -147,13 +164,37 @@ const recipes: Record<SoundName, () => AudioBuffer> = {
         );
       }, 0);
       return pad * 0.5 + arp * 0.42;
-    }, 0.55);
+    }, 0.75);
   },
 };
 
+function ensureAppStateListener() {
+  if (appStateSubscribed) {
+    return;
+  }
+  appStateSubscribed = true;
+  AppState.addEventListener('change', nextState => {
+    if (nextState === 'active' && ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  });
+}
+
 function getContext(): AudioContext {
+  ensureAppStateListener();
+  if (ctx && ctx.state === 'closed') {
+    ctx = null;
+    cache.clear();
+    activeVoices.clear();
+  }
   if (!ctx) {
-    ctx = new AudioContext({ sampleRate: RATE });
+    const created = new AudioContext({ sampleRate: TARGET_RATE });
+    created.onerror = () => {
+      ctx = null;
+      cache.clear();
+      activeVoices.clear();
+    };
+    ctx = created;
   }
   return ctx;
 }
@@ -177,13 +218,48 @@ export function playSound(name: SoundName, volume = 1) {
       buffer = recipes[name]();
       cache.set(name, buffer);
     }
-    const source = audio.createBufferSource();
-    source.buffer = buffer;
-    const gain = audio.createGain();
-    gain.gain.value = volume;
-    source.connect(gain);
-    gain.connect(audio.destination);
-    source.start();
+    const resolvedBuffer = buffer;
+    const trigger = () => {
+      try {
+        const source = audio.createBufferSource();
+        source.buffer = resolvedBuffer;
+        const gain = audio.createGain();
+        gain.gain.value = volume;
+        source.connect(gain);
+        gain.connect(audio.destination);
+
+        const voice = { source, gain };
+        activeVoices.add(voice);
+
+        const cleanup = () => {
+          if (!activeVoices.delete(voice)) {
+            return;
+          }
+          try {
+            source.disconnect();
+            gain.disconnect();
+          } catch {
+            // already detached
+          }
+        };
+
+        const ttlMs = Math.ceil((resolvedBuffer.duration || 0.2) * 1000) + 250;
+        const timer = setTimeout(cleanup, ttlMs);
+        (timer as unknown as { unref?: () => void })?.unref?.();
+
+        source.start(audio.currentTime || 0);
+      } catch {
+        // ignore transient native audio focus hiccups
+      }
+    };
+    if (audio.state === 'suspended') {
+      audio
+        .resume()
+        .then(trigger)
+        .catch(trigger);
+    } else {
+      trigger();
+    }
   } catch (e) {
     if (__DEV__) {
       console.warn('sound failed', e);

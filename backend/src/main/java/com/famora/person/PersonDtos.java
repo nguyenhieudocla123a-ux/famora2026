@@ -31,7 +31,11 @@ public final class PersonDtos {
             @Min(value = 1, message = "Tháng âm từ 1 đến 12") @Max(value = 12, message = "Tháng âm từ 1 đến 12") Integer deathLunarMonth,
             Boolean deathLunarLeap,
             Long memberId,
-            Boolean createAnniversary) {
+            Boolean createAnniversary,
+            Long fatherId,
+            Long motherId,
+            Long spouseId,
+            @Min(value = 1, message = "Đời từ 1 đến 20") @Max(value = 20, message = "Đời từ 1 đến 20") Integer generation) {
     }
 
     /**
@@ -40,6 +44,7 @@ public final class PersonDtos {
      */
     public record PersonResponse(Long id, Long memberId, String fullName, String nickname, Gender gender,
             LocalDate birthDateSolar, boolean deceased, LocalDate deathDateSolar, Integer deathLunarDay,
-            Integer deathLunarMonth, boolean deathLunarLeap, LocalDate nextAnniversary, Long anniversaryEventId) {
+            Integer deathLunarMonth, boolean deathLunarLeap, LocalDate nextAnniversary, Long anniversaryEventId,
+            Long fatherId, Long motherId, Long spouseId, Integer generation) {
     }
 }

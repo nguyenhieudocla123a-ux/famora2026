@@ -30,7 +30,13 @@ export function EditProfileScreen({ navigation }: RootScreenProps<'EditProfile'>
   const birth = user?.dateOfBirth ? parseIso(user.dateOfBirth) : undefined;
   const { control, handleSubmit, formState, setError, setValue, watch, trigger } = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
-    defaultValues: { fullName: user?.fullName ?? '', day: birth?.d, month: birth?.m, year: birth?.y },
+    defaultValues: {
+      fullName: user?.fullName ?? '',
+      phone: user?.phone ?? '',
+      day: birth?.d,
+      month: birth?.m,
+      year: birth?.y,
+    },
   });
   // the birthday's message sits under "day": re-check it whichever of the three parts changes
   const pick = (onChange: (v: number) => void) => (v: number) => {
@@ -45,15 +51,26 @@ export function EditProfileScreen({ navigation }: RootScreenProps<'EditProfile'>
     setServerError(null);
     const dateOfBirth = v.day && v.month && v.year ? toIso({ y: v.year, m: v.month, d: v.day }) : undefined;
     try {
-      await updateProfile({ fullName: v.fullName.trim(), dateOfBirth }).unwrap();
+      await updateProfile({
+        fullName: v.fullName.trim(),
+        phone: v.phone?.trim() ?? '',
+        dateOfBirth,
+      }).unwrap();
       navigation.goBack();
     } catch (e) {
       if (!isApiError(e)) {
         setServerError('Không lưu được. Vui lòng thử lại.');
         return;
       }
+      if (e.code === 'PHONE_TAKEN' || e.code === 'INVALID_PHONE') {
+        setError('phone', { message: e.message });
+        return;
+      }
       if (e.fieldErrors.fullName) {
         setError('fullName', { message: e.fieldErrors.fullName });
+      }
+      if (e.fieldErrors.phone) {
+        setError('phone', { message: e.fieldErrors.phone });
       }
       if (e.fieldErrors.dateOfBirth) {
         setError('day', { message: e.fieldErrors.dateOfBirth });
@@ -88,6 +105,23 @@ export function EditProfileScreen({ navigation }: RootScreenProps<'EditProfile'>
               onChangeText={field.onChange}
               onBlur={field.onBlur}
               error={formState.errors.fullName?.message}
+            />
+          )}
+        />
+
+        <Controller
+          control={control}
+          name="phone"
+          render={({ field }) => (
+            <TextField
+              label="Số điện thoại"
+              placeholder="0912345678"
+              hint="Dùng để nhận mã xác thực khi quên mật khẩu"
+              keyboardType="phone-pad"
+              value={field.value ?? ''}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={formState.errors.phone?.message}
             />
           )}
         />

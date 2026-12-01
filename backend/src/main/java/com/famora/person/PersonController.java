@@ -26,9 +26,11 @@ import jakarta.validation.Valid;
 public class PersonController {
 
     private final PersonService persons;
+    private final FamilySampleSeeder sampleSeeder;
 
-    public PersonController(PersonService persons) {
+    public PersonController(PersonService persons, FamilySampleSeeder sampleSeeder) {
         this.persons = persons;
+        this.sampleSeeder = sampleSeeder;
     }
 
     @GetMapping
@@ -41,6 +43,16 @@ public class PersonController {
     public PersonResponse create(@AuthenticationPrincipal Jwt jwt, @PathVariable long familyId,
             @Valid @RequestBody PersonRequest req) {
         return persons.create(familyId, CurrentUser.id(jwt), req);
+    }
+
+    @PostMapping("/sync-members")
+    public List<PersonResponse> syncMembers(@AuthenticationPrincipal Jwt jwt, @PathVariable long familyId) {
+        return persons.syncMembers(familyId, CurrentUser.id(jwt));
+    }
+
+    @PostMapping("/seed-sample")
+    public List<PersonResponse> seedSample(@AuthenticationPrincipal Jwt jwt, @PathVariable long familyId) {
+        return sampleSeeder.seedByAdmin(familyId, CurrentUser.id(jwt));
     }
 
     @GetMapping("/{personId}")

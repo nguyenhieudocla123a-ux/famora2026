@@ -30,6 +30,7 @@ export interface UserProfile {
   id: string;
   fullName: string;
   email: string;
+  phone?: string;
   dateOfBirth?: IsoDate;
   avatarUrl?: string;
   /** False for an account that only signs in with Google. */
@@ -54,16 +55,26 @@ export interface FamilyMember {
   joinedAt: IsoDate;
 }
 
+export type PersonGender = 'MALE' | 'FEMALE' | 'OTHER';
+
 /** A relative recorded in the family profile; may have no account (e.g. a deceased grandparent). */
 export interface FamilyPerson {
   id: string;
   fullName: string;
   nickname?: string;
+  gender?: PersonGender;
+  birthDateSolar?: IsoDate;
   isDeceased: boolean;
+  deathDateSolar?: IsoDate;
   deathLunar?: { day: number; month: number };
+  deathLunarLeap?: boolean;
   memberId?: string;
   /** Next ngay gio from today, computed by the server. */
   nextAnniversary?: IsoDate;
+  fatherId?: string;
+  motherId?: string;
+  spouseId?: string;
+  generation?: number;
 }
 
 /** One concrete occurrence of an event on a solar date (recurring events expand into many), from the server. */

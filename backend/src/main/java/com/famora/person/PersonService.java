@@ -3,7 +3,15 @@ package com.famora.person;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -22,6 +30,7 @@ import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
 import com.famora.family.FamilyAccessService;
 import com.famora.family.FamilyRole;
+import com.famora.family.dto.MemberResponse;
 import com.famora.notification.realtime.RealtimeSyncRequested;
 import com.famora.person.PersonDtos.PersonRequest;
 import com.famora.person.PersonDtos.PersonResponse;
@@ -61,9 +70,11 @@ public class PersonService {
     @Transactional
     public PersonResponse create(long familyId, long userId, PersonRequest req) {
         access.require(familyId, userId, FamilyRole.ADMIN);
+        Map<Long, FamilyPerson> activeById = activeMap(familyId);
         FamilyPerson person = new FamilyPerson(familyId);
-        apply(person, familyId, req);
+        apply(person, familyId, req, activeById);
         persons.saveAndFlush(person);
+        syncSpouseLinks(person, null, req.spouseId(), activeById);
         Long eventId = null;
         if (Boolean.TRUE.equals(req.createAnniversary())) {
             eventId = createAnniversary(familyId, userId, person);
@@ -76,19 +87,54 @@ public class PersonService {
     @Transactional
     public PersonResponse update(long familyId, long userId, long personId, PersonRequest req) {
         access.require(familyId, userId, FamilyRole.ADMIN);
-        FamilyPerson person = load(familyId, personId);
-        apply(person, familyId, req);
+        Map<Long, FamilyPerson> activeById = activeMap(familyId);
+        FamilyPerson person = activeById.get(personId);
+        if (person == null) {
+            throw new BusinessException(ErrorCode.PERSON_NOT_FOUND);
+        }
+        Long oldSpouseId = person.getSpouseId();
+        apply(person, familyId, req, activeById);
         persons.saveAndFlush(person);
+        syncSpouseLinks(person, oldSpouseId, req.spouseId(), activeById);
         publisher.publishEvent(
                 new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Persons", "Events")));
         return response(person, today(), null);
     }
 
-    /** Soft delete; events about this relative stay, only their link to the profile is removed. */
+    /** Idempotently creates a FamilyPerson profile for every active family member not yet on the tree. */
+    @Transactional
+    public List<PersonResponse> syncMembers(long familyId, long userId) {
+        access.require(familyId, userId, FamilyRole.ADMIN);
+        List<MemberResponse> activeMembers = access.activeMembers(familyId);
+        boolean added = false;
+        for (MemberResponse m : activeMembers) {
+            if (!persons.memberTaken(m.id(), null)) {
+                FamilyPerson p = new FamilyPerson(familyId);
+                p.apply(m.id(), m.fullName().trim(), blankToNull(m.nickname()), null, null, false, null, null, null,
+                        false, null, null, null, null);
+                persons.save(p);
+                added = true;
+            }
+        }
+        if (added) {
+            persons.flush();
+            publisher.publishEvent(
+                    new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Persons")));
+        }
+        LocalDate today = today();
+        return persons.listOf(familyId).stream().map(p -> response(p, today, null)).toList();
+    }
+
+    /** Soft delete; events about this relative stay, and family tree pointers to them are cleared cleanly. */
     @Transactional
     public void delete(long familyId, long userId, long personId) {
         access.require(familyId, userId, FamilyRole.ADMIN);
         FamilyPerson person = load(familyId, personId);
+        for (FamilyPerson other : persons.listOf(familyId)) {
+            if (!Objects.equals(other.getId(), personId) && other.unlinkRelative(personId)) {
+                persons.save(other);
+            }
+        }
         person.delete(Instant.now(clock));
         persons.saveAndFlush(person);
         events.unlinkPerson(person.getId());
@@ -96,7 +142,7 @@ public class PersonService {
                 new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Persons", "Events")));
     }
 
-    private void apply(FamilyPerson person, long familyId, PersonRequest req) {
+    private void apply(FamilyPerson person, long familyId, PersonRequest req, Map<Long, FamilyPerson> activeById) {
         boolean deceased = Boolean.TRUE.equals(req.deceased());
         boolean leap = Boolean.TRUE.equals(req.deathLunarLeap());
         boolean anyDeath = req.deathDateSolar() != null || req.deathLunarDay() != null || req.deathLunarMonth() != null;
@@ -132,8 +178,112 @@ public class PersonService {
                 throw new BusinessException(ErrorCode.MEMBER_ALREADY_LINKED);
             }
         }
+        validateRelations(person.getId(), req.fatherId(), req.motherId(), req.spouseId(), activeById);
         person.apply(req.memberId(), req.fullName().trim(), blankToNull(req.nickname()), req.gender(),
-                req.birthDateSolar(), deceased, req.deathDateSolar(), lunarDay, lunarMonth, leap);
+                req.birthDateSolar(), deceased, req.deathDateSolar(), lunarDay, lunarMonth, leap,
+                req.fatherId(), req.motherId(), req.spouseId(), req.generation());
+    }
+
+    /**
+     * Validates family tree graph invariants:
+     * 1. Relative IDs belong to the same family and are active.
+     * 2. No self-links, duplicate parents, or parent-as-spouse links.
+     * 3. Acyclic ancestry (DFS cycle check on parent links) and no ancestor/descendant marriage.
+     */
+    private static void validateRelations(Long selfId, Long fatherId, Long motherId, Long spouseId,
+            Map<Long, FamilyPerson> activeById) {
+        for (Long relId : new Long[] { fatherId, motherId, spouseId }) {
+            if (relId != null && !activeById.containsKey(relId)) {
+                throw new BusinessException(ErrorCode.PERSON_NOT_FOUND);
+            }
+            if (relId != null && Objects.equals(relId, selfId)) {
+                throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
+            }
+        }
+        if (fatherId != null && Objects.equals(fatherId, motherId)) {
+            throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
+        }
+        if (spouseId != null && (Objects.equals(spouseId, fatherId) || Objects.equals(spouseId, motherId))) {
+            throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
+        }
+        if (selfId != null) {
+            if (isAncestorOrEqual(selfId, fatherId, activeById) || isAncestorOrEqual(selfId, motherId, activeById)) {
+                throw new BusinessException(ErrorCode.TREE_CYCLE_DETECTED);
+            }
+            if (spouseId != null && (isAncestorOrEqual(selfId, spouseId, activeById)
+                    || isAncestorOrEqual(spouseId, selfId, activeById))) {
+                throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
+            }
+        } else if (spouseId != null) {
+            if (isAncestorOrEqual(spouseId, fatherId, activeById) || isAncestorOrEqual(spouseId, motherId, activeById)) {
+                throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
+            }
+        }
+    }
+
+    /** True if {@code candidateAncestor} is reachable walking up parent pointers from {@code startId}. */
+    private static boolean isAncestorOrEqual(Long candidateAncestor, Long startId, Map<Long, FamilyPerson> activeById) {
+        if (candidateAncestor == null || startId == null) {
+            return false;
+        }
+        Deque<Long> stack = new ArrayDeque<>();
+        Set<Long> visited = new HashSet<>();
+        stack.push(startId);
+        while (!stack.isEmpty()) {
+            Long current = stack.pop();
+            if (!visited.add(current)) {
+                continue;
+            }
+            if (Objects.equals(current, candidateAncestor)) {
+                return true;
+            }
+            FamilyPerson node = activeById.get(current);
+            if (node != null) {
+                if (node.getFatherId() != null) {
+                    stack.push(node.getFatherId());
+                }
+                if (node.getMotherId() != null) {
+                    stack.push(node.getMotherId());
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Keeps spouse_id bidirectional so setting A's spouse to B also sets B's spouse to A. */
+    private void syncSpouseLinks(FamilyPerson person, Long oldSpouseId, Long newSpouseId,
+            Map<Long, FamilyPerson> activeById) {
+        if (Objects.equals(oldSpouseId, newSpouseId)) {
+            return;
+        }
+        if (oldSpouseId != null) {
+            FamilyPerson oldSpouse = activeById.get(oldSpouseId);
+            if (oldSpouse != null && Objects.equals(oldSpouse.getSpouseId(), person.getId())) {
+                oldSpouse.setSpouseId(null);
+                persons.save(oldSpouse);
+            }
+        }
+        if (newSpouseId != null) {
+            FamilyPerson newSpouse = activeById.get(newSpouseId);
+            if (newSpouse != null) {
+                Long previousPartnerId = newSpouse.getSpouseId();
+                if (previousPartnerId != null && !Objects.equals(previousPartnerId, person.getId())) {
+                    FamilyPerson previousPartner = activeById.get(previousPartnerId);
+                    if (previousPartner != null && Objects.equals(previousPartner.getSpouseId(), newSpouse.getId())) {
+                        previousPartner.setSpouseId(null);
+                        persons.save(previousPartner);
+                    }
+                }
+                newSpouse.setSpouseId(person.getId());
+                persons.save(newSpouse);
+            }
+        }
+        persons.flush();
+    }
+
+    private Map<Long, FamilyPerson> activeMap(long familyId) {
+        return persons.listOf(familyId).stream()
+                .collect(Collectors.toMap(FamilyPerson::getId, Function.identity()));
     }
 
     /** "Giỗ Bà nội": yearly, lunar, from the year of death when it is known (so the count is right). */
@@ -153,7 +303,8 @@ public class PersonService {
     private PersonResponse response(FamilyPerson p, LocalDate today, Long anniversaryEventId) {
         return new PersonResponse(p.getId(), p.getMemberId(), p.getFullName(), p.getNickname(), p.getGender(),
                 p.getBirthDateSolar(), p.isDeceased(), p.getDeathDateSolar(), p.getDeathLunarDay(),
-                p.getDeathLunarMonth(), p.isDeathLunarLeap(), nextAnniversary(p, today), anniversaryEventId);
+                p.getDeathLunarMonth(), p.isDeathLunarLeap(), nextAnniversary(p, today), anniversaryEventId,
+                p.getFatherId(), p.getMotherId(), p.getSpouseId(), p.getGeneration());
     }
 
     /** The next giỗ from today: day 30 of a short month and leap origins follow the event policies. */

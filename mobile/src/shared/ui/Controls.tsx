@@ -32,7 +32,7 @@ export function Segmented<T extends string | number>({ options, value, onChange,
           <Pressable
             key={String(o.value)}
             onPress={() => {
-              playSound('tap', 0.45);
+              playSound('tap', 0.75);
               onChange(o.value);
             }}
             accessibilityRole="radio"
@@ -63,7 +63,7 @@ export function Chip({ label, selected, onPress, icon }: ChipProps) {
   return (
     <Pressable
       onPress={() => {
-        playSound('tap', 0.45);
+        playSound('tap', 0.75);
         onPress();
       }}
       accessibilityRole="checkbox"
@@ -96,7 +96,7 @@ export function SwitchRow({ label, description, value, onChange }: SwitchRowProp
   return (
     <Pressable
       onPress={() => {
-        playSound('tap', 0.45);
+        playSound('tap', 0.75);
         onChange(!value);
       }}
       accessibilityRole="switch"
@@ -115,7 +115,10 @@ export function SwitchRow({ label, description, value, onChange }: SwitchRowProp
       </View>
       <Switch
         value={value}
-        onValueChange={onChange}
+        onValueChange={next => {
+          playSound('tap', 0.75);
+          onChange(next);
+        }}
         trackColor={{ false: palette.borderStrong, true: palette.primary }}
         thumbColor={palette.surface}
         importantForAccessibility="no"

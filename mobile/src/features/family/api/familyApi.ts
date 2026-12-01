@@ -1,5 +1,13 @@
 import { baseApi } from '../../../shared/api/baseApi';
-import type { FamilyMember, FamilyPerson, FamilyRole, FamilySummary, Invitation } from '../../../shared/types/domain';
+import type {
+  FamilyMember,
+  FamilyPerson,
+  FamilyRole,
+  FamilySummary,
+  Invitation,
+  IsoDate,
+  PersonGender,
+} from '../../../shared/types/domain';
 import { instantToVnDate } from '../../../shared/utils/date';
 
 /* Server shapes: ids are numbers there, strings in the app (navigation params, React keys). */
@@ -36,10 +44,18 @@ interface PersonDto {
   memberId?: number;
   fullName: string;
   nickname?: string;
+  gender?: PersonGender;
+  birthDateSolar?: IsoDate;
   deceased: boolean;
+  deathDateSolar?: IsoDate;
   deathLunarDay?: number;
   deathLunarMonth?: number;
+  deathLunarLeap?: boolean;
   nextAnniversary?: string;
+  fatherId?: number;
+  motherId?: number;
+  spouseId?: number;
+  generation?: number;
 }
 
 export const toFamily = (f: FamilyDto): FamilySummary => ({ ...f, id: String(f.id) });
@@ -67,25 +83,43 @@ const toPerson = (p: PersonDto): FamilyPerson => ({
   memberId: p.memberId == null ? undefined : String(p.memberId),
   fullName: p.fullName,
   nickname: p.nickname,
+  gender: p.gender,
+  birthDateSolar: p.birthDateSolar,
   isDeceased: p.deceased,
+  deathDateSolar: p.deathDateSolar,
   deathLunar:
     p.deathLunarDay != null && p.deathLunarMonth != null ? { day: p.deathLunarDay, month: p.deathLunarMonth } : undefined,
+  deathLunarLeap: p.deathLunarLeap,
   nextAnniversary: p.nextAnniversary,
+  fatherId: p.fatherId == null ? undefined : String(p.fatherId),
+  motherId: p.motherId == null ? undefined : String(p.motherId),
+  spouseId: p.spouseId == null ? undefined : String(p.spouseId),
+  generation: p.generation,
 });
 
 export interface FamilyInput {
   name: string;
   description?: string;
   memberCanCreateEvents: boolean;
+  seedSample?: boolean;
 }
 
 export interface PersonInput {
   fullName: string;
   nickname?: string;
+  gender?: PersonGender;
+  birthDateSolar?: IsoDate;
   deceased: boolean;
+  deathDateSolar?: IsoDate;
   deathLunarDay?: number;
   deathLunarMonth?: number;
+  deathLunarLeap?: boolean;
+  memberId?: number;
   createAnniversary?: boolean;
+  fatherId?: number;
+  motherId?: number;
+  spouseId?: number;
+  generation?: number;
 }
 
 /**
@@ -185,6 +219,45 @@ export const familyApi = baseApi.injectEndpoints({
       // a person created with createAnniversary also adds an event
       invalidatesTags: (_r, _e, a) => [{ type: 'Persons', id: a.familyId }, 'Events'],
     }),
+    updatePerson: build.mutation<FamilyPerson, PersonInput & { familyId: string; personId: string }>({
+      query: ({ familyId, personId, ...body }) => ({
+        url: `/api/families/${familyId}/persons/${personId}`,
+        method: 'PUT',
+        body,
+      }),
+      transformResponse: toPerson,
+      invalidatesTags: (_r, _e, a) => [{ type: 'Persons', id: a.familyId }, 'Events'],
+    }),
+    deletePerson: build.mutation<void, { familyId: string; personId: string }>({
+      query: ({ familyId, personId }) => ({
+        url: `/api/families/${familyId}/persons/${personId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_r, _e, a) => [{ type: 'Persons', id: a.familyId }, 'Events'],
+    }),
+    syncMembersToTree: build.mutation<FamilyPerson[], string>({
+      query: familyId => ({
+        url: `/api/families/${familyId}/persons/sync-members`,
+        method: 'POST',
+        body: {},
+      }),
+      transformResponse: (list: PersonDto[]) => list.map(toPerson),
+      invalidatesTags: (_r, _e, familyId) => [{ type: 'Persons', id: familyId }],
+    }),
+    seedSampleFamily: build.mutation<FamilyPerson[], string>({
+      query: familyId => ({
+        url: `/api/families/${familyId}/persons/seed-sample`,
+        method: 'POST',
+        body: {},
+      }),
+      transformResponse: (list: PersonDto[]) => list.map(toPerson),
+      invalidatesTags: (_r, _e, familyId) => [
+        { type: 'Persons', id: familyId },
+        { type: 'Members', id: familyId },
+        'Families',
+        'Events',
+      ],
+    }),
   }),
 });
 
@@ -205,4 +278,8 @@ export const {
   useRevokeInvitationMutation,
   useGetPersonsQuery,
   useCreatePersonMutation,
+  useUpdatePersonMutation,
+  useDeletePersonMutation,
+  useSyncMembersToTreeMutation,
+  useSeedSampleFamilyMutation,
 } = familyApi;

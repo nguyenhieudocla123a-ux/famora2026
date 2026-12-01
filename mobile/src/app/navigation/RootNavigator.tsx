@@ -5,8 +5,10 @@ import { useAppSelector } from '../store';
 import { SplashScreen } from '../../features/auth/screens/SplashScreen';
 import { LoginScreen } from '../../features/auth/screens/LoginScreen';
 import { RegisterScreen } from '../../features/auth/screens/RegisterScreen';
+import { ForgotPasswordScreen } from '../../features/auth/screens/ForgotPasswordScreen';
 import { FamilyDetailScreen } from '../../features/family/screens/FamilyDetailScreen';
 import { FamilyMembersScreen } from '../../features/family/screens/FamilyMembersScreen';
+import { FamilyTreeScreen } from '../../features/family/screens/FamilyTreeScreen';
 import { CreateFamilyScreen } from '../../features/family/screens/CreateFamilyScreen';
 import { InviteMemberScreen } from '../../features/family/screens/InviteMemberScreen';
 import { AddPersonScreen } from '../../features/family/screens/AddPersonScreen';
@@ -57,12 +59,14 @@ export function RootNavigator() {
         <Stack.Group screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Register" component={RegisterScreen} />
+          <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
         </Stack.Group>
       ) : (
         <>
           <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
           <Stack.Screen name="FamilyDetail" component={FamilyDetailScreen} options={{ title: 'Gia đình' }} />
           <Stack.Screen name="FamilyMembers" component={FamilyMembersScreen} options={{ title: 'Thành viên' }} />
+          <Stack.Screen name="FamilyTree" component={FamilyTreeScreen} options={{ title: 'Cây gia phả' }} />
           <Stack.Screen name="CreateFamily" component={CreateFamilyScreen} options={{ title: 'Tạo gia đình' }} />
           <Stack.Screen name="InviteMember" component={InviteMemberScreen} options={{ title: 'Mời người thân' }} />
           <Stack.Screen name="AddPerson" component={AddPersonScreen} options={{ title: 'Thêm người thân' }} />

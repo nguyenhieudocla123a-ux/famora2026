@@ -18,6 +18,7 @@ import com.famora.common.exception.ErrorCode;
 import com.famora.common.security.RateLimiterService;
 import com.famora.common.security.TokenBlacklistService;
 import com.famora.common.security.TokenService;
+import com.famora.user.PhoneNormalizer;
 import com.famora.user.User;
 import com.famora.user.UserRepository;
 import com.famora.user.UserResponse;
@@ -60,11 +61,19 @@ public class AuthService {
         if (users.existsByEmail(email)) {
             throw new BusinessException(ErrorCode.EMAIL_TAKEN);
         }
+        String phone = PhoneNormalizer.normalizeOrNull(req.phone());
+        if (phone != null && users.existsByPhone(phone)) {
+            throw new BusinessException(ErrorCode.PHONE_TAKEN);
+        }
         try {
-            User saved = users.saveAndFlush(new User(email, passwords.encode(req.password()), req.fullName().trim()));
+            User user = new User(email, passwords.encode(req.password()), req.fullName().trim());
+            user.setPhone(phone);
+            User saved = users.saveAndFlush(user);
             return UserResponse.from(saved);
         } catch (DataIntegrityViolationException raced) {
-            // two sign-ups with the same email at the same moment: the unique index decides
+            if (phone != null && users.existsByPhone(phone)) {
+                throw new BusinessException(ErrorCode.PHONE_TAKEN);
+            }
             throw new BusinessException(ErrorCode.EMAIL_TAKEN);
         }
     }

@@ -1,43 +1,208 @@
-import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check } from 'lucide-react-native';
-import { AppText, Button, Card, Screen, SwitchRow, TextField } from '../../../shared/ui';
-import { colors, spacing } from '../../../shared/theme';
+import { Check, GitBranch } from 'lucide-react-native';
+import { AppText, Button, Card, Screen, SelectField, SwitchRow, TextField } from '../../../shared/ui';
+import { fonts, radius, spacing, usePreferences } from '../../../shared/theme';
 import { runAction } from '../../../shared/api/runAction';
+import type { PersonGender } from '../../../shared/types/domain';
+import { parseIso } from '../../../shared/utils/date';
 import type { RootScreenProps } from '../../../app/navigation/types';
 import { PersonForm, personSchema } from '../schemas';
-import { useCreatePersonMutation } from '../api/familyApi';
+import {
+  useCreatePersonMutation,
+  useGetMembersQuery,
+  useGetPersonsQuery,
+  useUpdatePersonMutation,
+} from '../api/familyApi';
+
+const GENDER_OPTIONS: Array<{ value: PersonGender; label: string }> = [
+  { value: 'MALE', label: 'Nam' },
+  { value: 'FEMALE', label: 'Nữ' },
+  { value: 'OTHER', label: 'Khác' },
+];
 
 /**
- * Adds a relative who has no account: a grandparent who passed away (with the lunar day of death, so the
- * family is reminded of the giỗ every year) or a small child.
+ * Create or edit a relative profile in the family tree:
+ * supports gender, solar birth date, genealogical relations (father, mother, spouse),
+ * optional link to an active family member account, and lunar death anniversary.
  */
 export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerson'>) {
-  const { familyId } = route.params;
+  const { palette } = usePreferences();
+  const {
+    familyId,
+    personId,
+    presetFatherId,
+    presetMotherId,
+    presetSpouseId,
+    presetGender,
+    childIdToLinkParent,
+  } = route.params;
+
+  const isEdit = Boolean(personId);
+  const { data: persons = [] } = useGetPersonsQuery(familyId);
+  const { data: members = [] } = useGetMembersQuery(familyId);
+  const existing = useMemo(
+    () => (personId ? persons.find(p => p.id === personId) : undefined),
+    [personId, persons],
+  );
+  const childForParent = useMemo(
+    () => (childIdToLinkParent ? persons.find(p => p.id === childIdToLinkParent) : undefined),
+    [childIdToLinkParent, persons],
+  );
+
   const [createPerson] = useCreatePersonMutation();
+  const [updatePerson] = useUpdatePersonMutation();
   const [saving, setSaving] = useState(false);
-  const { control, handleSubmit, formState, watch } = useForm<PersonForm>({
+  const hydratedIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    navigation.setOptions({ title: isEdit ? 'Sửa người thân' : 'Thêm người thân' });
+  }, [isEdit, navigation]);
+
+  const { control, handleSubmit, formState, watch, reset } = useForm<PersonForm>({
     resolver: zodResolver(personSchema),
-    defaultValues: { fullName: '', nickname: '', deceased: false, deathLunarDay: '', deathLunarMonth: '', createAnniversary: true },
+    defaultValues: {
+      fullName: '',
+      nickname: '',
+      gender: presetGender ?? '',
+      birthDay: '',
+      birthMonth: '',
+      birthYear: '',
+      fatherId: presetFatherId ?? '',
+      motherId: presetMotherId ?? '',
+      spouseId: presetSpouseId ?? '',
+      memberId: '',
+      deceased: false,
+      deathLunarDay: '',
+      deathLunarMonth: '',
+      createAnniversary: true,
+    },
   });
+
+  useEffect(() => {
+    if (existing && hydratedIdRef.current !== existing.id) {
+      hydratedIdRef.current = existing.id;
+      const b = existing.birthDateSolar ? parseIso(existing.birthDateSolar) : null;
+      reset({
+        fullName: existing.fullName,
+        nickname: existing.nickname ?? '',
+        gender: existing.gender ?? '',
+        birthDay: b ? String(b.d) : '',
+        birthMonth: b ? String(b.m) : '',
+        birthYear: b ? String(b.y) : '',
+        fatherId: existing.fatherId ?? '',
+        motherId: existing.motherId ?? '',
+        spouseId: existing.spouseId ?? '',
+        memberId: existing.memberId ?? '',
+        deceased: existing.isDeceased,
+        deathLunarDay: existing.deathLunar ? String(existing.deathLunar.day) : '',
+        deathLunarMonth: existing.deathLunar ? String(existing.deathLunar.month) : '',
+        createAnniversary: false,
+      });
+    }
+  }, [existing, reset]);
+
   const deceased = watch('deceased');
+
+  const otherPersons = useMemo(
+    () => persons.filter(p => p.id !== personId && p.id !== childIdToLinkParent),
+    [persons, personId, childIdToLinkParent],
+  );
+
+  const relativeOptions = useMemo(
+    () => [
+      { value: '', label: '— Không chọn —' },
+      ...otherPersons.map(p => ({
+        value: p.id,
+        label: p.nickname ? `${p.nickname} (${p.fullName})` : p.fullName,
+      })),
+    ],
+    [otherPersons],
+  );
+
+  const memberOptions = useMemo(() => {
+    const takenByOthers = new Set(
+      persons
+        .filter(p => p.id !== personId && p.memberId)
+        .map(p => p.memberId as string),
+    );
+    const available = members.filter(m => !takenByOthers.has(m.id));
+    return [
+      { value: '', label: '— Chưa liên kết tài khoản —' },
+      ...available.map(m => ({
+        value: m.id,
+        label: m.nickname ? `${m.nickname} (${m.fullName})` : m.fullName,
+      })),
+    ];
+  }, [members, persons, personId]);
 
   const onSubmit = handleSubmit(async v => {
     setSaving(true);
     const hasLunar = v.deceased && v.deathLunarDay !== '' && v.deathLunarMonth !== '';
-    const saved = await runAction(() =>
-      createPerson({
-        familyId,
-        fullName: v.fullName.trim(),
-        nickname: v.nickname.trim() || undefined,
-        deceased: v.deceased,
-        deathLunarDay: hasLunar ? Number(v.deathLunarDay) : undefined,
-        deathLunarMonth: hasLunar ? Number(v.deathLunarMonth) : undefined,
-        createAnniversary: hasLunar && v.createAnniversary,
-      }).unwrap(),
-    );
+    const hasBirth = Boolean(v.birthDay && v.birthMonth && v.birthYear);
+    const birthDateSolar = hasBirth
+      ? `${v.birthYear}-${String(v.birthMonth).padStart(2, '0')}-${String(v.birthDay).padStart(2, '0')}`
+      : undefined;
+
+    const payload = {
+      familyId,
+      fullName: v.fullName.trim(),
+      nickname: v.nickname.trim() || undefined,
+      gender: (v.gender || undefined) as PersonGender | undefined,
+      birthDateSolar,
+      deceased: v.deceased,
+      deathLunarDay: hasLunar ? Number(v.deathLunarDay) : undefined,
+      deathLunarMonth: hasLunar ? Number(v.deathLunarMonth) : undefined,
+      deathLunarLeap: existing?.deathLunarLeap ?? false,
+      memberId: v.memberId ? Number(v.memberId) : undefined,
+      fatherId: v.fatherId ? Number(v.fatherId) : undefined,
+      motherId: v.motherId ? Number(v.motherId) : undefined,
+      spouseId: v.spouseId ? Number(v.spouseId) : undefined,
+      generation: existing?.generation,
+      createAnniversary: !isEdit && hasLunar && v.createAnniversary,
+    };
+
+    const saved = await runAction(async () => {
+      if (isEdit && personId) {
+        return updatePerson({ ...payload, personId }).unwrap();
+      }
+      const created = await createPerson(payload).unwrap();
+      if (childForParent) {
+        const asMother =
+          created.gender === 'FEMALE' ||
+          (!created.gender && Boolean(childForParent.fatherId) && !childForParent.motherId);
+        await updatePerson({
+          familyId,
+          personId: childForParent.id,
+          fullName: childForParent.fullName,
+          nickname: childForParent.nickname,
+          gender: childForParent.gender,
+          birthDateSolar: childForParent.birthDateSolar,
+          deceased: childForParent.isDeceased,
+          deathDateSolar: childForParent.deathDateSolar,
+          deathLunarDay: childForParent.deathLunar?.day,
+          deathLunarMonth: childForParent.deathLunar?.month,
+          deathLunarLeap: childForParent.deathLunarLeap,
+          memberId: childForParent.memberId ? Number(childForParent.memberId) : undefined,
+          spouseId: childForParent.spouseId ? Number(childForParent.spouseId) : undefined,
+          generation: childForParent.generation,
+          fatherId: asMother
+            ? childForParent.fatherId
+              ? Number(childForParent.fatherId)
+              : undefined
+            : Number(created.id),
+          motherId: asMother
+            ? Number(created.id)
+            : childForParent.motherId
+              ? Number(childForParent.motherId)
+              : undefined,
+        }).unwrap();
+      }
+      return created;
+    });
+
     setSaving(false);
     if (saved) {
       navigation.goBack();
@@ -49,10 +214,31 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
       footer={
         <View style={styles.footer}>
           <Button label="Hủy" variant="secondary" onPress={() => navigation.goBack()} />
-          <Button label="Lưu" icon={Check} onPress={onSubmit} loading={saving} style={styles.flex} />
+          <Button
+            label={isEdit ? 'Lưu thay đổi' : 'Lưu'}
+            icon={Check}
+            onPress={onSubmit}
+            loading={saving}
+            style={styles.flex}
+          />
         </View>
       }
     >
+      {childForParent && (
+        <View
+          style={[
+            styles.contextBanner,
+            { backgroundColor: palette.primarySoft, borderColor: palette.border },
+          ]}
+        >
+          <GitBranch size={16} color={palette.primary} />
+          <AppText variant="caption" color={palette.primary} style={styles.flex}>
+            Đang thêm bậc sinh thành (Cha / Mẹ) cho{' '}
+            {childForParent.nickname ?? childForParent.fullName}
+          </AppText>
+        </View>
+      )}
+
       <Controller
         control={control}
         name="fullName"
@@ -74,7 +260,7 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
         render={({ field }) => (
           <TextField
             label="Cả nhà gọi là"
-            placeholder="Bà nội"
+            placeholder="Ông nội, Bà nội, Cô Út, Bé An..."
             hint="Không bắt buộc"
             value={field.value}
             onChangeText={field.onChange}
@@ -83,18 +269,182 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
           />
         )}
       />
+
+      <View style={styles.fieldGroup}>
+        <AppText variant="label">Giới tính</AppText>
+        <Controller
+          control={control}
+          name="gender"
+          render={({ field }) => (
+            <View style={styles.genderRow}>
+              {GENDER_OPTIONS.map(opt => {
+                const selected = field.value === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => field.onChange(selected ? '' : opt.value)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={[
+                      styles.genderChip,
+                      {
+                        backgroundColor: selected ? palette.primary : palette.surface,
+                        borderColor: selected ? palette.primary : palette.borderStrong,
+                      },
+                    ]}
+                  >
+                    <AppText
+                      style={[
+                        styles.genderChipText,
+                        { color: selected ? palette.textOnPrimary : palette.text },
+                      ]}
+                    >
+                      {opt.label}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        />
+      </View>
+
+      <Card style={styles.groupCard}>
+        <AppText variant="label">Ngày sinh dương lịch (không bắt buộc)</AppText>
+        <View style={styles.row}>
+          <Controller
+            control={control}
+            name="birthDay"
+            render={({ field }) => (
+              <View style={styles.flex}>
+                <TextField
+                  label="Ngày"
+                  placeholder="15"
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  value={field.value ?? ''}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  error={formState.errors.birthDay?.message}
+                />
+              </View>
+            )}
+          />
+          <Controller
+            control={control}
+            name="birthMonth"
+            render={({ field }) => (
+              <View style={styles.flex}>
+                <TextField
+                  label="Tháng"
+                  placeholder="05"
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  value={field.value ?? ''}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  error={formState.errors.birthMonth?.message}
+                />
+              </View>
+            )}
+          />
+          <Controller
+            control={control}
+            name="birthYear"
+            render={({ field }) => (
+              <View style={styles.yearCol}>
+                <TextField
+                  label="Năm"
+                  placeholder="1965"
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  value={field.value ?? ''}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  error={formState.errors.birthYear?.message}
+                />
+              </View>
+            )}
+          />
+        </View>
+      </Card>
+
+      <Card style={styles.groupCard}>
+        <AppText variant="bodyStrong">Quan hệ trong cây gia phả</AppText>
+        <AppText variant="caption" color={palette.textSecondary}>
+          Chọn Cha, Mẹ hoặc Vợ/Chồng để tự động nối nhánh trên sơ đồ gia phả.
+        </AppText>
+        <Controller
+          control={control}
+          name="fatherId"
+          render={({ field }) => (
+            <SelectField
+              label="Cha"
+              value={field.value ?? ''}
+              options={relativeOptions}
+              onChange={field.onChange}
+              placeholder="Chọn người cha"
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="motherId"
+          render={({ field }) => (
+            <SelectField
+              label="Mẹ"
+              value={field.value ?? ''}
+              options={relativeOptions}
+              onChange={field.onChange}
+              placeholder="Chọn người mẹ"
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="spouseId"
+          render={({ field }) => (
+            <SelectField
+              label="Vợ / Chồng"
+              value={field.value ?? ''}
+              options={relativeOptions}
+              onChange={field.onChange}
+              placeholder="Chọn vợ hoặc chồng"
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="memberId"
+          render={({ field }) => (
+            <SelectField
+              label="Liên kết thành viên dùng ứng dụng"
+              value={field.value ?? ''}
+              options={memberOptions}
+              onChange={field.onChange}
+              placeholder="Chưa liên kết"
+            />
+          )}
+        />
+      </Card>
+
       <Card>
         <Controller
           control={control}
           name="deceased"
           render={({ field }) => (
-            <SwitchRow label="Đã khuất" description="Để lưu ngày mất và nhắc ngày giỗ." value={field.value} onChange={field.onChange} />
+            <SwitchRow
+              label="Đã khuất"
+              description="Để lưu ngày mất và nhắc ngày giỗ."
+              value={field.value}
+              onChange={field.onChange}
+            />
           )}
         />
       </Card>
 
       {deceased && (
-        <Card style={styles.death}>
+        <Card style={styles.groupCard}>
           <AppText variant="label">Ngày mất (âm lịch)</AppText>
           <View style={styles.row}>
             <Controller
@@ -134,21 +484,23 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
               )}
             />
           </View>
-          <AppText variant="caption" color={colors.textSecondary}>
+          <AppText variant="caption" color={palette.textSecondary}>
             Năm nào tháng đó chỉ có 29 ngày thì giỗ ngày 30 sẽ được tính vào ngày 29.
           </AppText>
-          <Controller
-            control={control}
-            name="createAnniversary"
-            render={({ field }) => (
-              <SwitchRow
-                label="Thêm ngày giỗ vào lịch"
-                description="Tạo sự kiện giỗ hằng năm theo âm lịch và nhắc cả nhà."
-                value={field.value}
-                onChange={field.onChange}
-              />
-            )}
-          />
+          {!isEdit && (
+            <Controller
+              control={control}
+              name="createAnniversary"
+              render={({ field }) => (
+                <SwitchRow
+                  label="Thêm ngày giỗ vào lịch"
+                  description="Tạo sự kiện giỗ hằng năm theo âm lịch và nhắc cả nhà."
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+          )}
         </Card>
       )}
     </Screen>
@@ -158,6 +510,30 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
 const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: spacing.md },
   flex: { flex: 1 },
-  row: { flexDirection: 'row', gap: spacing.md },
-  death: { gap: spacing.md },
+  yearCol: { flex: 1.3 },
+  row: { flexDirection: 'row', gap: spacing.sm },
+  fieldGroup: { gap: spacing.xs + 2 },
+  genderRow: { flexDirection: 'row', gap: spacing.sm },
+  genderChip: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  genderChipText: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 14,
+  },
+  groupCard: { gap: spacing.md },
+  contextBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
 });

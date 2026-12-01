@@ -21,6 +21,7 @@ import com.famora.family.dto.FamilyRequests;
 import com.famora.family.dto.FamilySummary;
 import com.famora.family.dto.InvitationResponse;
 import com.famora.family.dto.MemberResponse;
+import com.famora.person.FamilySampleSeeder;
 
 import jakarta.validation.Valid;
 
@@ -31,11 +32,14 @@ public class FamilyController {
     private final FamilyService families;
     private final MemberService members;
     private final InvitationService invitations;
+    private final FamilySampleSeeder sampleSeeder;
 
-    public FamilyController(FamilyService families, MemberService members, InvitationService invitations) {
+    public FamilyController(FamilyService families, MemberService members, InvitationService invitations,
+            FamilySampleSeeder sampleSeeder) {
         this.families = families;
         this.members = members;
         this.invitations = invitations;
+        this.sampleSeeder = sampleSeeder;
     }
 
     // ---- families
@@ -43,7 +47,13 @@ public class FamilyController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public FamilySummary create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody FamilyRequests.CreateFamily req) {
-        return families.create(CurrentUser.id(jwt), req);
+        long userId = CurrentUser.id(jwt);
+        FamilySummary created = families.create(userId, req);
+        if (Boolean.TRUE.equals(req.seedSample())) {
+            sampleSeeder.seedFamily(created.id(), userId);
+            return families.get(created.id(), userId);
+        }
+        return created;
     }
 
     @GetMapping

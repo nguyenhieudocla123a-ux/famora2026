@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { iconSize, spacing, touch, usePreferences } from '../theme';
+import { playSound } from '../sound/soundEngine';
 import { AppText } from './AppText';
 
 interface ListRowProps {
@@ -49,7 +50,10 @@ export function ListRow({
   }
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        playSound('tap', 0.72);
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}

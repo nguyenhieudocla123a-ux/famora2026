@@ -1,8 +1,8 @@
 import React from 'react';
 import { ActionSheetIOS, Alert, Platform, StyleSheet, View } from 'react-native';
-import { Flame, MoreVertical, UserPlus } from 'lucide-react-native';
+import { ChevronRight, Flame, GitBranch, MoreVertical, UserPlus } from 'lucide-react-native';
 import { AppText, Avatar, Button, Card, Divider, ErrorState, IconButton, ListRow, LoadingState, RoleBadge, Screen, SectionHeader } from '../../../shared/ui';
-import { eventTypeStyles, spacing, usePreferences } from '../../../shared/theme';
+import { eventTypeStyles, radius, spacing, usePreferences } from '../../../shared/theme';
 import { FamilyMember } from '../../../shared/types/domain';
 import { formatDate, formatDayMonth } from '../../../shared/utils/date';
 import { runAction } from '../../../shared/api/runAction';
@@ -105,6 +105,23 @@ export function FamilyMembersScreen({ route, navigation }: RootScreenProps<'Fami
 
   return (
     <Screen>
+      <Card
+        onPress={() => navigation.navigate('FamilyTree', { familyId })}
+        style={styles.treeBanner}
+        accessibilityLabel="Mở sơ đồ Cây gia phả"
+      >
+        <View style={[styles.treeIconBox, { backgroundColor: palette.goldSoft }]}>
+          <GitBranch size={20} color={palette.goldText} />
+        </View>
+        <View style={styles.treeTextCol}>
+          <AppText variant="bodyStrong">Sơ đồ Cây gia phả</AppText>
+          <AppText variant="caption" color={palette.textSecondary}>
+            {`${persons.data.length} hồ sơ người thân · Chạm để xem nhánh các đời`}
+          </AppText>
+        </View>
+        <ChevronRight size={18} color={palette.primary} />
+      </Card>
+
       <View style={styles.section}>
         <SectionHeader title={`Thành viên (${members.data.length})`} />
         <Card style={styles.listCard}>
@@ -163,6 +180,11 @@ export function FamilyMembersScreen({ route, navigation }: RootScreenProps<'Fami
                     .filter(Boolean)
                     .join(' · ')}
                   leading={<Avatar name={p.fullName} nickname={p.nickname} />}
+                  onPress={
+                    can.managePersons(myRole)
+                      ? () => navigation.navigate('AddPerson', { familyId, personId: p.id })
+                      : undefined
+                  }
                 />
               </View>
             ))
@@ -177,7 +199,16 @@ export function FamilyMembersScreen({ route, navigation }: RootScreenProps<'Fami
             {relatives.map((p, i) => (
               <View key={p.id}>
                 {i > 0 && <Divider />}
-                <ListRow title={p.nickname ?? p.fullName} subtitle={p.fullName} leading={<Avatar name={p.fullName} nickname={p.nickname} />} />
+                <ListRow
+                  title={p.nickname ?? p.fullName}
+                  subtitle={p.fullName}
+                  leading={<Avatar name={p.fullName} nickname={p.nickname} />}
+                  onPress={
+                    can.managePersons(myRole)
+                      ? () => navigation.navigate('AddPerson', { familyId, personId: p.id })
+                      : undefined
+                  }
+                />
               </View>
             ))}
           </Card>
@@ -195,6 +226,19 @@ export function FamilyMembersScreen({ route, navigation }: RootScreenProps<'Fami
 }
 
 const styles = StyleSheet.create({
+  treeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  treeIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  treeTextCol: { flex: 1, gap: 2 },
   section: { gap: spacing.sm },
   listCard: { paddingVertical: spacing.xs },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
