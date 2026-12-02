@@ -23,7 +23,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Calls the Gemini API (generateContent) over HTTPS. The key travels only in the x-goog-api-key header, from
+ * Calls the Gemini API (generateContent) over HTTPS. A busy model (HTTP 503, 500 or 429: "high demand") hands
+ * over to the fallback model at once (or, with none, is tried once more after a pause), so a passing spike
+ * rarely reaches the person. The key travels only in the x-goog-api-key header, from
  * this server to Google; it is never logged and never reaches the app. Answers are requested as JSON matching
  * a schema, so the server can check them before anyone sees them.
  */
@@ -60,21 +62,35 @@ public class HttpGeminiClient implements GeminiClient {
                 "responseSchema", schema,
                 "temperature", 0.4));
 
-        String model = URLEncoder.encode(props.model(), StandardCharsets.UTF_8);
-        HttpRequest req = HttpRequest.newBuilder(URI.create(BASE + model + ":generateContent"))
-                .timeout(props.timeout() == null ? Duration.ofSeconds(30) : props.timeout())
-                .header("Content-Type", "application/json")
-                .header("x-goog-api-key", props.apiKey())
-                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8))
-                .build();
+        String payload = json.writeValueAsString(body);
+        // a busy main model goes straight to the fallback; with no fallback, the main model gets a second try
+        boolean hasFallback = props.fallbackModel() != null && !props.fallbackModel().isBlank()
+                && !props.fallbackModel().equals(props.model());
+        List<String> attempts = List.of(props.model(), hasFallback ? props.fallbackModel() : props.model());
         try {
-            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (res.statusCode() != 200) {
+            for (int i = 0; i < attempts.size(); i++) {
+                HttpResponse<String> res;
+                try {
+                    res = send(attempts.get(i), payload);
+                } catch (java.net.http.HttpTimeoutException slow) {
+                    // a model too slow to answer is as good as busy: hand over to the next one
+                    log.warn("Gemini ({}) took too long to answer", attempts.get(i));
+                    if (i == attempts.size() - 1) {
+                        break;
+                    }
+                    continue;
+                }
+                if (res.statusCode() == 200) {
+                    return parse(res.body());
+                }
                 // the body names the problem (bad key, unknown model, quota); never contains the key itself
-                log.warn("Gemini answered HTTP {}: {}", res.statusCode(), abbreviate(res.body()));
-                throw new BusinessException(ErrorCode.AI_UNAVAILABLE);
+                log.warn("Gemini ({}) answered HTTP {}: {}", attempts.get(i), res.statusCode(), abbreviate(res.body()));
+                if (!busy(res.statusCode()) || i == attempts.size() - 1) {
+                    break;
+                }
+                Thread.sleep(hasFallback ? 200 : 1200);
             }
-            return parse(res.body());
+            throw new BusinessException(ErrorCode.AI_UNAVAILABLE);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new BusinessException(ErrorCode.AI_UNAVAILABLE);
@@ -82,6 +98,22 @@ public class HttpGeminiClient implements GeminiClient {
             log.warn("Gemini could not be reached: {}", e.getMessage());
             throw new BusinessException(ErrorCode.AI_UNAVAILABLE);
         }
+    }
+
+    private HttpResponse<String> send(String model, String payload) throws java.io.IOException, InterruptedException {
+        HttpRequest req = HttpRequest.newBuilder(
+                URI.create(BASE + URLEncoder.encode(model, StandardCharsets.UTF_8) + ":generateContent"))
+                .timeout(props.timeout() == null ? Duration.ofSeconds(30) : props.timeout())
+                .header("Content-Type", "application/json")
+                .header("x-goog-api-key", props.apiKey())
+                .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                .build();
+        return http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    }
+
+    /** Overloaded or briefly failing: worth another try. Bad key, bad request: not. */
+    static boolean busy(int status) {
+        return status == 503 || status == 500 || status == 429;
     }
 
     /** candidates[0].content.parts[0].text holds the JSON answer; anything else is "no usable answer". */
@@ -107,6 +139,7 @@ public class HttpGeminiClient implements GeminiClient {
     }
 
     private static String abbreviate(String s) {
-        return s == null ? "" : s.length() > 300 ? s.substring(0, 300) + "…" : s;
+        String one = s == null ? "" : s.replaceAll("\\s+", " ");
+        return one.length() > 300 ? one.substring(0, 300) + "…" : one;
     }
 }

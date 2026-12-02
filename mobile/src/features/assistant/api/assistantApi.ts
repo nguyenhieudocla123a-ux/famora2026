@@ -50,6 +50,9 @@ export interface KinshipAnswer {
   explanation?: string;
 }
 
+/** The assistant may need a while (a busy model, then the fallback one): wait longer than for other calls. */
+export const ASSISTANT_TIMEOUT_MS = 45_000;
+
 /** The server keeps the last 12 messages of a conversation in mind; older ones are not sent. */
 export const MAX_HISTORY = 12;
 
@@ -84,13 +87,21 @@ export const assistantApi = baseApi.injectEndpoints({
         url: `/api/families/${familyId}/assistant/chat`,
         method: 'POST',
         body: { messages: messages.slice(-MAX_HISTORY) },
+        timeout: ASSISTANT_TIMEOUT_MS,
       }),
     }),
     getRitualGuide: build.mutation<RitualGuide, { familyId: string; eventId: string }>({
-      query: ({ familyId, eventId }) => ({ url: `/api/families/${familyId}/events/${eventId}/ritual-guide`, method: 'POST' }),
+      query: ({ familyId, eventId }) => ({
+        url: `/api/families/${familyId}/events/${eventId}/ritual-guide`,
+        method: 'POST',
+        timeout: ASSISTANT_TIMEOUT_MS,
+      }),
     }),
     getKinship: build.query<KinshipAnswer, { familyId: string; fromId: string; toId: string }>({
-      query: ({ familyId, fromId, toId }) => `/api/families/${familyId}/persons/${fromId}/kinship/${toId}`,
+      query: ({ familyId, fromId, toId }) => ({
+        url: `/api/families/${familyId}/persons/${fromId}/kinship/${toId}`,
+        timeout: ASSISTANT_TIMEOUT_MS,
+      }),
       transformResponse: (k: KinshipAnswer & { fromId: number; toId: number }) => ({
         ...k,
         fromId: String(k.fromId),

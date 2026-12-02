@@ -96,6 +96,9 @@ public class AssistantService {
                   Ngày dương: calendarType SOLAR và solarDate dạng YYYY-MM-DD. Ngày âm: calendarType LUNAR với lunarDay,
                   lunarMonth (và lunarYear nếu chỉ diễn ra một lần). Sinh nhật, giỗ, kỷ niệm: recurrence YEARLY; việc một
                   lần: NONE. Giờ dạng HH:mm. Chưa chắc ngày hay việc gì thì hỏi lại và không điền eventDraft.
+                - Trước khi soạn eventDraft, xem danh sách "Tất cả sự kiện đã có trong lịch". Nếu đã có sự kiện giống
+                  (cùng người, cùng dịp, ví dụ đã có "Sinh nhật Mẹ"), báo cho người hỏi biết và KHÔNG điền eventDraft,
+                  trừ khi họ nói rõ vẫn muốn thêm một sự kiện nữa.
                 - Câu hỏi xưng hô: suy ra từ quan hệ bố, mẹ, vợ chồng trong cây gia phả; thiếu thông tin thì nói rõ.
                 - Không đưa lời khuyên y tế, pháp lý hay tài chính cụ thể.
 
@@ -205,6 +208,8 @@ public class AssistantService {
                 - prayer: bài văn khấn đầy đủ (Nam mô A Di Đà Phật..., kính lạy chư vị..., tín chủ con là..., hôm nay
                   ngày... âm lịch..., kính mời hương linh...). Dùng đúng tên, vai vế và ngày âm lịch đã cho. Thông tin còn
                   thiếu (ví dụ địa chỉ nhà) để trong ngoặc vuông như [địa chỉ nhà] để gia đình tự điền.
+                  Gọi người đã mất đúng vai và giới tính: cha là hiển khảo, mẹ là hiển tỷ, ông là hiển tổ khảo, bà là
+                  hiển tổ tỷ (nam: khảo, nữ: tỷ); kèm năm âm lịch bằng can chi của ngày giỗ đã cho.
                 - offerings: 6 đến 10 món cho mâm cúng, mỗi món một dòng ngắn.
                 - steps: 4 đến 6 bước sửa soạn và làm lễ, mỗi bước một câu.
                 - notes: một hai câu nhắc rằng đây là bài tham khảo, mỗi vùng và mỗi nhà có thể khác.

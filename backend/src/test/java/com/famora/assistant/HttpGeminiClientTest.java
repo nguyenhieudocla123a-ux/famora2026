@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 class HttpGeminiClientTest {
 
     final HttpGeminiClient client = new HttpGeminiClient(
-            new GeminiProperties("k", "gemini-test", Duration.ofSeconds(5), 40), JsonMapper.builder().build());
+            new GeminiProperties("k", "gemini-test", "", Duration.ofSeconds(5), 40), JsonMapper.builder().build());
 
     @Test
     @DisplayName("Câu trả lời JSON nằm trong candidates[0].content.parts[0].text")
@@ -44,9 +44,18 @@ class HttpGeminiClientTest {
     }
 
     @Test
+    @DisplayName("Quá tải (503, 500, 429) thì thử lại; sai key hay yêu cầu sai (400, 403) thì không")
+    void whichErrorsAreRetried() {
+        assertThat(HttpGeminiClient.busy(503)).isTrue();
+        assertThat(HttpGeminiClient.busy(429)).isTrue();
+        assertThat(HttpGeminiClient.busy(400)).isFalse();
+        assertThat(HttpGeminiClient.busy(403)).isFalse();
+    }
+
+    @Test
     @DisplayName("Chưa có GEMINI_API_KEY: không gọi mạng, báo AI_UNAVAILABLE")
     void noKeyNoCall() {
-        HttpGeminiClient off = new HttpGeminiClient(new GeminiProperties("", "m", null, null),
+        HttpGeminiClient off = new HttpGeminiClient(new GeminiProperties("", "m", null, null, null),
                 JsonMapper.builder().build());
         assertThatThrownBy(() -> off.generateJson("x", List.of(), Map.of()))
                 .isInstanceOfSatisfying(BusinessException.class,

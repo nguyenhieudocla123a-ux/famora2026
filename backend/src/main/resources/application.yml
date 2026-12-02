@@ -48,7 +48,9 @@ famora:
   gemini:
     api-key: ${GEMINI_API_KEY:} # blank: the assistant answers "not enabled"; never sent to the app
     model: ${GEMINI_MODEL:gemini-3.8-flash}
-    timeout: 30s
+    # used when the main model is overloaded (HTTP 503/500/429 from Google); blank = no fallback
+    fallback-model: ${GEMINI_FALLBACK_MODEL:gemini-3.5-flash-lite}
+    timeout: 20s # per model: main + fallback stay under the app's 45 s wait
     # each person may ask this many times per hour (chat, prayer texts, kinship lookups together)
     requests-per-hour: ${GEMINI_REQUESTS_PER_HOUR:40}
 

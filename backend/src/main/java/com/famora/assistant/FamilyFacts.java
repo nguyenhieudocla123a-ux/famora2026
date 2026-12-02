@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.famora.calendar.event.EventDtos.OccurrenceResponse;
 import com.famora.calendar.event.EventService;
+import com.famora.calendar.event.EventSnapshot;
+import com.famora.calendar.occurrence.OccurrenceCalculator;
 import com.famora.calendar.lunar.LunarCalendar;
 import com.famora.calendar.lunar.LunarDate;
 import com.famora.common.config.ClockConfig;
@@ -34,6 +37,8 @@ import com.famora.user.UserRepository;
 public class FamilyFacts {
 
     static final int UPCOMING_DAYS = 60;
+    /** Every event of the family is listed once (its next date), so the assistant never drafts a duplicate. */
+    static final int ALL_EVENTS_LIMIT = 120;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final FamilyAccessService access;
@@ -55,7 +60,7 @@ public class FamilyFacts {
 
     /** Everything about one family that the assistant may use, as seen by {@code userId}. */
     public record Snapshot(String familyName, LocalDate today, String askerName, Long askerPersonId,
-            List<PersonResponse> people, List<OccurrenceResponse> upcoming) {
+            List<PersonResponse> people, List<OccurrenceResponse> upcoming, List<KnownEvent> allEvents) {
 
         public Optional<PersonResponse> person(long id) {
             return people.stream().filter(p -> p.id() == id).findFirst();
@@ -74,14 +79,30 @@ public class FamilyFacts {
         String familyName = families.get(familyId, userId).name();
         List<PersonResponse> people = persons.list(familyId, userId);
         List<OccurrenceResponse> upcoming = events.upcoming(familyId, userId, UPCOMING_DAYS);
+        LocalDate today = LocalDate.now(clock.withZone(ClockConfig.VIETNAM));
+        List<KnownEvent> all = events.liveSnapshots(familyId).stream()
+                .map(e -> known(e, today))
+                .sorted(Comparator.comparing(KnownEvent::next, Comparator.nullsLast(Comparator.naturalOrder())))
+                .limit(ALL_EVENTS_LIMIT)
+                .toList();
         String askerName = users.findById(userId).map(u -> u.getFullName()).orElse("Thành viên");
         Long memberId = access.activeMembers(familyId).stream().filter(m -> m.userId() == userId).findFirst()
                 .map(MemberResponse::id).orElse(null);
         Long askerPersonId = memberId == null ? null
                 : people.stream().filter(p -> memberId.equals(p.memberId())).findFirst().map(PersonResponse::id)
                         .orElse(null);
-        return new Snapshot(familyName, LocalDate.now(clock.withZone(ClockConfig.VIETNAM)), askerName, askerPersonId,
-                people, upcoming);
+        return new Snapshot(familyName, today, askerName, askerPersonId, people, upcoming, all);
+    }
+
+    /** An event already in the family calendar, with its next date (none if it is over). */
+    public record KnownEvent(String title, String type, boolean yearly, LocalDate next) {
+    }
+
+    private static KnownEvent known(EventSnapshot e, LocalDate today) {
+        LocalDate next = OccurrenceCalculator.expand(e.rule(), today, today.plusDays(400)).stream()
+                .map(OccurrenceCalculator.Occurrence::date).findFirst().orElse(null);
+        return new KnownEvent(e.title(), e.type().name(),
+                e.rule().recurrence() == com.famora.calendar.event.EventEnums.Recurrence.YEARLY, next);
     }
 
     /** The facts as text, one line per person and per event; ids (P12) let answers point at people. */
@@ -141,6 +162,14 @@ public class FamilyFacts {
                 sb.append(" (lần thứ ").append(o.anniversary()).append(')');
             }
             sb.append('\n');
+        }
+        sb.append("\nTất cả sự kiện đã có trong lịch (lần diễn ra tới):\n");
+        if (s.allEvents().isEmpty()) {
+            sb.append("(chưa có)\n");
+        }
+        for (KnownEvent k : s.allEvents()) {
+            sb.append("- ").append(k.title()).append(" [").append(typeName(k.type())).append(k.yearly() ? ", hằng năm" : "")
+                    .append("]: ").append(k.next() == null ? "đã qua" : day(k.next())).append('\n');
         }
         return sb.toString();
     }

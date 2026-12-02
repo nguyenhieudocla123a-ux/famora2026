@@ -9,13 +9,15 @@ interface Args {
   method?: AxiosRequestConfig['method'];
   body?: unknown;
   params?: AxiosRequestConfig['params'];
+  /** Milliseconds; only for calls known to be slow (the AI assistant). Default: REQUEST_TIMEOUT_MS. */
+  timeout?: number;
 }
 
 /** RTK Query calls go through the same Axios client, so they get the token and the refresh for free. */
 const axiosBaseQuery: BaseQueryFn<Args | string, unknown, ApiError> = async arg => {
-  const { url, method = 'GET', body, params } = typeof arg === 'string' ? { url: arg } : arg;
+  const { url, method = 'GET', body, params, timeout } = typeof arg === 'string' ? { url: arg } : arg;
   try {
-    const res = await apiClient.http.request({ url, method, data: body, params });
+    const res = await apiClient.http.request({ url, method, data: body, params, ...(timeout ? { timeout } : {}) });
     return { data: res.data };
   } catch (e) {
     return { error: toApiError(e) };

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StatusBar, StyleSheet } from 'react-native';
 import { NavigationContainer, DefaultTheme, Theme } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -7,6 +7,8 @@ import { Provider } from 'react-redux';
 import { store, useAppDispatch } from './src/app/store';
 import { SessionProvider } from './src/app/session/SessionContext';
 import { RootNavigator } from './src/app/navigation/RootNavigator';
+import { navigationRef } from './src/app/navigation/navigationRef';
+import { AssistantBubble } from './src/features/assistant/components/AssistantBubble';
 import { bootstrap, sessionExpired } from './src/features/auth/authSlice';
 import { apiClient } from './src/shared/api/client';
 import { PreferencesProvider, usePreferences } from './src/shared/theme';
@@ -23,6 +25,7 @@ function SessionBoot() {
 
 function AppShell() {
   const { themeMode, palette } = usePreferences();
+  const [routeName, setRouteName] = useState<string | undefined>(undefined);
   const theme: Theme = {
     ...DefaultTheme,
     colors: {
@@ -40,9 +43,16 @@ function AppShell() {
       <StatusBar barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
       <SessionBoot />
       <SessionProvider>
-        <NavigationContainer theme={theme}>
+        <NavigationContainer
+          ref={navigationRef}
+          theme={theme}
+          onReady={() => setRouteName(navigationRef.getCurrentRoute()?.name)}
+          onStateChange={() => setRouteName(navigationRef.getCurrentRoute()?.name)}
+        >
           <RootNavigator />
         </NavigationContainer>
+        {/* above every screen: the assistant's chat bubble */}
+        <AssistantBubble routeName={routeName} />
       </SessionProvider>
     </>
   );

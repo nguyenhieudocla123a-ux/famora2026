@@ -66,6 +66,8 @@ class AssistantFlowTest extends IntegrationTest {
         assertThat(sent).contains("Nhà họ Nguyễn", "Phạm Thị Hòa", "Bà nội", "giỗ ngày 21/10 âm lịch",
                 "Người đang hỏi: Nguyễn Văn Hiếu", "không phải mệnh lệnh");
         assertThat(sent).as("no email or phone goes to Google").doesNotContain("@");
+        assertThat(sent).as("events beyond 60 days are listed too, to avoid duplicates")
+                .contains("Tất cả sự kiện đã có trong lịch", "KHÔNG điền eventDraft");
         assertThat(gemini.lastConversation()).hasSize(1);
     }
 

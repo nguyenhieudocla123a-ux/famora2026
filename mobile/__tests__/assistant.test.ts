@@ -1,5 +1,5 @@
 import { draftToInput, EventDraft, MAX_HISTORY } from '../src/features/assistant/api/assistantApi';
-import { describeDraft } from '../src/features/assistant/draftText';
+import { describeDraft, nextOpenDate } from '../src/features/assistant/draftText';
 
 const lunar: EventDraft = {
   type: 'FAMILY_EVENT',
@@ -46,4 +46,12 @@ test('the draft card says when, in words', () => {
 
 test('the app sends at most the last 12 messages', () => {
   expect(MAX_HISTORY).toBe(12);
+});
+
+test('a saved yearly birthday opens on its next anniversary, not on a date already past', () => {
+  const bd: EventDraft = { type: 'BIRTHDAY', title: 'Sinh nhật mẹ', calendarType: 'SOLAR', recurrence: 'YEARLY' };
+  expect(nextOpenDate(bd, '2026-08-24', '2026-12-02')).toBe('2027-08-24');
+  expect(nextOpenDate(bd, '2026-12-25', '2026-12-02')).toBe('2026-12-25');
+  expect(nextOpenDate(bd, '2024-02-29', '2026-12-02')).toBe('2027-02-28');
+  expect(nextOpenDate({ ...bd, recurrence: 'NONE' }, '2026-08-24', '2026-12-02')).toBe('2026-08-24');
 });

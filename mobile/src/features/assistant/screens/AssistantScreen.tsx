@@ -14,7 +14,8 @@ import {
   useAskAssistantMutation,
   useGetAssistantStatusQuery,
 } from '../api/assistantApi';
-import { describeDraft } from '../draftText';
+import { describeDraft, nextOpenDate } from '../draftText';
+import { todayVn } from '../../../shared/utils/date';
 
 interface Bubble extends ChatMessage {
   id: number;
@@ -80,7 +81,13 @@ export function AssistantScreen({ navigation }: RootScreenProps<'Assistant'>) {
       const created = await createEvent({ familyId, body: draftToInput(b.draft) }).unwrap();
       setBubbles(prev =>
         prev.map(x =>
-          x.id === b.id ? { ...x, savedEventId: created.id, savedDate: created.solarDate ?? b.draft?.solarDate } : x,
+          x.id === b.id && b.draft
+            ? {
+                ...x,
+                savedEventId: created.id,
+                savedDate: nextOpenDate(b.draft, created.solarDate ?? b.draft.solarDate ?? todayVn(), todayVn()),
+              }
+            : x,
         ),
       );
     } catch (e) {
