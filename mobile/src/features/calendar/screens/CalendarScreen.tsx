@@ -521,7 +521,12 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
                             onPress={e => {
                               e.stopPropagation();
                               playSound('tap');
-                              navigation.navigate('CreateEvent', { date: targetDate, title: item.title, type: 'HOLIDAY' });
+                              navigation.navigate('CreateEvent', {
+                                date: targetDate,
+                                title: item.title,
+                                type: 'HOLIDAY',
+                                lockDate: true,
+                              });
                             }}
                             style={[styles.featuredRemindBtn, { borderColor: palette.primary }]}
                           >
@@ -597,6 +602,7 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
                                   date: targetDate,
                                   title: item.title,
                                   type: 'HOLIDAY',
+                                  lockDate: true,
                                 });
                               }}
                               style={[styles.remindMiniBtn, { borderColor: palette.borderStrong }]}

@@ -34,7 +34,16 @@ export type RootStackParamList = {
   InviteMember: { familyId: string };
   EventDetail: { eventId: string; date: IsoDate; familyId?: string };
   /** With eventId: edit that event instead of creating one. */
-  CreateEvent: { date?: IsoDate; eventId?: string; familyId?: string; title?: string; type?: EventType } | undefined;
+  CreateEvent:
+    | {
+        date?: IsoDate;
+        eventId?: string;
+        familyId?: string;
+        title?: string;
+        type?: EventType;
+        lockDate?: boolean;
+      }
+    | undefined;
   RitualDetail: { ritualId: string };
   HolidayDetail: { holidayKey: string; solarDate?: IsoDate; lunarLabel?: string; daysAway?: number };
   Notifications: undefined;

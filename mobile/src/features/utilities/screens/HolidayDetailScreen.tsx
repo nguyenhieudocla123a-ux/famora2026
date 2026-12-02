@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, CalendarDays, Sparkles } from 'lucide-react-native';
+import { ArrowLeft, BellPlus, CalendarDays, ChevronRight, Plus, Sparkles } from 'lucide-react-native';
 import { AppText, Button, Card, EmptyState } from '../../../shared/ui';
+import { PressScale } from '../../../shared/ui/soft/PressScale';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { fonts, radius, spacing, usePreferences } from '../../../shared/theme';
 import { playSound } from '../../../shared/sound/soundEngine';
@@ -21,12 +22,14 @@ export function HolidayDetailScreen({ navigation, route }: RootScreenProps<'Holi
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { holidayKey, solarDate, lunarLabel, daysAway } = route.params;
+  const [yearCount, setYearCount] = useState(5);
   const holiday = useMemo(() => findHolidayInfo(holidayKey), [holidayKey]);
   const timing = useMemo(() => (holiday ? resolveHolidayTiming(holiday, todayVn()) : undefined), [holiday]);
   const yearTimeline = useMemo(
-    () => (holiday ? getHolidayTimelineYears(holiday, todayVn()) : []),
-    [holiday],
+    () => (holiday ? getHolidayTimelineYears(holiday, todayVn(), yearCount) : []),
+    [holiday, yearCount],
   );
+  const canLoadMoreYears = yearCount < 35 && (yearTimeline[yearTimeline.length - 1]?.year ?? 0) < 2099;
   const effectiveSolarDate = solarDate ?? timing?.nextDate;
   const effectiveDaysAway = typeof daysAway === 'number' ? daysAway : timing?.daysUntilNext;
 
@@ -203,38 +206,180 @@ export function HolidayDetailScreen({ navigation, route }: RootScreenProps<'Holi
           <AppText style={styles.descText}>{holiday.description}</AppText>
         </Card>
 
-        {/* Multi-year Horizontal Timeline Ribbon (Read-only 2026-2030) */}
-        <View style={styles.ribbonSection}>
-          <AppText style={[styles.sectionLabel, { color: palette.primary }]}>DÒNG THỜI GIAN CÁC NĂM (CHỈ XEM)</AppText>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ribbonScroll}>
-            {yearTimeline.map(occ => {
-              const isPast = occ.daysDiff < 0;
-              const badge =
-                occ.daysDiff === 0
-                  ? 'Hôm nay'
-                  : occ.daysDiff > 0
-                    ? `Còn ${occ.daysDiff} ngày`
-                    : `Đã qua ${Math.abs(occ.daysDiff)} ngày`;
-              return (
-                <Card
-                  key={occ.year}
-                  style={{
-                    ...styles.yearCard,
-                    borderColor: isPast ? palette.border : palette.borderStrong,
+        {/* Cultural & Historical Milestones Stepper */}
+        {holiday.timeline.length > 0 ? (
+          <Card style={styles.stepperCard}>
+            <AppText style={[styles.sectionLabel, { color: palette.primary }]}>DẤU MỐC & NGHI THỨC</AppText>
+            <View style={styles.stepperList}>
+              {holiday.timeline.map((step, idx) => {
+                const isLast = idx === holiday.timeline.length - 1;
+                return (
+                  <View key={`${step.era}-${idx}`} style={styles.stepRow}>
+                    <View style={styles.stepRail}>
+                      <View
+                        style={[
+                          styles.stepOuterDot,
+                          {
+                            backgroundColor: idx === 0 ? palette.primarySoft : palette.surfaceSunken,
+                            borderColor: idx === 0 ? palette.primary : palette.borderStrong,
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.stepInnerDot,
+                            { backgroundColor: idx === 0 ? palette.primary : palette.goldText },
+                          ]}
+                        />
+                      </View>
+                      {!isLast ? (
+                        <View style={[styles.stepLine, { backgroundColor: palette.borderStrong }]} />
+                      ) : null}
+                    </View>
+
+                    <View style={[styles.stepBody, !isLast && styles.stepBodySpaced]}>
+                      <View
+                        style={[
+                          styles.eraPill,
+                          { backgroundColor: palette.goldSoft, borderColor: palette.border },
+                        ]}
+                      >
+                        <AppText style={[styles.eraText, { color: palette.goldText }]}>{step.era}</AppText>
+                      </View>
+                      <AppText variant="bodyStrong">{step.title}</AppText>
+                      <AppText variant="caption" color={palette.textSecondary} style={styles.stepDetail}>
+                        {step.detail}
+                      </AppText>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </Card>
+        ) : null}
+
+        {/* Interactive Upcoming Years Strip */}
+        {yearTimeline.length > 0 ? (
+          <View style={styles.ribbonSection}>
+            <View style={styles.ribbonHeader}>
+              <View style={styles.ribbonTitleWrap}>
+                <AppText style={[styles.sectionLabel, { color: palette.primary }]}>
+                  LỊCH RƠI CÁC NĂM ({yearTimeline[0].year} – {yearTimeline[yearTimeline.length - 1].year})
+                </AppText>
+                <AppText variant="caption" color={palette.textSecondary}>
+                  Chạm vào năm bất kỳ để đặt nhắc cố định ngày
+                </AppText>
+              </View>
+              {canLoadMoreYears ? (
+                <Pressable
+                  onPress={() => {
+                    playSound('tap');
+                    setYearCount(c => Math.min(35, c + 5));
+                  }}
+                  style={[styles.moreYearsBtn, { backgroundColor: palette.primarySoft, borderColor: palette.borderStrong }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Xem thêm 5 năm tiếp theo"
+                >
+                  <Plus size={12} color={palette.primary} />
+                  <AppText style={[styles.moreYearsBtnText, { color: palette.primary }]}>Thêm 5 năm</AppText>
+                </Pressable>
+              ) : null}
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ribbonScroll}>
+              {yearTimeline.map((occ, idx) => {
+                const isNearest = idx === 0;
+                const badge =
+                  occ.daysDiff === 0
+                    ? 'Hôm nay'
+                    : occ.daysDiff === 1
+                      ? 'Ngày mai'
+                      : `Còn ${occ.daysDiff} ngày`;
+                return (
+                  <PressScale
+                    key={occ.year}
+                    onPress={() => {
+                      navigation.navigate('CreateEvent', {
+                        date: occ.solarDate,
+                        title: `${holiday.key} ${occ.year}`,
+                        type: 'HOLIDAY',
+                        lockDate: true,
+                      });
+                    }}
+                  >
+                    <View
+                      style={[
+                        styles.yearCard,
+                        {
+                          backgroundColor: palette.surface,
+                          borderColor: isNearest ? palette.primary : palette.borderStrong,
+                        },
+                      ]}
+                    >
+                      <View style={styles.yearTopRow}>
+                        <AppText style={[styles.yearTitle, { color: isNearest ? palette.primary : palette.text }]}>
+                          {occ.year}
+                        </AppText>
+                        {occ.isWeekend ? (
+                          <View style={[styles.weekendBadge, { backgroundColor: palette.goldSoft }]}>
+                            <AppText style={[styles.weekendText, { color: palette.goldText }]}>Cuối tuần</AppText>
+                          </View>
+                        ) : isNearest ? (
+                          <View style={[styles.weekendBadge, { backgroundColor: palette.primarySoft }]}>
+                            <AppText style={[styles.weekendText, { color: palette.primary }]}>Gần nhất</AppText>
+                          </View>
+                        ) : null}
+                      </View>
+
+                      <View style={styles.yearMidGroup}>
+                        <AppText variant="bodyStrong" numberOfLines={1}>
+                          {occ.weekday}
+                        </AppText>
+                        <AppText variant="caption" color={palette.textSecondary} numberOfLines={1}>
+                          {formatDayMonth(occ.solarDate)}/{occ.year}
+                          {occ.lunarYearLabel ? ` · ${occ.lunarYearLabel}` : ''}
+                        </AppText>
+                      </View>
+
+                      <View style={[styles.yearFootRow, { borderTopColor: palette.border }]}>
+                        <AppText style={[styles.yearCountdown, { color: isNearest ? palette.primary : palette.textSecondary }]}>
+                          {badge}
+                        </AppText>
+                        <View style={[styles.remindChip, { backgroundColor: palette.primarySoft }]}>
+                          <BellPlus size={11} color={palette.primary} />
+                          <AppText style={[styles.remindChipText, { color: palette.primary }]}>Nhắc</AppText>
+                        </View>
+                      </View>
+                    </View>
+                  </PressScale>
+                );
+              })}
+              {canLoadMoreYears ? (
+                <PressScale
+                  onPress={() => {
+                    setYearCount(c => Math.min(35, c + 5));
                   }}
                 >
-                  <AppText style={[styles.yearTitle, { color: isPast ? palette.textSecondary : palette.primary }]}>
-                    {occ.year}
-                  </AppText>
-                  <AppText variant="bodyStrong">{formatDayMonth(occ.solarDate)}</AppText>
-                  <AppText variant="caption" color={isPast ? palette.textSecondary : palette.text}>
-                    {badge}
-                  </AppText>
-                </Card>
-              );
-            })}
-          </ScrollView>
-        </View>
+                  <View
+                    style={[
+                      styles.loadMoreCard,
+                      { backgroundColor: palette.surfaceSunken, borderColor: palette.borderStrong },
+                    ]}
+                  >
+                    <View style={[styles.loadMoreIconCircle, { backgroundColor: palette.primarySoft }]}>
+                      <ChevronRight size={18} color={palette.primary} />
+                    </View>
+                    <AppText variant="bodyStrong" color={palette.primary}>
+                      Xem thêm năm
+                    </AppText>
+                    <AppText variant="caption" color={palette.textSecondary}>
+                      Mở tiếp +5 năm sau {yearTimeline[yearTimeline.length - 1].year}
+                    </AppText>
+                  </View>
+                </PressScale>
+              ) : null}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {/* Quick Actions */}
         <View style={styles.actionsWrap}>
@@ -243,7 +388,6 @@ export function HolidayDetailScreen({ navigation, route }: RootScreenProps<'Holi
               label="Xem Văn khấn & Lễ vật"
               variant="primary"
               onPress={() => {
-                playSound('tap');
                 navigation.navigate('RitualDetail', { ritualId: holiday.ritualId! });
               }}
             />
@@ -253,11 +397,11 @@ export function HolidayDetailScreen({ navigation, route }: RootScreenProps<'Holi
               label="Tạo nhắc nhở vào ngày này"
               variant={holiday.ritualId ? 'secondary' : 'primary'}
               onPress={() => {
-                playSound('tap');
                 navigation.navigate('CreateEvent', {
                   date: effectiveSolarDate,
                   title: holiday.title,
                   type: 'HOLIDAY',
+                  lockDate: true,
                 });
               }}
             />
@@ -328,9 +472,93 @@ const styles = StyleSheet.create({
   descCard: { gap: spacing.xs },
   sectionLabel: { fontFamily: fonts.sansSemiBold, fontSize: 11, letterSpacing: 1.1 },
   descText: { fontSize: 14, lineHeight: 22 },
+  stepperCard: { gap: spacing.sm },
+  stepperList: { marginTop: 2 },
+  stepRow: { flexDirection: 'row', gap: spacing.sm },
+  stepRail: { width: 22, alignItems: 'center' },
+  stepOuterDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  stepInnerDot: { width: 7, height: 7, borderRadius: 3.5 },
+  stepLine: { width: 1.5, flex: 1, marginVertical: 4 },
+  stepBody: { flex: 1, gap: 3 },
+  stepBodySpaced: { paddingBottom: spacing.md },
+  eraPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    marginBottom: 1,
+  },
+  eraText: { fontFamily: fonts.sansSemiBold, fontSize: 11 },
+  stepDetail: { lineHeight: 19 },
   ribbonSection: { gap: spacing.xs },
-  ribbonScroll: { gap: spacing.sm },
-  yearCard: { width: 136, gap: 3 },
-  yearTitle: { fontFamily: fonts.display, fontSize: 18, lineHeight: 22 },
+  ribbonHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  ribbonTitleWrap: { flex: 1, gap: 2 },
+  moreYearsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  moreYearsBtnText: { fontFamily: fonts.sansSemiBold, fontSize: 11 },
+  ribbonScroll: { gap: spacing.sm, paddingVertical: 2 },
+  yearCard: {
+    width: 168,
+    padding: spacing.md,
+    borderRadius: radius.xl,
+    borderWidth: 1.2,
+    gap: spacing.xs + 2,
+  },
+  yearTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  yearTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 24 },
+  weekendBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
+  weekendText: { fontFamily: fonts.sansSemiBold, fontSize: 10 },
+  yearMidGroup: { gap: 2 },
+  yearFootRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: spacing.xs + 2,
+    marginTop: 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  yearCountdown: { fontFamily: fonts.sansMedium, fontSize: 11 },
+  remindChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  remindChipText: { fontFamily: fonts.sansSemiBold, fontSize: 10 },
+  loadMoreCard: {
+    width: 152,
+    minHeight: 132,
+    padding: spacing.md,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    justifyContent: 'center',
+    gap: 4,
+  },
+  loadMoreIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
   actionsWrap: { gap: spacing.sm, marginTop: spacing.xs },
 });

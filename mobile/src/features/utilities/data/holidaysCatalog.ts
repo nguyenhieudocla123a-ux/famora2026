@@ -1,6 +1,8 @@
 import type { ImageSourcePropType } from 'react-native';
 import type { IsoDate } from '../../../shared/types/domain';
-import { diffDays, parseIso, toIso } from '../../../shared/utils/date';
+import { canChiYear } from '../../../shared/utils/canChi';
+import { diffDays, parseIso, toIso, weekdayMon0, weekdayName } from '../../../shared/utils/date';
+import { lunarToSolarIso } from '../../../shared/utils/lunarCalc';
 
 export type HolidayCategory = 'TRADITION' | 'NATIONAL' | 'FAMILY' | 'INTERNATIONAL';
 
@@ -64,17 +66,17 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Tết Dương lịch (01/01) là ngày nghỉ lễ chính thức tại Việt Nam và hầu hết các quốc gia trên thế giới. Đây là dịp các gia đình nghỉ ngơi, gặp gỡ đầu năm và đặt ra những mục tiêu mới.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Newyears_fireworks_at_Round_Quarter_of_YHPV_18-02-2026_E1.jpg/960px-Newyears_fireworks_at_Round_Quarter_of_YHPV_18-02-2026_E1.jpg',
-        caption: 'Pháo hoa chào năm mới rực rỡ tại Việt Nam',
+        local: require('../../../assets/holidays/tet-duong-lich.jpg'),
+        caption: 'Pháo hoa chào năm mới Dương lịch bên bờ sông rực rỡ',
+        credit: 'Famora Editorial Illustration',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Newyears_fireworks_at_Round_Quarter_of_YHPV_18-02-2026_E1.jpg/960px-Newyears_fireworks_at_Round_Quarter_of_YHPV_18-02-2026_E1.jpg',
+        caption: 'Pháo hoa rực rỡ đón thời khắc đầu năm mới',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg',
-        caption: 'Không khí năm mới tại trung tâm Hà Nội',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Hanoi%2C_Vietnam%2C_Sunset_at_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Sunset_at_Hoan_Kiem_Lake.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Hanoi%2C_Vietnam%2C_Sunset_at_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Sunset_at_Hoan_Kiem_Lake.jpg',
         caption: 'Hoàng hôn đầu năm bên Hồ Hoàn Kiếm',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
@@ -102,6 +104,11 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày Valentine (14/02) là dịp bày tỏ tình cảm qua những bó hoa hồng đỏ, thiệp chúc và bữa tối ấm áp bên người thương, hâm nóng tình cảm vợ chồng trong gia đình.',
     images: [
       {
+        local: require('../../../assets/holidays/valentine.jpg'),
+        caption: 'Hoa hồng nhung, sô-cô-la và ánh nến ấm áp ngày 14/02',
+        credit: 'Famora Editorial Illustration',
+      },
+      {
         uri: 'https://upload.wikimedia.org/wikipedia/commons/b/b9/Red_Rose_gift.jpg',
         caption: 'Hoa hồng đỏ — biểu tượng ngày Lễ Tình nhân',
         credit: 'Wikimedia Commons · CC BY-SA',
@@ -114,11 +121,6 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       {
         uri: 'https://live.staticflickr.com/5208/5364061519_c4a0105577_b.jpg',
         caption: 'Quà tặng và hoa chúc mừng ngày 14/2',
-        credit: 'Flickr · CC BY',
-      },
-      {
-        uri: 'https://live.staticflickr.com/1398/534403008_d2dc370a0c.jpg',
-        caption: 'Đóa hồng nhung ngọt ngào ngày Valentine',
         credit: 'Flickr · CC BY',
       },
     ],
@@ -178,13 +180,13 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày 8/3 là dịp đặc biệt để cả gia đình gửi những bó hoa tươi, lời chúc chân thành và chia sẻ việc nhà nhằm tri ân công lao của phụ nữ.',
     images: [
       {
-        uri: 'https://live.staticflickr.com/5320/7099106625_3a903e2ed6_b.jpg',
-        caption: 'Bó hoa hồng phấn dành tặng mẹ và người thương',
-        credit: 'Flickr · CC BY',
+        local: require('../../../assets/holidays/phu-nu-8-3.jpg'),
+        caption: 'Bó hoa tươi và món quà yêu thương tặng mẹ ngày 08/03',
+        credit: 'Famora Editorial Illustration',
       },
       {
-        uri: 'https://live.staticflickr.com/7583/16051650498_22861d82ac_b.jpg',
-        caption: 'Hoa tươi rực rỡ chúc mừng ngày 8/3',
+        uri: 'https://live.staticflickr.com/5320/7099106625_3a903e2ed6_b.jpg',
+        caption: 'Bó hoa hồng phấn dành tặng mẹ và người thương',
         credit: 'Flickr · CC BY',
       },
       {
@@ -216,23 +218,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày 26/3/1931 đánh dấu sự ra đời của Đoàn Thanh niên Cộng sản Hồ Chí Minh. Tháng 3 hằng năm cũng là Tháng Thanh niên với nhiều hoạt động ý nghĩa.',
     images: [
       {
-        uri: 'https://live.staticflickr.com/8023/7380607202_2b01db429b_b.jpg',
-        caption: 'Lá cờ đỏ sao vàng tung bay đầy tự hào',
-        credit: 'Flickr · CC BY',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg/960px-L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg',
-        caption: 'Quảng trường Ba Đình lịch sử',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Trung_%C6%B0%C6%A1ng_%C4%90o%C3%A0n_Thanh_ni%C3%AAn_C%E1%BB%99ng_s%E1%BA%A3n_H%E1%BB%93_Ch%C3%AD_Minh,_62_B%C3%A0_Tri%E1%BB%87u,_H%C3%A0_N%E1%BB%99i_002.JPG/960px-Trung_%C6%B0%C6%A1ng_%C4%90o%C3%A0n_Thanh_ni%C3%AAn_C%E1%BB%99ng_s%E1%BA%A3n_H%E1%BB%93_Ch%C3%AD_Minh,_62_B%C3%A0_Tri%E1%BB%87u,_H%C3%A0_N%E1%BB%99i_002.JPG',
+        caption: 'Trụ sở Trung ương Đoàn TNCS Hồ Chí Minh tại Hà Nội',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
         uri: 'https://live.staticflickr.com/1208/1084991638_1d91d9ce74_m.jpg',
-        caption: 'Khí thế tuổi trẻ Việt Nam',
+        caption: 'Khí thế tuổi trẻ Việt Nam xung kích tình nguyện',
+        credit: 'Flickr · CC BY',
+      },
+      {
+        uri: 'https://live.staticflickr.com/8023/7380607202_2b01db429b_b.jpg',
+        caption: 'Lá cờ đỏ sao vàng tung bay trong Tháng Thanh niên',
         credit: 'Flickr · CC BY',
       },
       {
         uri: 'https://upload.wikimedia.org/wikipedia/commons/1/1c/Hoan_Kiem.jpg',
-        caption: 'Thủ đô Hà Nội — nơi khởi nguồn nhiều phong trào thanh niên',
+        caption: 'Thủ đô Hà Nội — nơi hội tụ các phong trào thanh niên',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -254,22 +256,22 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày 30/4/1975 đánh dấu chiến dịch Hồ Chí Minh toàn thắng, non sông thu về một mối. Hằng năm đây là dịp lễ lớn của cả nước để tri ân các thế hệ cha anh và tận hưởng kỳ nghỉ cùng gia đình.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg',
         caption: 'Dinh Độc Lập — biểu tượng ngày thống nhất đất nước 30/4',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/20190923_Independence_Palace-10.jpg/960px-20190923_Independence_Palace-10.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/20190923_Independence_Palace-10.jpg/960px-20190923_Independence_Palace-10.jpg',
         caption: 'Di tích lịch sử quốc gia đặc biệt tại TP.HCM',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_2019.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_2019.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_2019.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_2019.jpg',
         caption: 'Toàn cảnh Dinh Độc Lập nhìn từ khuôn viên',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_5.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_5.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d9/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_5.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_5.jpg',
         caption: 'Kiến trúc lịch sử Hội trường Thống Nhất',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
@@ -302,7 +304,7 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         credit: 'Flickr · CC BY',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg',
         caption: 'Không khí kỳ nghỉ lễ 30/4 – 1/5',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
@@ -330,23 +332,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày 19/5/1890 là ngày sinh Chủ tịch Hồ Chí Minh tại làng Sen, Kim Liên, Nam Đàn, Nghệ An. Tháng 5 mùa sen nở, người dân cả nước thành kính tưởng nhớ công lao của Người.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg/960px-L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg',
-        caption: 'Lăng Chủ tịch Hồ Chí Minh tại Quảng trường Ba Đình',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Kim_Lien_Monuments_Park.JPG/960px-Kim_Lien_Monuments_Park.JPG',
+        caption: 'Khu di tích Kim Liên (Nam Đàn, Nghệ An) — quê hương Bác Hồ',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Lotus_flower_from_the_Mekong_Delta%2C_Vietnam.jpg/960px-Lotus_flower_from_the_Mekong_Delta%2C_Vietnam.jpg',
+        uri: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Ho_Chi_Minh's_Stilt_House,_Hanoi_(2)_(24622695398).jpg/960px-Ho_Chi_Minh's_Stilt_House,_Hanoi_(2)_(24622695398).jpg",
+        caption: 'Nhà sàn Bác Hồ giản dị giữa vườn cây xanh mát',
+        credit: 'Wikimedia Commons · CC BY',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Lotus_flower_from_the_Mekong_Delta%2C_Vietnam.jpg/960px-Lotus_flower_from_the_Mekong_Delta%2C_Vietnam.jpg',
         caption: 'Hoa sen hồng tháng Năm nhớ Bác',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg',
-        caption: 'Quảng trường Ba Đình lịch sử',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-02.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-02.jpg',
-        caption: 'Dòng người vào Lăng viếng Bác',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-02.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-02.jpg',
+        caption: 'Dòng người thành kính vào Lăng viếng Bác ngày 19/5',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -368,24 +370,24 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày 1/6 nhắc nhở gia đình và xã hội quan tâm, bảo vệ và mang lại tuổi thơ hạnh phúc cho trẻ em. Cha mẹ thường đưa con đi chơi, tặng sách truyện hoặc tổ chức bữa tiệc nhỏ.',
     images: [
       {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/LittleChildren_in_Vietnam.jpg/960px-LittleChildren_in_Vietnam.jpg',
+        caption: 'Nụ cười rạng rỡ của thiếu nhi Việt Nam ngày 1/6',
+        credit: 'Wikimedia Commons · CC BY',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Children_Hanoi_Vietnam.JPG/960px-Children_Hanoi_Vietnam.JPG',
+        caption: 'Trẻ em Việt Nam vui tươi bên gia đình và bạn bè',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
         uri: 'https://live.staticflickr.com/8631/16481330969_ab871645bb_b.jpg',
-        caption: 'Nụ cười hồn nhiên của trẻ thơ',
+        caption: 'Nụ cười hồn nhiên của tuổi thơ',
         credit: 'Flickr · CC BY',
       },
       {
         uri: 'https://live.staticflickr.com/8584/16585353727_cb411f5e81_b.jpg',
-        caption: 'Tuổi thơ vui tươi bên bạn bè',
+        caption: 'Niềm vui ngày Quốc tế Thiếu nhi 1/6',
         credit: 'Flickr · CC BY',
-      },
-      {
-        uri: 'https://live.staticflickr.com/1729/28762952748_8dafd876bc_b.jpg',
-        caption: 'Niềm vui ngày Quốc tế Thiếu nhi',
-        credit: 'Flickr · CC0',
-      },
-      {
-        uri: 'https://live.staticflickr.com/27/58684412_70e02cf6ee_b.jpg',
-        caption: 'Khoảnh khắc tuổi thơ đáng nhớ',
-        credit: 'Flickr · CC BY-SA',
       },
     ],
     timeline: [
@@ -406,23 +408,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Được Thủ tướng Chính phủ chọn từ năm 2001, ngày 28/6 hằng năm nhắc nhở mỗi thành viên dành thời gian cho mái ấm, cùng nấu bữa cơm sum họp và gìn giữ truyền thống tốt đẹp qua nhiều thế hệ.',
     images: [
       {
+        local: require('../../../assets/brand/family-hero-light.jpg'),
+        caption: 'Đại gia đình ba thế hệ Việt Nam sum vầy hạnh phúc',
+        credit: 'Famora Editorial Illustration',
+      },
+      {
         uri: 'https://upload.wikimedia.org/wikipedia/commons/b/b2/Vietnamese_family_daily_meal.jpg',
         caption: 'Bữa cơm gia đình Việt Nam đầm ấm sum vầy',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
         local: require('../../../assets/brand/family-hero-dark.jpg'),
-        caption: 'Mái ấm gia đình Việt sum vầy yêu thương',
+        caption: 'Mái ấm gia đình Việt bên nhau buổi tối bình yên',
         credit: 'Famora Artwork',
       },
       {
-        uri: 'https://live.staticflickr.com/3894/14733983358_b83e48abe6.jpg',
-        caption: 'Khoảnh khắc bình dị bên người thân',
-        credit: 'Flickr · CC BY',
-      },
-      {
         uri: 'https://live.staticflickr.com/5320/7094974491_2e422dc93e_b.jpg',
-        caption: 'Không khí ấm áp bên mâm cơm Việt',
+        caption: 'Không khí ấm áp bên mâm cơm truyền thống',
         credit: 'Flickr · CC BY',
       },
     ],
@@ -444,24 +446,24 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày 27/7 hằng năm là dịp toàn dân tưởng nhớ, biết ơn những người đã hy sinh xương máu vì độc lập, tự do của Tổ quốc, đồng thời thăm hỏi các gia đình chính sách, Mẹ Việt Nam Anh hùng.',
     images: [
       {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Dai_tuong_niem_Bac_Son.JPG/960px-Dai_tuong_niem_Bac_Son.JPG',
+        caption: 'Đài tưởng niệm các Anh hùng Liệt sĩ tại đường Bắc Sơn, Hà Nội',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cf/Vietnam_War_Memorial_Hanoi_0336.JPG/960px-Vietnam_War_Memorial_Hanoi_0336.JPG',
+        caption: 'Không gian trang nghiêm tưởng niệm công ơn các Anh hùng Liệt sĩ',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Vietnam_War_Memorial_Hanoi_0335.JPG/960px-Vietnam_War_Memorial_Hanoi_0335.JPG',
+        caption: 'Đài tưởng niệm Bắc Sơn — biểu tượng đạo lý Uống nước nhớ nguồn',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
         uri: 'https://live.staticflickr.com/2943/15328265771_5ce4e568ab_b.jpg',
         caption: 'Nén hương thành kính tri ân ngày 27/7',
         credit: 'Flickr · CC BY',
-      },
-      {
-        uri: 'https://live.staticflickr.com/8023/7380607202_2b01db429b_b.jpg',
-        caption: 'Tưởng nhớ công ơn các thế hệ cha anh',
-        credit: 'Flickr · CC BY',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg/960px-L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg',
-        caption: 'Tưởng niệm anh hùng liệt sĩ tại Thủ đô',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-03.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-03.jpg',
-        caption: 'Đài tưởng niệm tại Quảng trường Ba Đình',
-        credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
     timeline: [
@@ -479,27 +481,27 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
     category: 'NATIONAL',
     summary: 'Mốc son lịch sử mùa thu năm 1945 mở ra kỷ nguyên độc lập dân tộc.',
     description:
-      'Ngày 19/8/1945, cuộc Tổng khởi nghĩa giành chính quyền thắng lợi tại Hà Nội, tạo tiền đề cho sự ra đời của nước Việt Nam Dân chủ Cộng hòa ngày 2/9/1945.',
+      'Ngày 19/8/1945, cuộc Tổng khởi nghĩa giành chính quyền thắng lợi tại Quảng trường Nhà hát Lớn Hà Nội, tạo tiền đề cho sự ra đời của nước Việt Nam Dân chủ Cộng hòa ngày 2/9/1945.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg',
-        caption: 'Mùa thu Hà Nội tháng Tám lịch sử',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Hanoi_Opera_House.JPG/960px-Hanoi_Opera_House.JPG',
+        caption: 'Quảng trường Nhà hát Lớn Hà Nội — nơi diễn ra mít tinh Tổng khởi nghĩa 19/8/1945',
+        credit: 'Wikimedia Commons · CC BY',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Hanoi_-_Opera_House.jpg/960px-Hanoi_-_Opera_House.jpg',
+        caption: 'Nhà hát Lớn Hà Nội — chứng nhân lịch sử Cách mạng tháng Tám',
         credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Hanoi_Opera_House_-_2003.jpg/960px-Hanoi_Opera_House_-_2003.jpg',
+        caption: 'Kiến trúc biểu tượng tại Quảng trường Cách mạng tháng Tám',
+        credit: 'Wikimedia Commons · CC0',
       },
       {
         uri: 'https://live.staticflickr.com/8023/7380607202_2b01db429b_b.jpg',
-        caption: 'Cờ đỏ sao vàng rợp phố phường',
+        caption: 'Cờ đỏ sao vàng rợp phố phường mùa thu tháng Tám',
         credit: 'Flickr · CC BY',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg',
-        caption: 'Quảng trường Ba Đình, Hà Nội',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://upload.wikimedia.org/wikipedia/commons/1/1c/Hoan_Kiem.jpg',
-        caption: 'Thủ đô Hà Nội những ngày thu lịch sử',
-        credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
     timeline: [
@@ -520,23 +522,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày 2/9/1945 tại Quảng trường Ba Đình lịch sử, Chủ tịch Hồ Chí Minh đã đọc bản Tuyên ngôn Độc lập khai sinh nước Việt Nam Dân chủ Cộng hòa. Ngày Quốc khánh là dịp tự hào dân tộc, treo cờ Tổ quốc và sum vầy gia đình.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg/960px-L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg',
-        caption: 'Lăng Chủ tịch Hồ Chí Minh tại Quảng trường Ba Đình',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/35/L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg/960px-L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg',
+        caption: 'Quảng trường Ba Đình lịch sử — nơi khai sinh nước Việt Nam độc lập ngày 2/9',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg',
         caption: 'Quảng trường Ba Đình trang nghiêm ngày Quốc khánh',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
         uri: 'https://live.staticflickr.com/8023/7380607202_2b01db429b_b.jpg',
-        caption: 'Cờ Tổ quốc tung bay dịp Tết Độc lập',
+        caption: 'Cờ Tổ quốc tung bay dịp Tết Độc lập 2/9',
         credit: 'Flickr · CC BY',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Ho_Chi_Minh_mausoleum_in_2003.jpg/960px-Ho_Chi_Minh_mausoleum_in_2003.jpg',
-        caption: 'Lăng Bác nhìn từ đường Hùng Vương',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Ho_Chi_Minh_mausoleum_in_2003.jpg/960px-Ho_Chi_Minh_mausoleum_in_2003.jpg',
+        caption: 'Lăng Chủ tịch Hồ Chí Minh nhìn từ đường Hùng Vương',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -553,28 +555,28 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
     month: 10,
     day: 10,
     category: 'NATIONAL',
-    summary: 'Kỷ niệm ngày tiếp quản Thủ đô Hà Nội 10/10/1954 trong sắc thu rực rỡ.',
+    summary: 'Kỷ niệm ngày tiếp quản Thủ đô Hà Nội 10/10/1954 qua năm cửa ô lịch sử.',
     description:
-      'Ngày 10/10/1954, các đoàn quân chiến thắng tiến vào tiếp quản Thủ đô Hà Nội trong niềm hân hoan của hàng vạn người dân.',
+      'Ngày 10/10/1954, các đoàn quân chiến thắng tiến qua Cầu Long Biên và năm cửa ô vào tiếp quản Thủ đô Hà Nội trong niềm hân hoan của hàng vạn người dân.',
     images: [
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/%C3%94_Quan_Ch%C6%B0%E1%BB%9Fng.jpg/960px-%C3%94_Quan_Ch%C6%B0%E1%BB%9Fng.jpg',
+        caption: 'Ô Quan Chưởng — cửa ô lịch sử đón đoàn quân tiến về Hà Nội ngày 10/10',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/49/C%E1%BA%A7u_Long_Bi%C3%AAn.jpg/960px-C%E1%BA%A7u_Long_Bi%C3%AAn.jpg',
+        caption: 'Cầu Long Biên — chứng nhân ngày tiếp quản Thủ đô 10/10/1954',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
       {
         uri: 'https://upload.wikimedia.org/wikipedia/commons/1/1c/Hoan_Kiem.jpg',
         caption: 'Tháp Rùa — biểu tượng ngàn năm văn hiến của Hà Nội',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://upload.wikimedia.org/wikipedia/commons/9/90/One_Pillar_Pagoda_Hanoi.jpg',
-        caption: 'Chùa Một Cột giữa lòng Thủ đô',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Hanoi%2C_Vietnam%2C_Tree_branches_at_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Tree_branches_at_Hoan_Kiem_Lake.jpg',
-        caption: 'Sắc thu dịu dàng quanh Hồ Gươm',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg',
-        caption: 'Toàn cảnh Hồ Hoàn Kiếm giữa lòng Hà Nội',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Hanoi%2C_Vietnam%2C_Tree_branches_at_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Tree_branches_at_Hoan_Kiem_Lake.jpg',
+        caption: 'Sắc thu tháng Mười dịu dàng quanh Hồ Gươm',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -595,23 +597,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày 20/10 là dịp tôn vinh bà, mẹ, vợ và chị em phụ nữ Việt Nam. Cả nhà cùng sum vầy, tặng hoa tươi và bày tỏ lòng biết ơn.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Three_girls_with_pink_ao_dai.jpg/960px-Three_girls_with_pink_ao_dai.jpg',
-        caption: 'Vẻ đẹp dịu dàng phụ nữ Việt trong tà áo dài',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/74/Three_girls_with_pink_ao_dai.jpg/960px-Three_girls_with_pink_ao_dai.jpg',
+        caption: 'Vẻ đẹp dịu dàng phụ nữ Việt trong tà áo dài truyền thống',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://live.staticflickr.com/5320/7099106625_3a903e2ed6_b.jpg',
-        caption: 'Hoa hồng tri ân bà và mẹ ngày 20/10',
-        credit: 'Flickr · CC BY',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Woman_wearing_Ao_Dai.jpg/960px-Woman_wearing_Ao_Dai.jpg',
-        caption: 'Nét duyên áo dài truyền thống Việt Nam',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/Woman_wearing_Ao_Dai.jpg/960px-Woman_wearing_Ao_Dai.jpg',
+        caption: 'Nét duyên tà áo dài phụ nữ Việt Nam ngày 20/10',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
         uri: 'https://live.staticflickr.com/7583/16051650498_22861d82ac_b.jpg',
-        caption: 'Bó hoa tươi gửi tặng người phụ nữ Việt Nam',
+        caption: 'Bó hoa tươi thắm gửi tặng bà và mẹ ngày 20/10',
+        credit: 'Flickr · CC BY',
+      },
+      {
+        uri: 'https://live.staticflickr.com/5320/7099106625_3a903e2ed6_b.jpg',
+        caption: 'Hoa hồng tri ân những người phụ nữ giữ lửa mái ấm',
         credit: 'Flickr · CC BY',
       },
     ],
@@ -670,23 +672,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày 22/12/1944, Đội Việt Nam Tuyên truyền Giải phóng quân — tiền thân của Quân đội Nhân dân Việt Nam — được thành lập tại Cao Bằng, mở đầu truyền thống anh hùng “Bộ đội Cụ Hồ”.',
     images: [
       {
+        local: require('../../../assets/holidays/qdnd-22-12.jpg'),
+        caption: 'Hình tượng chiến sĩ Bộ đội Cụ Hồ kiên trung dưới Quân kỳ Quyết thắng',
+        credit: 'Famora Editorial Illustration',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Long_bien_bridge.jpg/960px-Long_bien_bridge.jpg',
+        caption: 'Truyền thống lịch sử hào hùng bảo vệ non sông Việt Nam',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
         uri: 'https://live.staticflickr.com/8023/7380607202_2b01db429b_b.jpg',
-        caption: 'Quốc kỳ Việt Nam tung bay bảo vệ Tổ quốc',
+        caption: 'Quốc kỳ Việt Nam tung bay trong Ngày hội Quốc phòng toàn dân',
         credit: 'Flickr · CC BY',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg',
-        caption: 'Quảng trường Ba Đình lịch sử',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg/960px-Dinh_%C4%90%E1%BB%99c_L%E1%BA%ADp_v%C3%A0o_n%C4%83m_2024.jpg',
-        caption: 'Dấu ấn lịch sử bảo vệ nền hòa bình đất nước',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg/960px-L%C4%83ng_Ch%E1%BB%A7_t%E1%BB%8Bch_H%E1%BB%93_Ch%C3%AD_Minh%2C_H%C3%A0_N%E1%BB%99i.jpeg',
-        caption: 'Quảng trường Ba Đình trang nghiêm',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg/960px-Hanoi_Vietnam_Mausoleum-of-Ho-Chi-Minh-01.jpg',
+        caption: 'Đội tiêu binh danh dự tại Quảng trường Ba Đình',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -713,17 +715,17 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         credit: 'Famora AI Illustration',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Ho_Chi_Minh_City%2C_Notre-Dame_Basilica%2C_2020-01_CN-01.jpg/960px-Ho_Chi_Minh_City%2C_Notre-Dame_Basilica%2C_2020-01_CN-01.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/Ho_Chi_Minh_City%2C_Notre-Dame_Basilica%2C_2020-01_CN-01.jpg/960px-Ho_Chi_Minh_City%2C_Notre-Dame_Basilica%2C_2020-01_CN-01.jpg',
         caption: 'Nhà thờ Đức Bà Sài Gòn — điểm hẹn mùa Noel',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Christmas_Lights_in_Randfontein_2023_-_2.jpg/960px-Christmas_Lights_in_Randfontein_2023_-_2.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Christmas_Lights_in_Randfontein_2023_-_2.jpg/960px-Christmas_Lights_in_Randfontein_2023_-_2.jpg',
         caption: 'Ánh đèn lung linh mùa Giáng sinh an lành',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/2021-12-26_Christmas_tree_at_W%C3%B6rtplatz_Tauberbischofsheim_at_night.jpg/960px-2021-12-26_Christmas_tree_at_W%C3%B6rtplatz_Tauberbischofsheim_at_night.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d9/2021-12-26_Christmas_tree_at_W%C3%B6rtplatz_Tauberbischofsheim_at_night.jpg/960px-2021-12-26_Christmas_tree_at_W%C3%B6rtplatz_Tauberbischofsheim_at_night.jpg',
         caption: 'Cây thông Noel rực rỡ đêm lễ hội',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
@@ -746,8 +748,13 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Tết Nguyên Đán (Mùng 1 tháng Giêng Âm lịch) là lễ hội lớn nhất trong năm của người Việt, đánh dấu thời khắc chuyển giao giữa năm cũ và năm mới. Gia đình quây quần bên mâm cơm tất niên, gói bánh chưng, chưng hoa đào hoa mai, thắp hương tưởng nhớ tổ tiên.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Xuan_2016_Binh_Than%2C_duong_nguyen_hue%2C_phuong_ben_nghe%2C_Qu%E1%BA%ADn_1%2C_TPHCM%2C_Vi%E1%BB%87t_Nam_-_panoramio.jpg/960px-Xuan_2016_Binh_Than%2C_duong_nguyen_hue%2C_phuong_ben_nghe%2C_Qu%E1%BA%ADn_1%2C_TPHCM%2C_Vi%E1%BB%87t_Nam_-_panoramio.jpg',
-        caption: 'Đường hoa rực rỡ sắc xuân ngày Tết Việt Nam',
+        local: require('../../../assets/holidays/tet-nguyen-dan.jpg'),
+        caption: 'Đại gia đình Việt sum vầy trao lì xì bên bánh chưng, hoa mai hoa đào ngày Mùng 1 Tết',
+        credit: 'Famora Editorial Illustration',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Banh_chung_vuong.jpg/960px-Banh_chung_vuong.jpg',
+        caption: 'Bánh chưng vuông xanh dâng cúng gia tiên ngày Tết',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
@@ -756,13 +763,8 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         credit: 'Flickr · CC BY',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Ochna_integerrima5.jpg/960px-Ochna_integerrima5.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Ochna_integerrima5.jpg/960px-Ochna_integerrima5.jpg',
         caption: 'Hoa mai vàng nở rộ đón Tết cổ truyền',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Banh_chung_vuong.jpg/960px-Banh_chung_vuong.jpg',
-        caption: 'Bánh chưng vuông dâng cúng gia tiên',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -786,22 +788,22 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày Vía Thần Tài (mùng 10 tháng Giêng Âm lịch) là dịp các gia đình và người làm kinh doanh sửa soạn mâm cúng Thần Tài – Thổ Địa với bộ tam sên, cá lóc nướng, hoa tươi và trái cây ngũ quả để cầu một năm làm ăn thuận lợi.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/CV_L%C3%AA_Th%E1%BB%8B_Ri%C3%AAng_2022_%28%C3%B4ng_Th%E1%BA%A7n_T%C3%A0i%29_%2811%29.jpg/960px-CV_L%C3%AA_Th%E1%BB%8B_Ri%C3%AAng_2022_%28%C3%B4ng_Th%E1%BA%A7n_T%C3%A0i%29_%2811%29.jpg',
+        local: require('../../../assets/holidays/via-than-tai.jpg'),
+        caption: 'Mâm lễ và kim nguyên bảo dâng cúng ngày Vía Thần Tài mùng 10 tháng Giêng',
+        credit: 'Famora Editorial Illustration',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/CV_L%C3%AA_Th%E1%BB%8B_Ri%C3%AAng_2022_%28%C3%B4ng_Th%E1%BA%A7n_T%C3%A0i%29_%2811%29.jpg/960px-CV_L%C3%AA_Th%E1%BB%8B_Ri%C3%AAng_2022_%28%C3%B4ng_Th%E1%BA%A7n_T%C3%A0i%29_%2811%29.jpg',
         caption: 'Hình tượng Ông Thần Tài mang tài lộc đầu xuân',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Ch%C3%B9a_Ph%C3%A1p_Gi%E1%BB%9Bi_n%C4%83m_2022_%28Ban_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i%29_%2810%29.jpg/960px-Ch%C3%B9a_Ph%C3%A1p_Gi%E1%BB%9Bi_n%C4%83m_2022_%28Ban_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i%29_%2810%29.jpg',
-        caption: 'Ban thờ Thần Tài trang nghiêm tại Việt Nam',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Mi%E1%BA%BFu_H%C3%B2a_T%C3%A2y_n%C4%83m_2022_%28B%C3%A0n_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i_Th%E1%BB%95_%C4%90%E1%BB%8Ba%29_%281%29.jpg/960px-Mi%E1%BA%BFu_H%C3%B2a_T%C3%A2y_n%C4%83m_2022_%28B%C3%A0n_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i_Th%E1%BB%95_%C4%90%E1%BB%8Ba%29_%281%29.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Mi%E1%BA%BFu_H%C3%B2a_T%C3%A2y_n%C4%83m_2022_%28B%C3%A0n_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i_Th%E1%BB%95_%C4%90%E1%BB%8Ba%29_%281%29.jpg/960px-Mi%E1%BA%BFu_H%C3%B2a_T%C3%A2y_n%C4%83m_2022_%28B%C3%A0n_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i_Th%E1%BB%95_%C4%90%E1%BB%8Ba%29_%281%29.jpg',
         caption: 'Bàn thờ Thần Tài – Thổ Địa truyền thống',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Ch%C3%B9a_Ph%C3%A1p_Gi%E1%BB%9Bi_n%C4%83m_2022_%28Ban_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i%29_%289%29.jpg/960px-Ch%C3%B9a_Ph%C3%A1p_Gi%E1%BB%9Bi_n%C4%83m_2022_%28Ban_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i%29_%289%29.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Ch%C3%B9a_Ph%C3%A1p_Gi%E1%BB%9Bi_n%C4%83m_2022_%28Ban_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i%29_%289%29.jpg/960px-Ch%C3%B9a_Ph%C3%A1p_Gi%E1%BB%9Bi_n%C4%83m_2022_%28Ban_th%E1%BB%9D_Th%E1%BA%A7n_T%C3%A0i%29_%289%29.jpg',
         caption: 'Hương hoa dâng cúng ngày Vía Thần Tài',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
@@ -825,23 +827,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Tết Nguyên Tiêu là đêm trăng tròn đầu tiên của năm mới. Người Việt có truyền thống làm mâm cỗ cúng gia tiên, đi lễ chùa cầu an và giữ tâm thanh tịnh.',
     images: [
       {
-        uri: 'https://upload.wikimedia.org/wikipedia/commons/9/90/One_Pillar_Pagoda_Hanoi.jpg',
-        caption: 'Chùa Một Cột — biểu tượng văn hóa tâm linh Hà Nội',
-        credit: 'Wikimedia Commons · CC BY-SA',
+        local: require('../../../assets/holidays/ram-thang-gieng.jpg'),
+        caption: 'Trăng rằm Nguyên Tiêu tỏa sáng trên mái chùa cổ và hồ hoa đăng cầu an',
+        credit: 'Famora Editorial Illustration',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_001.JPG/960px-Ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_001.JPG',
-        caption: 'Khuôn viên Chùa Một Cột thanh tịnh',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/9/90/One_Pillar_Pagoda_Hanoi.jpg',
+        caption: 'Chùa Một Cột — biểu tượng văn hóa tâm linh Việt Nam',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
         uri: 'https://live.staticflickr.com/5297/5412370989_f944728a80_b.jpg',
-        caption: 'Đi lễ chùa đầu xuân cầu bình an',
+        caption: 'Đi lễ chùa đầu xuân cầu bình an cho cả gia đình',
         credit: 'Flickr · CC BY',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_003.JPG/960px-Ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_003.JPG',
-        caption: 'Kiến trúc cổ kính dịp đầu xuân',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_001.JPG/960px-Ph%E1%BB%91_Ch%C3%B9a_M%E1%BB%99t_C%E1%BB%99t%2C_H%C3%A0_N%E1%BB%99i_001.JPG',
+        caption: 'Không gian chùa thanh tịnh ngày Rằm tháng Giêng',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -864,24 +866,24 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Tết Hàn thực diễn ra vào ngày mùng 3 tháng 3 Âm lịch. Cả nhà cùng nặn những viên bánh trôi, bánh chay trắng tròn tượng trưng cho sự thanh khiết, sum họp để dâng lên bàn thờ tổ tiên.',
     images: [
       {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/B%C3%A1nh_Tr%C3%B4i_N%C6%B0%E1%BB%9Bc.png/960px-B%C3%A1nh_Tr%C3%B4i_N%C6%B0%E1%BB%9Bc.png',
+        caption: 'Đĩa bánh trôi nước vừng trắng đặc trưng ngày mùng 3/3 Âm lịch',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
         uri: 'https://upload.wikimedia.org/wikipedia/commons/b/ba/Banhchay.JPG',
-        caption: 'Bát bánh chay thanh mát ngày 3/3 Âm lịch',
+        caption: 'Bát bánh chay đậu xanh thanh mát dâng cúng gia tiên',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/B%C3%A1nh_Tr%C3%B4i_N%C6%B0%E1%BB%9Bc.png/960px-B%C3%A1nh_Tr%C3%B4i_N%C6%B0%E1%BB%9Bc.png',
-        caption: 'Bánh trôi nước nhân đường phên truyền thống',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/74/B%C3%A1nh_tr%C3%B4i_n%C6%B0%E1%BB%9Bc.png/960px-B%C3%A1nh_tr%C3%B4i_n%C6%B0%E1%BB%9Bc.png',
+        caption: 'Những viên bánh trôi tròn đầy sum họp gia đình Việt',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/B%C3%A1nh_tr%C3%B4i_n%C6%B0%E1%BB%9Bc.png/960px-B%C3%A1nh_tr%C3%B4i_n%C6%B0%E1%BB%9Bc.png',
-        caption: 'Món bánh sum vầy của các gia đình Việt',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/b/b2/Vietnamese_family_daily_meal.jpg',
+        caption: 'Sum vầy bên mâm lễ truyền thống ngày Hàn thực',
         credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://live.staticflickr.com/2943/15328265771_5ce4e568ab_b.jpg',
-        caption: 'Thắp hương tưởng nhớ tổ tiên ngày 3/3',
-        credit: 'Flickr · CC BY',
       },
     ],
     timeline: [
@@ -903,22 +905,22 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       '“Dù ai đi ngược về xuôi / Nhớ ngày Giỗ Tổ mùng mười tháng ba”. Tín ngưỡng thờ cúng Hùng Vương đã được UNESCO vinh danh là Di sản văn hóa phi vật thể đại diện của nhân loại.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/C%E1%BB%95ng_%C4%91%E1%BB%81n_H%C3%B9ng_%28Ph%C3%BA_Th%E1%BB%8D%29.jpg/960px-C%E1%BB%95ng_%C4%91%E1%BB%81n_H%C3%B9ng_%28Ph%C3%BA_Th%E1%BB%8D%29.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/C%E1%BB%95ng_%C4%91%E1%BB%81n_H%C3%B9ng_%28Ph%C3%BA_Th%E1%BB%8D%29.jpg/960px-C%E1%BB%95ng_%C4%91%E1%BB%81n_H%C3%B9ng_%28Ph%C3%BA_Th%E1%BB%8D%29.jpg',
         caption: 'Cổng Đền Hùng tại núi Nghĩa Lĩnh, Phú Thọ',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/%C4%90%E1%BB%81n_H%C3%B9ng%2C_Ph%C3%BA_Th%E1%BB%8D_%281%29.jpg/960px-%C4%90%E1%BB%81n_H%C3%B9ng%2C_Ph%C3%BA_Th%E1%BB%8D_%281%29.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/%C4%90%E1%BB%81n_H%C3%B9ng%2C_Ph%C3%BA_Th%E1%BB%8D_%281%29.jpg/960px-%C4%90%E1%BB%81n_H%C3%B9ng%2C_Ph%C3%BA_Th%E1%BB%8D_%281%29.jpg',
         caption: 'Khu di tích lịch sử Đền Hùng, Phú Thọ',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Banh_chung_vuong.jpg/960px-Banh_chung_vuong.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Banh_chung_vuong.jpg/960px-Banh_chung_vuong.jpg',
         caption: 'Bánh chưng dâng cúng các Vua Hùng',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/%C4%90%E1%BB%81n_H%C3%B9ng.JPG/960px-%C4%90%E1%BB%81n_H%C3%B9ng.JPG',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/%C4%90%E1%BB%81n_H%C3%B9ng.JPG/960px-%C4%90%E1%BB%81n_H%C3%B9ng.JPG',
         caption: 'Quần thể di tích Đền Hùng linh thiêng',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
@@ -942,22 +944,22 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Lễ Phật Đản (Rằm tháng Tư Âm lịch) là một trong những ngày lễ lớn nhất của Phật giáo, được Liên Hợp Quốc công nhận là Ngày Vesak.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Ch%C3%B9a_Gi%C3%A1c_%C3%82n_%28ban_th%E1%BB%9D_Ph%E1%BA%ADt_%C4%90%E1%BA%A3n_sinh%2C_d%E1%BB%8Bp_%C4%90%E1%BA%A1i_L%E1%BB%85_Ph%E1%BA%ADt_%C4%91%E1%BA%A3n_sanh_n%C4%83m_2022%2C_nghi_th%E1%BB%A9c_t%E1%BA%AFm_Ph%E1%BA%ADt%29_%281%29.jpg/960px-Ch%C3%B9a_Gi%C3%A1c_%C3%82n_%28ban_th%E1%BB%9D_Ph%E1%BA%ADt_%C4%90%E1%BA%A3n_sinh%2C_d%E1%BB%8Bp_%C4%90%E1%BA%A1i_L%E1%BB%85_Ph%E1%BA%ADt_%C4%91%E1%BA%A3n_sanh_n%C4%83m_2022%2C_nghi_th%E1%BB%A9c_t%E1%BA%AFm_Ph%E1%BA%ADt%29_%281%29.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Ch%C3%B9a_Gi%C3%A1c_%C3%82n_%28ban_th%E1%BB%9D_Ph%E1%BA%ADt_%C4%90%E1%BA%A3n_sinh%2C_d%E1%BB%8Bp_%C4%90%E1%BA%A1i_L%E1%BB%85_Ph%E1%BA%ADt_%C4%91%E1%BA%A3n_sanh_n%C4%83m_2022%2C_nghi_th%E1%BB%A9c_t%E1%BA%AFm_Ph%E1%BA%ADt%29_%281%29.jpg/960px-Ch%C3%B9a_Gi%C3%A1c_%C3%82n_%28ban_th%E1%BB%9D_Ph%E1%BA%ADt_%C4%90%E1%BA%A3n_sinh%2C_d%E1%BB%8Bp_%C4%90%E1%BA%A1i_L%E1%BB%85_Ph%E1%BA%ADt_%C4%91%E1%BA%A3n_sanh_n%C4%83m_2022%2C_nghi_th%E1%BB%A9c_t%E1%BA%AFm_Ph%E1%BA%ADt%29_%281%29.jpg',
         caption: 'Nghi thức Tắm Phật dịp Đại lễ Phật Đản tại Việt Nam',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Dai_le_vesak_sa_dec.JPG/960px-Dai_le_vesak_sa_dec.JPG',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Dai_le_vesak_sa_dec.JPG/960px-Dai_le_vesak_sa_dec.JPG',
         caption: 'Đại lễ Vesak tại Sa Đéc, Đồng Tháp',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Bangkok_Vesak_-_2017-05-07_%28015%29.jpg/960px-Bangkok_Vesak_-_2017-05-07_%28015%29.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Bangkok_Vesak_-_2017-05-07_%28015%29.jpg/960px-Bangkok_Vesak_-_2017-05-07_%28015%29.jpg',
         caption: 'Đèn hoa rực rỡ mùa Phật Đản',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Bangkok_Vesak_-_2017-05-07_%28034%29.jpg/960px-Bangkok_Vesak_-_2017-05-07_%28034%29.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/Bangkok_Vesak_-_2017-05-07_%28034%29.jpg/960px-Bangkok_Vesak_-_2017-05-07_%28034%29.jpg',
         caption: 'Không khí trang nghiêm trong lễ Vesak',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
@@ -980,13 +982,13 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Diễn ra vào giờ Ngọ ngày mùng 5 tháng 5 Âm lịch, Tết Đoan Ngọ là dịp người Việt dâng cúng hoa quả mùa hè (mận, vải), cơm rượu nếp, bánh gio lên tổ tiên.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Auspicious_plants_%28Dragon_Boat_Festival%29.jpg/960px-Auspicious_plants_%28Dragon_Boat_Festival%29.jpg',
-        caption: 'Lá thơm và thảo mộc truyền thống dịp Tết Đoan Ngọ',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/B%C3%A1nh_tro_m%E1%BA%ADt_m%C3%ADa.jpg/960px-B%C3%A1nh_tro_m%E1%BA%ADt_m%C3%ADa.jpg',
+        caption: 'Bánh tro chấm mật mía — thức quà truyền thống đặc trưng Tết Đoan Ngọ Việt Nam',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Litchis_au_march%C3%A9.JPG/960px-Litchis_au_march%C3%A9.JPG',
-        caption: 'Vải thiều chín rộ mùa Tết Đoan Ngọ 5/5',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Litchis_au_march%C3%A9.JPG/960px-Litchis_au_march%C3%A9.JPG',
+        caption: 'Vải thiều chín đỏ mọng mùa Tết Đoan Ngọ mùng 5/5',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
@@ -995,8 +997,8 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Rambutan_5.jpg/960px-Rambutan_5.jpg',
-        caption: 'Hoa quả nhiệt đới chín rộ dịp Đoan Ngọ',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/Rambutan_5.jpg/960px-Rambutan_5.jpg',
+        caption: 'Hoa quả nhiệt đới đầu hạ trong mâm lễ Đoan Ngọ',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -1019,23 +1021,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Lễ Vu Lan (15/7 Âm lịch) là dịp đặc biệt để mỗi người con bày tỏ lòng hiếu thảo với cha mẹ hiện tiền và tưởng nhớ ông bà tổ tiên đã khuất.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Collecting_lotus_flowers%2C_Vietnam.jpg/960px-Collecting_lotus_flowers%2C_Vietnam.jpg',
-        caption: 'Mùa hoa sen thanh khiết tại Việt Nam',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Ghost_Festival_Roses.jpg/960px-Ghost_Festival_Roses.jpg',
+        caption: 'Bông hồng đỏ và trắng trong nghi lễ Bông hồng cài áo mùa Vu Lan tại Việt Nam',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Collecting_lotus_flowers%2C_Vietnam_%2843865815780%29.jpg/960px-Collecting_lotus_flowers%2C_Vietnam_%2843865815780%29.jpg',
-        caption: 'Hương sen dâng lễ mùa Vu Lan báo hiếu',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Vu_Lan_Thang_Hoi_PL_2559_Buddhist_temple_in_2015_02.jpg/960px-Vu_Lan_Thang_Hoi_PL_2559_Buddhist_temple_in_2015_02.jpg',
+        caption: 'Không khí trang nghiêm Đại lễ Vu Lan báo hiếu tại chùa Việt',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Lotus_flower_from_the_Mekong_Delta%2C_Vietnam.jpg/960px-Lotus_flower_from_the_Mekong_Delta%2C_Vietnam.jpg',
-        caption: 'Đóa sen hồng đồng bằng sông Cửu Long',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/Collecting_lotus_flowers%2C_Vietnam.jpg/960px-Collecting_lotus_flowers%2C_Vietnam.jpg',
+        caption: 'Đóa sen thanh khiết dâng Phật và cha mẹ mùa báo hiếu',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Collecting_lotus_flowers%2C_Vietnam_%2845683800641%29.jpg/960px-Collecting_lotus_flowers%2C_Vietnam_%2845683800641%29.jpg',
-        caption: 'Thu hái sen sớm mai dâng lễ báo hiếu',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/Collecting_lotus_flowers%2C_Vietnam_%2843865815780%29.jpg/960px-Collecting_lotus_flowers%2C_Vietnam_%2843865815780%29.jpg',
+        caption: 'Hương sen tháng Bảy tưởng nhớ công ơn sinh thành',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -1058,23 +1060,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Tết Trung Thu (15/8 Âm lịch) là biểu tượng của sự đoàn tụ gia đình dưới ánh trăng tròn sáng nhất mùa thu. Trẻ em rước đèn lồng, còn người lớn quây quần thưởng trà, cắt bánh nướng bánh dẻo.',
     images: [
       {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Den_ong_sao.JPG/960px-Den_ong_sao.JPG',
+        caption: 'Đèn ông sao năm cánh — biểu tượng tuổi thơ mùa Tết Trung Thu Việt Nam',
+        credit: 'Wikimedia Commons · CC BY-SA',
+      },
+      {
         uri: 'https://upload.wikimedia.org/wikipedia/commons/1/19/Mooncake1.jpg',
-        caption: 'Bánh Trung Thu truyền thống mùa đoàn viên',
+        caption: 'Bánh nướng Trung Thu truyền thống mùa đoàn viên',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
         uri: 'https://upload.wikimedia.org/wikipedia/commons/2/28/Hoi_An_lanterns_at_night.jpg',
-        caption: 'Sắc đèn lồng rực rỡ mùa Trung Thu tại Hội An',
+        caption: 'Sắc đèn lồng rực rỡ đêm Rằm tháng Tám',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/LANTERNS_OF_HOI_AN_01.jpg/960px-LANTERNS_OF_HOI_AN_01.jpg',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/LANTERNS_OF_HOI_AN_01.jpg/960px-LANTERNS_OF_HOI_AN_01.jpg',
         caption: 'Phố đèn lồng truyền thống lung linh về đêm',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/LANTERNS_OF_HOI_AN_02.jpg/960px-LANTERNS_OF_HOI_AN_02.jpg',
-        caption: 'Đèn lồng thủ công đa sắc màu mùa Trung Thu',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -1097,23 +1099,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Rằm tháng Mười Âm lịch (Tết Hạ Nguyên hay Tết Cơm mới) là dịp người Việt nấu cơm gạo nếp mới gặt dâng cúng ông bà tổ tiên để bày tỏ lòng biết ơn và cầu mùa màng bội thu.',
     images: [
       {
-        uri: 'https://live.staticflickr.com/8258/8695255252_8818cdee62_b.jpg',
-        caption: 'Mùa lúa chín vàng rực rỡ trên đồng quê Việt Nam',
-        credit: 'Flickr · CC BY',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Terraces_in_Che_Cu_Nha_commune,_Mu_Cang_Chai_(Unsplash).jpg/960px-Terraces_in_Che_Cu_Nha_commune,_Mu_Cang_Chai_(Unsplash).jpg',
+        caption: 'Ruộng bậc thang lúa chín vàng mùa thu hoạch mừng Tết Cơm mới Việt Nam',
+        credit: 'Wikimedia Commons · CC0',
       },
       {
-        uri: 'https://live.staticflickr.com/4013/4699742812_9cf18da357_b.jpg',
-        caption: 'Thu hoạch vụ mùa dâng cơm mới',
-        credit: 'Flickr · CC BY',
-      },
-      {
-        uri: 'https://live.staticflickr.com/4008/4705991971_eb54009c44_b.jpg',
-        caption: 'Niềm vui được mùa của nhà nông',
-        credit: 'Flickr · CC BY',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/66/Mu_Cang_Chai_Town_-_Yen_Bai_-_Vietnam.jpg/960px-Mu_Cang_Chai_Town_-_Yen_Bai_-_Vietnam.jpg',
+        caption: 'Mùa vàng no ấm trên khắp nẻo vùng cao Việt Nam',
+        credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
         uri: 'https://live.staticflickr.com/5283/5337645361_1c4d1b262d_b.jpg',
-        caption: 'Hạt gạo quê hương dâng cúng tổ tiên',
+        caption: 'Hạt gạo nếp mới thơm dẻo dâng cúng ông bà tổ tiên',
+        credit: 'Flickr · CC BY',
+      },
+      {
+        uri: 'https://live.staticflickr.com/8258/8695255252_8818cdee62_b.jpg',
+        caption: 'Cánh đồng lúa trĩu bông tạ ơn mưa thuận gió hòa',
         credit: 'Flickr · CC BY',
       },
     ],
@@ -1135,23 +1137,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Ngày 23 tháng Chạp hằng năm là dịp các vị Thần Bếp lên thiên đình bẩm báo với Ngọc Hoàng về việc làm ăn, cư xử của gia chủ. Gia đình thường cúng trước 12 giờ trưa và phóng sinh cá chép đỏ.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Red_carps.jpg/960px-Red_carps.jpg',
+        local: require('../../../assets/holidays/ong-tao.jpg'),
+        caption: 'Ba chú cá chép đỏ vượt mây vàng tiễn Ông Công Ông Táo chầu trời ngày 23 tháng Chạp',
+        credit: 'Famora Editorial Illustration',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Red_carps.jpg/960px-Red_carps.jpg',
         caption: 'Cá chép đỏ cúng và phóng sinh ngày 23 tháng Chạp',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Red_carps_2.jpg/960px-Red_carps_2.jpg',
-        caption: 'Đàn cá chép đỏ tiễn Ông Công Ông Táo',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Red_carps_2.jpg/960px-Red_carps_2.jpg',
+        caption: 'Đàn cá chép đỏ khỏe mạnh chuẩn bị nghi thức phóng sinh',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Red_and_white_carp_in_the_river.jpg/960px-Red_and_white_carp_in_the_river.jpg',
-        caption: 'Cá chép phóng sinh về sông hồ',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Cyprinus_carpio.jpeg/960px-Cyprinus_carpio.jpeg',
-        caption: 'Cá chép khỏe mạnh chuẩn bị lễ 23 tháng Chạp',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Red_and_white_carp_in_the_river.jpg/960px-Red_and_white_carp_in_the_river.jpg',
+        caption: 'Thả cá chép nhẹ nhàng về sông hồ sạch',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -1174,23 +1176,23 @@ export const HOLIDAYS_CATALOG: HolidayInfo[] = [
       'Lễ Trừ Tịch diễn ra vào đúng thời khắc chuyển giao giữa năm cũ và năm mới (23h–1h đêm cuối năm Âm lịch), gồm hai lễ: cúng ngoài trời đón quan Hành Khiển mới và cúng trong nhà mời gia tiên về ăn Tết.',
     images: [
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Newyears_fireworks_at_Round_Quarter_of_YHPV_18-02-2026_E1.jpg/960px-Newyears_fireworks_at_Round_Quarter_of_YHPV_18-02-2026_E1.jpg',
-        caption: 'Pháo hoa rực rỡ đêm Giao thừa tại Việt Nam',
+        local: require('../../../assets/holidays/giao-thua.jpg'),
+        caption: 'Mâm cúng Giao thừa ngoài trời ấm cúng dưới pháo hoa đêm 30 Tết cổ truyền',
+        credit: 'Famora Editorial Illustration',
+      },
+      {
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Newyears_fireworks_at_Round_Quarter_of_YHPV_18-02-2026_E2.jpg/960px-Newyears_fireworks_at_Round_Quarter_of_YHPV_18-02-2026_E2.jpg',
+        caption: 'Pháo hoa rực rỡ thời khắc chuyển giao năm mới Âm lịch',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Newyears_fireworks_at_Round_Quarter_of_YHPV_18-02-2026_E2.jpg/960px-Newyears_fireworks_at_Round_Quarter_of_YHPV_18-02-2026_E2.jpg',
-        caption: 'Khoảnh khắc chuyển giao năm mới',
-        credit: 'Wikimedia Commons · CC BY-SA',
-      },
-      {
-        uri: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg',
-        caption: 'Hồ Hoàn Kiếm — tâm điểm đón Giao thừa tại Hà Nội',
+        uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg/960px-Hanoi%2C_Vietnam%2C_Hoan_Kiem_Lake.jpg',
+        caption: 'Hồ Hoàn Kiếm — tâm điểm đón Giao thừa tại Thủ đô',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
       {
         uri: 'https://upload.wikimedia.org/wikipedia/commons/1/1c/Hoan_Kiem.jpg',
-        caption: 'Tháp Rùa lung linh trong đêm cuối năm',
+        caption: 'Tháp Rùa lung linh trong đêm Trừ Tịch',
         credit: 'Wikimedia Commons · CC BY-SA',
       },
     ],
@@ -1261,23 +1263,55 @@ export interface HolidayYearOccurrence {
   year: number;
   solarDate: IsoDate;
   daysDiff: number;
+  weekday: string;
+  isWeekend: boolean;
+  lunarYearLabel?: string;
 }
 
-/** Multi-year read-only timeline (current year through +4 years) for the "Dòng thời gian" tab. */
-export function getHolidayTimelineYears(holiday: HolidayInfo, today: IsoDate): HolidayYearOccurrence[] {
+/** Upcoming multi-year occurrences enriched with weekday, weekend flag, and Can Chi year (supports up to year 2100). */
+export function getHolidayTimelineYears(
+  holiday: HolidayInfo,
+  today: IsoDate,
+  count = 5,
+): HolidayYearOccurrence[] {
+  const safeCount = Math.max(1, Math.min(count, 50));
   const { y } = parseIso(today);
+
   if (!holiday.lunar) {
-    return Array.from({ length: 5 }, (_, idx) => {
-      const year = y + idx;
+    const thisYear = toIso({ y, m: holiday.month, d: holiday.day });
+    const startYear = thisYear >= today ? y : y + 1;
+    const results: HolidayYearOccurrence[] = [];
+    for (let idx = 0; idx < safeCount && startYear + idx <= 2100; idx++) {
+      const year = startYear + idx;
       const solarDate = toIso({ y: year, m: holiday.month, d: holiday.day });
-      return { year, solarDate, daysDiff: diffDays(today, solarDate) };
-    });
+      const wdIdx = weekdayMon0(solarDate);
+      results.push({
+        year,
+        solarDate,
+        daysDiff: diffDays(today, solarDate),
+        weekday: weekdayName(solarDate),
+        isWeekend: wdIdx >= 5,
+      });
+    }
+    return results;
   }
 
-  const dates = (LUNAR_SOLAR_DATES[holiday.key] ?? []).filter(d => parseIso(d).y >= y);
-  return dates.map(solarDate => ({
-    year: parseIso(solarDate).y,
-    solarDate,
-    daysDiff: diffDays(today, solarDate),
-  }));
+  const results: HolidayYearOccurrence[] = [];
+  for (let lunarYear = Math.max(1900, y - 1); lunarYear <= 2099 && results.length < safeCount; lunarYear++) {
+    const solarDate = lunarToSolarIso(holiday.day, holiday.month, lunarYear, false, true);
+    if (!solarDate || solarDate < today) {
+      continue;
+    }
+    const year = parseIso(solarDate).y;
+    const wdIdx = weekdayMon0(solarDate);
+    results.push({
+      year,
+      solarDate,
+      daysDiff: diffDays(today, solarDate),
+      weekday: weekdayName(solarDate),
+      isWeekend: wdIdx >= 5,
+      lunarYearLabel: canChiYear(lunarYear),
+    });
+  }
+  return results;
 }

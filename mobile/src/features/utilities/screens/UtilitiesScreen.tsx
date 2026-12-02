@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BookOpenText,
@@ -74,10 +84,139 @@ function currentZodiacIndexVn(): number {
   return Math.floor(((hour + 1) % 24) / 2);
 }
 
+function AnimatedTempBar({
+  temp,
+  hourLabel,
+  targetHeight,
+  index,
+  epoch,
+  barColor,
+  textColor,
+  subTextColor,
+  reduceMotion,
+}: {
+  temp: number;
+  hourLabel: string;
+  targetHeight: number;
+  index: number;
+  epoch: number;
+  barColor: string;
+  textColor: string;
+  subTextColor: string;
+  reduceMotion: boolean;
+}) {
+  const heightVal = useSharedValue(reduceMotion ? targetHeight : 6);
+  const labelProgress = useSharedValue(reduceMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      heightVal.value = targetHeight;
+      labelProgress.value = 1;
+      return;
+    }
+    heightVal.value = 6;
+    labelProgress.value = 0;
+    const delayMs = index * 65;
+    heightVal.value = withDelay(
+      delayMs,
+      withSpring(targetHeight, { damping: 12, stiffness: 175, mass: 0.8 }),
+    );
+    labelProgress.value = withDelay(
+      delayMs + 35,
+      withTiming(1, { duration: 240, easing: Easing.out(Easing.quad) }),
+    );
+  }, [epoch, heightVal, index, labelProgress, reduceMotion, targetHeight]);
+
+  const barAnimStyle = useAnimatedStyle(() => ({
+    height: heightVal.value,
+  }));
+
+  const tempLabelStyle = useAnimatedStyle(() => ({
+    opacity: labelProgress.value,
+    transform: [{ translateY: (1 - labelProgress.value) * 5 }],
+  }));
+
+  return (
+    <View style={styles.barCol}>
+      <Animated.View style={tempLabelStyle}>
+        <AppText style={[styles.barTemp, { color: textColor }]}>{temp}°</AppText>
+      </Animated.View>
+      <View style={styles.barTrack}>
+        <Animated.View style={[styles.barFill, { backgroundColor: barColor }, barAnimStyle]} />
+      </View>
+      <AppText style={[styles.barHour, { color: subTextColor }]}>{hourLabel}</AppText>
+    </View>
+  );
+}
+
+function AnimatedForecastRow({
+  dateLabel,
+  kind,
+  label,
+  minTemp,
+  maxTemp,
+  index,
+  epoch,
+  primaryColor,
+  textColor,
+  subTextColor,
+  reduceMotion,
+}: {
+  dateLabel: string;
+  kind: WeatherKind;
+  label: string;
+  minTemp: number;
+  maxTemp: number;
+  index: number;
+  epoch: number;
+  primaryColor: string;
+  textColor: string;
+  subTextColor: string;
+  reduceMotion: boolean;
+}) {
+  const progress = useSharedValue(reduceMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      progress.value = 1;
+      return;
+    }
+    progress.value = 0;
+    progress.value = withDelay(
+      110 + index * 55,
+      withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) }),
+    );
+  }, [epoch, index, progress, reduceMotion]);
+
+  const rowAnim = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateX: (1 - progress.value) * 12 }],
+  }));
+
+  return (
+    <Animated.View style={[styles.dailyRow, rowAnim]}>
+      <AppText style={styles.dailyDate}>{dateLabel}</AppText>
+      <View style={styles.dailyMid}>
+        <WeatherGlyph kind={kind} color={primaryColor} size={16} />
+        <AppText variant="caption" color={subTextColor} numberOfLines={1}>
+          {label}
+        </AppText>
+      </View>
+      <AppText variant="caption" style={{ color: textColor }}>
+        {minTemp}° – {maxTemp}°
+      </AppText>
+    </Animated.View>
+  );
+}
+
 export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities'>) {
   const { palette, weatherCity: city, setWeatherCity: setCity } = usePreferences();
   const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
+  const reduceMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState<UtilityTab>(route.params?.section ?? 'WEATHER');
+  const [segmentWidth, setSegmentWidth] = useState(0);
+  const [animEpoch, setAnimEpoch] = useState(0);
   const [weather, setWeather] = useState<WeatherSummary | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
   const [weatherError, setWeatherError] = useState(false);
@@ -86,6 +225,51 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
   const [cityQuery, setCityQuery] = useState('');
   const [cityResults, setCityResults] = useState<WeatherCity[]>([]);
   const [ritualQuery, setRitualQuery] = useState('');
+
+  const pillProgress = useSharedValue(activeTab === 'WEATHER' ? 0 : 1);
+  const paneProgress = useSharedValue(1);
+  const summaryScale = useSharedValue(1);
+
+  useEffect(() => {
+    const target = activeTab === 'WEATHER' ? 0 : 1;
+    pillProgress.value = reduceMotion
+      ? target
+      : withSpring(target, { damping: 18, stiffness: 220, mass: 0.8 });
+  }, [activeTab, pillProgress, reduceMotion]);
+
+  useEffect(() => {
+    if (!isFocused) {
+      return;
+    }
+    setAnimEpoch(n => n + 1);
+    if (!reduceMotion) {
+      paneProgress.value = 0;
+      paneProgress.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) });
+      summaryScale.value = 0.94;
+      summaryScale.value = withSpring(1, { damping: 14, stiffness: 180 });
+    } else {
+      paneProgress.value = 1;
+      summaryScale.value = 1;
+    }
+  }, [activeTab, isFocused, weather, paneProgress, reduceMotion, summaryScale]);
+
+  const pillAnimStyle = useAnimatedStyle(() => {
+    const innerWidth = Math.max(0, segmentWidth - 8);
+    const halfWidth = innerWidth / 2;
+    return {
+      width: halfWidth,
+      transform: [{ translateX: pillProgress.value * halfWidth }],
+    };
+  });
+
+  const paneAnimStyle = useAnimatedStyle(() => ({
+    opacity: 0.35 + paneProgress.value * 0.65,
+    transform: [{ translateY: (1 - paneProgress.value) * 10 }],
+  }));
+
+  const heroSummaryAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: summaryScale.value }],
+  }));
 
   useEffect(() => {
     const q = cityQuery.trim();
@@ -213,7 +397,16 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
         </View>
 
         {/* Segmented Switcher */}
-        <View style={[styles.segmentWrap, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
+        <View
+          onLayout={e => setSegmentWidth(e.nativeEvent.layout.width)}
+          style={[styles.segmentWrap, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}
+        >
+          {segmentWidth > 0 ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.segmentSlider, { backgroundColor: palette.primary }, pillAnimStyle]}
+            />
+          ) : null}
           {(
             [
               { key: 'WEATHER', label: 'Thời tiết & Canh giờ' },
@@ -230,7 +423,7 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                 }}
                 style={[
                   styles.segmentItem,
-                  selected && { backgroundColor: palette.primary, borderColor: palette.primary },
+                  segmentWidth === 0 && selected && { backgroundColor: palette.primary },
                 ]}
               >
                 <AppText
@@ -246,6 +439,7 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
           })}
         </View>
 
+        <Animated.View style={paneAnimStyle}>
         {activeTab === 'WEATHER' ? (
           <View style={styles.sectionGap}>
             {/* Split-pane Weather Card */}
@@ -292,7 +486,7 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                 <>
                   {/* Split Pane: Left Summary + Right 6-hour Bar Chart */}
                   <View style={styles.splitWeatherRow}>
-                    <View style={styles.splitLeft}>
+                    <Animated.View style={[styles.splitLeft, heroSummaryAnimStyle]}>
                       <View style={styles.tempIconRow}>
                         <AppText style={[styles.tempBig, { color: palette.primary }]}>{weather.currentTemp}°</AppText>
                         <WeatherGlyph kind={weather.kind} color={palette.primary} size={28} />
@@ -312,7 +506,7 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                           </AppText>
                         </View>
                       </View>
-                    </View>
+                    </Animated.View>
 
                     <View style={[styles.splitRight, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
                       <AppText style={[styles.chartCaption, { color: palette.primary }]}>NHIỆT ĐỘ TỚI</AppText>
@@ -321,21 +515,18 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                           const ratio = (slot.temp - chartMin) / Math.max(1, chartMax - chartMin);
                           const barH = Math.round(14 + ratio * 30);
                           return (
-                            <View key={`${slot.time}-${idx}`} style={styles.barCol}>
-                              <AppText style={[styles.barTemp, { color: palette.text }]}>{slot.temp}°</AppText>
-                              <View
-                                style={[
-                                  styles.barFill,
-                                  {
-                                    height: barH,
-                                    backgroundColor: idx === 0 ? palette.primary : palette.borderStrong,
-                                  },
-                                ]}
-                              />
-                              <AppText style={[styles.barHour, { color: palette.textSecondary }]}>
-                                {slot.time.slice(0, 2)}h
-                              </AppText>
-                            </View>
+                            <AnimatedTempBar
+                              key={`${slot.time}-${idx}`}
+                              temp={slot.temp}
+                              hourLabel={`${slot.time.slice(0, 2)}h`}
+                              targetHeight={barH}
+                              index={idx}
+                              epoch={animEpoch}
+                              barColor={idx === 0 ? palette.primary : palette.borderStrong}
+                              textColor={palette.text}
+                              subTextColor={palette.textSecondary}
+                              reduceMotion={reduceMotion}
+                            />
                           );
                         })}
                       </View>
@@ -352,19 +543,21 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                   <Divider />
                   <AppText style={[styles.subTitle, { color: palette.primary }]}>5 NGÀY TỚI</AppText>
                   <View style={styles.dailyList}>
-                    {weather.daily.map(day => (
-                      <View key={day.date} style={styles.dailyRow}>
-                        <AppText style={styles.dailyDate}>{day.date.slice(5).split('-').reverse().join('/')}</AppText>
-                        <View style={styles.dailyMid}>
-                          <WeatherGlyph kind={day.kind} color={palette.primary} size={16} />
-                          <AppText variant="caption" color={palette.textSecondary} numberOfLines={1}>
-                            {day.label}
-                          </AppText>
-                        </View>
-                        <AppText variant="caption" style={{ color: palette.text }}>
-                          {day.minTemp}° – {day.maxTemp}°
-                        </AppText>
-                      </View>
+                    {weather.daily.map((day, idx) => (
+                      <AnimatedForecastRow
+                        key={day.date}
+                        dateLabel={day.date.slice(5).split('-').reverse().join('/')}
+                        kind={day.kind}
+                        label={day.label}
+                        minTemp={day.minTemp}
+                        maxTemp={day.maxTemp}
+                        index={idx}
+                        epoch={animEpoch}
+                        primaryColor={palette.primary}
+                        textColor={palette.text}
+                        subTextColor={palette.textSecondary}
+                        reduceMotion={reduceMotion}
+                      />
                     ))}
                   </View>
                 </>
@@ -494,6 +687,7 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
             ))}
           </View>
         )}
+        </Animated.View>
       </ScrollView>
 
       {/* Location Picker Modal */}
@@ -588,6 +782,14 @@ const styles = StyleSheet.create({
     padding: 4,
     borderRadius: radius.pill,
     borderWidth: 1,
+    position: 'relative',
+  },
+  segmentSlider: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: radius.pill,
   },
   segmentItem: {
     flex: 1,
@@ -629,6 +831,7 @@ const styles = StyleSheet.create({
   barsWrap: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', minHeight: 84, paddingTop: 4 },
   barCol: { alignItems: 'center', gap: 4, flex: 1 },
   barTemp: { fontFamily: fonts.sansSemiBold, fontSize: 10, lineHeight: 13 },
+  barTrack: { height: 46, justifyContent: 'flex-end', alignItems: 'center' },
   barFill: { width: 10, borderRadius: 5 },
   barHour: { fontSize: 10, lineHeight: 13 },
   adviceBox: { padding: spacing.sm, borderRadius: radius.md, borderWidth: 1 },

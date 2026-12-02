@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check } from 'lucide-react-native';
+import { Check, Lock } from 'lucide-react-native';
 import {
   AppText,
   Button,
@@ -18,10 +18,12 @@ import {
   colors,
   eventTypeOrder,
   eventTypeStyles,
+  radius,
   spacing,
+  usePreferences,
 } from '../../../shared/theme';
 import { EventType } from '../../../shared/types/domain';
-import { parseIso, toIso, todayVn } from '../../../shared/utils/date';
+import { formatLongDate, parseIso, toIso, todayVn } from '../../../shared/utils/date';
 import { runAction } from '../../../shared/api/runAction';
 import { useSession } from '../../../app/session/SessionContext';
 import type { RootScreenProps } from '../../../app/navigation/types';
@@ -65,8 +67,10 @@ export function CreateEventScreen({
   route,
   navigation,
 }: RootScreenProps<'CreateEvent'>) {
+  const { palette } = usePreferences();
   const { activeFamily, personalCalendar } = useSession();
   const editId = route.params?.eventId;
+  const isDateLocked = Boolean(route.params?.lockDate && !editId);
   const [scope, setScope] = useState<'FAMILY' | 'PERSONAL'>(() =>
     (route.params?.familyId && route.params.familyId === personalCalendar?.id) || !activeFamily
       ? 'PERSONAL'
@@ -104,7 +108,7 @@ export function CreateEventScreen({
         month: initial.m,
         year: initial.y,
         leapMonth: false,
-        yearly: YEARLY_BY_DEFAULT.includes(prefillType),
+        yearly: isDateLocked ? false : YEARLY_BY_DEFAULT.includes(prefillType),
         startTime: '',
         location: '',
         description: '',
@@ -147,9 +151,11 @@ export function CreateEventScreen({
 
   const onTypeChange = (t: EventType) => {
     setValue('type', t);
-    setValue('yearly', YEARLY_BY_DEFAULT.includes(t));
-    if (t === 'DEATH_ANNIVERSARY') {
-      setValue('calendarType', 'LUNAR'); // ngày giỗ thường tính theo âm lịch
+    if (!isDateLocked) {
+      setValue('yearly', YEARLY_BY_DEFAULT.includes(t));
+      if (t === 'DEATH_ANNIVERSARY') {
+        setValue('calendarType', 'LUNAR'); // ngày giỗ thường tính theo âm lịch
+      }
     }
   };
 
@@ -303,76 +309,97 @@ export function CreateEventScreen({
         <AppText variant="heading" accessibilityRole="header">
           Ngày diễn ra
         </AppText>
-        <Segmented
-          accessibilityLabel="Loại lịch"
-          value={calendarType}
-          onChange={onCalendarTypeChange}
-          options={[
-            { value: 'SOLAR', label: 'Dương lịch' },
-            { value: 'LUNAR', label: 'Âm lịch' },
-          ]}
-        />
-        <View style={styles.dateRow}>
-          <Controller
-            control={control}
-            name="day"
-            render={({ field }) => (
-              <SelectField
-                label="Ngày"
-                value={field.value}
-                options={
-                  calendarType === 'LUNAR'
-                    ? DAY_OPTIONS.slice(0, 30)
-                    : DAY_OPTIONS
-                }
-                onChange={field.onChange}
-                error={errors.day?.message}
-              />
-            )}
-          />
-          <Controller
-            control={control}
-            name="month"
-            render={({ field }) => (
-              <SelectField
-                label="Tháng"
-                value={field.value}
-                options={MONTH_OPTIONS}
-                onChange={field.onChange}
-              />
-            )}
-          />
-        </View>
-        <Controller
-          control={control}
-          name="year"
-          render={({ field }) => (
-            <SelectField
-              label={calendarType === 'LUNAR' ? 'Năm âm lịch' : 'Năm'}
-              value={field.value}
-              options={YEAR_OPTIONS}
-              onChange={field.onChange}
-            />
-          )}
-        />
-        {calendarType === 'LUNAR' && (
+        {isDateLocked ? (
+          <View
+            style={[
+              styles.lockedDateBox,
+              { backgroundColor: palette.surfaceSunken, borderColor: palette.borderStrong },
+            ]}
+          >
+            <View style={[styles.lockedIconWrap, { backgroundColor: palette.primarySoft }]}>
+              <Lock size={16} color={palette.primary} />
+            </View>
+            <View style={styles.lockedTextWrap}>
+              <AppText variant="bodyStrong">{formatLongDate(toIso(initial))}</AppText>
+              <AppText variant="caption" color={palette.textSecondary}>
+                Ngày/tháng/năm đã cố định theo dịp lễ được chọn
+              </AppText>
+            </View>
+          </View>
+        ) : (
           <>
+            <Segmented
+              accessibilityLabel="Loại lịch"
+              value={calendarType}
+              onChange={onCalendarTypeChange}
+              options={[
+                { value: 'SOLAR', label: 'Dương lịch' },
+                { value: 'LUNAR', label: 'Âm lịch' },
+              ]}
+            />
+            <View style={styles.dateRow}>
+              <Controller
+                control={control}
+                name="day"
+                render={({ field }) => (
+                  <SelectField
+                    label="Ngày"
+                    value={field.value}
+                    options={
+                      calendarType === 'LUNAR'
+                        ? DAY_OPTIONS.slice(0, 30)
+                        : DAY_OPTIONS
+                    }
+                    onChange={field.onChange}
+                    error={errors.day?.message}
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name="month"
+                render={({ field }) => (
+                  <SelectField
+                    label="Tháng"
+                    value={field.value}
+                    options={MONTH_OPTIONS}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+            </View>
             <Controller
               control={control}
-              name="leapMonth"
+              name="year"
               render={({ field }) => (
-                <SwitchRow
-                  label="Tháng nhuận"
-                  description="Chỉ bật khi ngày gốc rơi vào tháng nhuận. Các năm sau vẫn nhắc theo tháng thường."
+                <SelectField
+                  label={calendarType === 'LUNAR' ? 'Năm âm lịch' : 'Năm'}
                   value={field.value}
+                  options={YEAR_OPTIONS}
                   onChange={field.onChange}
                 />
               )}
             />
-            <AppText variant="caption" color={colors.textSecondary}>
-              Ngày 30 âm mà năm đó tháng chỉ có 29 ngày sẽ được tính vào ngày
-              cuối tháng.
-            </AppText>
+            {calendarType === 'LUNAR' && (
+              <>
+                <Controller
+                  control={control}
+                  name="leapMonth"
+                  render={({ field }) => (
+                    <SwitchRow
+                      label="Tháng nhuận"
+                      description="Chỉ bật khi ngày gốc rơi vào tháng nhuận. Các năm sau vẫn nhắc theo tháng thường."
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+                <AppText variant="caption" color={colors.textSecondary}>
+                  Ngày 30 âm mà năm đó tháng chỉ có 29 ngày sẽ được tính vào ngày
+                  cuối tháng.
+                </AppText>
+              </>
+            )}
           </>
         )}
         <Controller
@@ -513,6 +540,23 @@ const styles = StyleSheet.create({
   group: { gap: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   dateRow: { flexDirection: 'row', gap: spacing.md },
+  lockedDateBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+  },
+  lockedIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lockedTextWrap: { flex: 1, gap: 2 },
   footer: { flexDirection: 'row', gap: spacing.md },
   flex: { flex: 1 },
 });

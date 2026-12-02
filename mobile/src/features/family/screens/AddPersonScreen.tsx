@@ -6,10 +6,16 @@ import { Check, GitBranch } from 'lucide-react-native';
 import { AppText, Button, Card, Screen, SelectField, SwitchRow, TextField } from '../../../shared/ui';
 import { fonts, radius, spacing, usePreferences } from '../../../shared/theme';
 import { runAction } from '../../../shared/api/runAction';
-import type { PersonGender } from '../../../shared/types/domain';
+import type { FamilyPerson, PersonGender } from '../../../shared/types/domain';
 import { parseIso } from '../../../shared/utils/date';
 import type { RootScreenProps } from '../../../app/navigation/types';
 import { PersonForm, personSchema } from '../schemas';
+import {
+  getFatherCandidates,
+  getMotherCandidates,
+  getSpouseCandidates,
+  resolvePairedParentId,
+} from '../tree/personRelations';
 import {
   useCreatePersonMutation,
   useGetMembersQuery,
@@ -61,7 +67,7 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
     navigation.setOptions({ title: isEdit ? 'Sửa người thân' : 'Thêm người thân' });
   }, [isEdit, navigation]);
 
-  const { control, handleSubmit, formState, watch, reset } = useForm<PersonForm>({
+  const { control, handleSubmit, formState, watch, reset, setValue } = useForm<PersonForm>({
     resolver: zodResolver(personSchema),
     defaultValues: {
       fullName: '',
@@ -80,6 +86,8 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
       createAnniversary: true,
     },
   });
+
+  const presetPairedRef = useRef(false);
 
   useEffect(() => {
     if (existing && hydratedIdRef.current !== existing.id) {
@@ -104,22 +112,98 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
     }
   }, [existing, reset]);
 
+  useEffect(() => {
+    if (isEdit || presetPairedRef.current || persons.length === 0) {
+      return;
+    }
+    presetPairedRef.current = true;
+    if (presetFatherId && !presetMotherId) {
+      const pairedMother = resolvePairedParentId(presetFatherId, 'FATHER', '', persons);
+      if (pairedMother) {
+        setValue('motherId', pairedMother);
+      }
+    } else if (presetMotherId && !presetFatherId) {
+      const pairedFather = resolvePairedParentId(presetMotherId, 'MOTHER', '', persons);
+      if (pairedFather) {
+        setValue('fatherId', pairedFather);
+      }
+    }
+  }, [isEdit, persons, presetFatherId, presetMotherId, setValue]);
+
   const deceased = watch('deceased');
+  const watchedGender = watch('gender');
+  const watchedBirthYear = watch('birthYear');
+  const watchedFatherId = watch('fatherId') ?? '';
+  const watchedMotherId = watch('motherId') ?? '';
+  const watchedSpouseId = watch('spouseId') ?? '';
 
-  const otherPersons = useMemo(
-    () => persons.filter(p => p.id !== personId && p.id !== childIdToLinkParent),
-    [persons, personId, childIdToLinkParent],
-  );
+  const parsedBirthYear =
+    watchedBirthYear && /^\d{4}$/.test(watchedBirthYear) ? Number(watchedBirthYear) : undefined;
 
-  const relativeOptions = useMemo(
-    () => [
-      { value: '', label: '— Không chọn —' },
-      ...otherPersons.map(p => ({
+  const toSelectOptions = (list: FamilyPerson[], currentId: string, emptyLabel: string) => {
+    const ensured =
+      currentId && !list.some(p => p.id === currentId)
+        ? [...list, ...persons.filter(p => p.id === currentId)]
+        : list;
+    return [
+      { value: '', label: emptyLabel },
+      ...ensured.map(p => ({
         value: p.id,
         label: p.nickname ? `${p.nickname} (${p.fullName})` : p.fullName,
       })),
-    ],
-    [otherPersons],
+    ];
+  };
+
+  const fatherOptions = useMemo(
+    () =>
+      toSelectOptions(
+        getFatherCandidates({
+          allPersons: persons,
+          selfId: personId,
+          childIdToLinkParent,
+          currentSpouseId: watchedSpouseId || undefined,
+          selfBirthYear: parsedBirthYear,
+        }),
+        watchedFatherId,
+        '— Không chọn —',
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [persons, personId, childIdToLinkParent, watchedSpouseId, parsedBirthYear, watchedFatherId],
+  );
+
+  const motherOptions = useMemo(
+    () =>
+      toSelectOptions(
+        getMotherCandidates({
+          allPersons: persons,
+          selfId: personId,
+          childIdToLinkParent,
+          currentSpouseId: watchedSpouseId || undefined,
+          selfBirthYear: parsedBirthYear,
+        }),
+        watchedMotherId,
+        '— Không chọn —',
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [persons, personId, childIdToLinkParent, watchedSpouseId, parsedBirthYear, watchedMotherId],
+  );
+
+  const spouseOptions = useMemo(
+    () =>
+      toSelectOptions(
+        getSpouseCandidates({
+          allPersons: persons,
+          selfId: personId,
+          selfGender: watchedGender,
+          fatherId: watchedFatherId || undefined,
+          motherId: watchedMotherId || undefined,
+          childIdToLinkParent,
+        }),
+        watchedSpouseId,
+        '— Không chọn —',
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [persons, personId, watchedGender, watchedFatherId, watchedMotherId, childIdToLinkParent, watchedSpouseId],
   );
 
   const memberOptions = useMemo(() => {
@@ -372,18 +456,31 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
       <Card style={styles.groupCard}>
         <AppText variant="bodyStrong">Quan hệ trong cây gia phả</AppText>
         <AppText variant="caption" color={palette.textSecondary}>
-          Chọn Cha, Mẹ hoặc Vợ/Chồng để tự động nối nhánh trên sơ đồ gia phả.
+          Chọn Cha hoặc Mẹ sẽ tự động điền người phối ngẫu (nếu đã kết đôi trên gia phả).
         </AppText>
         <Controller
           control={control}
           name="fatherId"
           render={({ field }) => (
             <SelectField
-              label="Cha"
+              label="Cha (Bố)"
               value={field.value ?? ''}
-              options={relativeOptions}
-              onChange={field.onChange}
-              placeholder="Chọn người cha"
+              options={fatherOptions}
+              onChange={val => {
+                const nextFatherId = String(val);
+                field.onChange(nextFatherId);
+                const pairedMotherId = resolvePairedParentId(
+                  nextFatherId,
+                  'FATHER',
+                  watchedMotherId,
+                  persons,
+                  personId,
+                );
+                if (pairedMotherId !== watchedMotherId) {
+                  setValue('motherId', pairedMotherId, { shouldDirty: true });
+                }
+              }}
+              placeholder="Chỉ hiển thị người thân nam"
             />
           )}
         />
@@ -394,9 +491,22 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
             <SelectField
               label="Mẹ"
               value={field.value ?? ''}
-              options={relativeOptions}
-              onChange={field.onChange}
-              placeholder="Chọn người mẹ"
+              options={motherOptions}
+              onChange={val => {
+                const nextMotherId = String(val);
+                field.onChange(nextMotherId);
+                const pairedFatherId = resolvePairedParentId(
+                  nextMotherId,
+                  'MOTHER',
+                  watchedFatherId,
+                  persons,
+                  personId,
+                );
+                if (pairedFatherId !== watchedFatherId) {
+                  setValue('fatherId', pairedFatherId, { shouldDirty: true });
+                }
+              }}
+              placeholder="Chỉ hiển thị người thân nữ"
             />
           )}
         />
@@ -405,11 +515,23 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
           name="spouseId"
           render={({ field }) => (
             <SelectField
-              label="Vợ / Chồng"
+              label={
+                watchedGender === 'MALE'
+                  ? 'Vợ'
+                  : watchedGender === 'FEMALE'
+                    ? 'Chồng'
+                    : 'Vợ / Chồng'
+              }
               value={field.value ?? ''}
-              options={relativeOptions}
+              options={spouseOptions}
               onChange={field.onChange}
-              placeholder="Chọn vợ hoặc chồng"
+              placeholder={
+                watchedGender === 'MALE'
+                  ? 'Chọn người vợ'
+                  : watchedGender === 'FEMALE'
+                    ? 'Chọn người chồng'
+                    : 'Chọn vợ hoặc chồng'
+              }
             />
           )}
         />
