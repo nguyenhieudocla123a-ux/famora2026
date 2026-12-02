@@ -1,9 +1,17 @@
-import React, { useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { CalendarCheck, CalendarPlus, Send, ShieldCheck, Sparkles } from 'lucide-react-native';
-import { AppText, Button, EmptyState, IconButton, Screen, TextField } from '../../../shared/ui';
-import { eventTypeStyles, iconSize, radius, spacing, usePreferences } from '../../../shared/theme';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { CalendarCheck, CalendarPlus, Mic, Send, ShieldCheck, Sparkles, Square } from 'lucide-react-native';
+import { AppText, Button, EmptyState, IconButton, Screen } from '../../../shared/ui';
+import { eventTypeStyles, iconSize, radius, spacing, typography, usePreferences } from '../../../shared/theme';
 import { isApiError } from '../../../shared/api/apiError';
+import { playSound } from '../../../shared/sound/soundEngine';
+import {
+  cancelVoiceInput,
+  mergeSpokenText,
+  startVoiceInput,
+  stopVoiceInput,
+  subscribeVoiceEvents,
+} from '../../../shared/voice/voiceInput';
 import { useSession } from '../../../app/session/SessionContext';
 import type { RootScreenProps } from '../../../app/navigation/types';
 import { useCreateEventMutation } from '../../calendar/api/calendarApi';
@@ -44,8 +52,59 @@ export function AssistantScreen({ navigation }: RootScreenProps<'Assistant'>) {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [input, setInput] = useState('');
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [inputFocused, setInputFocused] = useState(false);
+  const speechPrefixRef = useRef('');
   const nextId = useRef(1);
   const list = useRef<FlatList<Bubble>>(null);
+
+  useEffect(() => {
+    const unsub = subscribeVoiceEvents({
+      onPartial: text => {
+        setInput(mergeSpokenText(speechPrefixRef.current, text));
+      },
+      onResult: text => {
+        if (text) {
+          setInput(mergeSpokenText(speechPrefixRef.current, text));
+        }
+        setListening(false);
+      },
+      onState: state => {
+        if (state === 'idle') {
+          setListening(false);
+        } else if (state === 'ready' || state === 'speech_start') {
+          setListening(true);
+        }
+      },
+      onError: message => {
+        setListening(false);
+        setVoiceError(message);
+      },
+    });
+    return () => {
+      unsub();
+      cancelVoiceInput().catch(() => {});
+    };
+  }, []);
+
+  const toggleVoice = async () => {
+    playSound('tap', 0.72);
+    setVoiceError(null);
+    if (listening) {
+      setListening(false);
+      await stopVoiceInput();
+      return;
+    }
+    speechPrefixRef.current = input;
+    setListening(true);
+    try {
+      await startVoiceInput('vi-VN');
+    } catch (e) {
+      setListening(false);
+      setVoiceError(e instanceof Error ? e.message : 'Chưa bật được nhận diện giọng nói');
+    }
+  };
 
   const add = (b: Omit<Bubble, 'id'>) => setBubbles(prev => [...prev, { ...b, id: nextId.current++ }]);
 
@@ -54,6 +113,11 @@ export function AssistantScreen({ navigation }: RootScreenProps<'Assistant'>) {
     if (!text || thinking || !familyId) {
       return;
     }
+    if (listening) {
+      setListening(false);
+      cancelVoiceInput().catch(() => {});
+    }
+    setVoiceError(null);
     setInput('');
     const history: ChatMessage[] = [
       ...bubbles.filter(b => !b.error).map(b => ({ role: b.role, text: b.text })),
@@ -129,21 +193,86 @@ export function AssistantScreen({ navigation }: RootScreenProps<'Assistant'>) {
       scroll={false}
       contentStyle={styles.body}
       footer={
-        <View style={styles.inputRow}>
-          <View style={styles.flex}>
-            <TextField
-              label="Hỏi Trợ lý"
-              placeholder="Ví dụ: thêm họp mặt mùng 3 Tết lúc 9 giờ"
-              value={input}
-              onChangeText={setInput}
-              multiline
-              maxLength={1500}
-              returnKeyType="send"
-              blurOnSubmit
-              onSubmitEditing={() => send(input)}
-            />
+        <View style={styles.composerWrap}>
+          <View style={styles.composerHeader}>
+            <AppText variant="label" color={palette.text}>
+              Hỏi Trợ lý
+            </AppText>
+            {listening && (
+              <AppText variant="caption" color={palette.danger}>
+                ● Đang nghe tiếng Việt…
+              </AppText>
+            )}
           </View>
-          <IconButton icon={Send} label="Gửi" onPress={() => send(input)} disabled={!input.trim() || thinking} />
+          <View style={styles.inputRow}>
+            <View
+              style={[
+                styles.inputBox,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: listening
+                    ? palette.danger
+                    : inputFocused
+                      ? palette.primary
+                      : palette.borderStrong,
+                },
+                (listening || inputFocused) && styles.inputBoxActive,
+              ]}
+            >
+              <TextInput
+                accessibilityLabel="Hỏi Trợ lý"
+                placeholder="Ví dụ: thêm họp mặt mùng 3 Tết lúc 9 giờ"
+                placeholderTextColor={palette.placeholder}
+                selectionColor={palette.primary}
+                value={input}
+                onChangeText={t => {
+                  setInput(t);
+                  if (voiceError) setVoiceError(null);
+                }}
+                onFocus={() => setInputFocused(true)}
+                onBlur={() => setInputFocused(false)}
+                multiline
+                maxLength={1500}
+                maxFontSizeMultiplier={1.6}
+                returnKeyType="send"
+                blurOnSubmit
+                onSubmitEditing={() => send(input)}
+                style={[styles.inputField, { color: palette.text }]}
+              />
+              <Pressable
+                onPress={toggleVoice}
+                hitSlop={6}
+                disabled={thinking}
+                accessibilityRole="button"
+                accessibilityLabel={listening ? 'Dừng thu giọng nói' : 'Nhập câu hỏi bằng giọng nói'}
+                accessibilityState={{ selected: listening, disabled: thinking }}
+                style={({ pressed }) => [
+                  styles.micCornerBtn,
+                  {
+                    backgroundColor: listening
+                      ? palette.danger
+                      : pressed
+                        ? palette.surfaceSunken
+                        : palette.primarySoft,
+                    borderColor: listening ? palette.danger : palette.border,
+                    opacity: thinking ? 0.5 : 1,
+                  },
+                ]}
+              >
+                {listening ? (
+                  <Square size={15} color={palette.textOnPrimary} fill={palette.textOnPrimary} />
+                ) : (
+                  <Mic size={18} color={palette.primary} />
+                )}
+              </Pressable>
+            </View>
+            <IconButton icon={Send} label="Gửi" onPress={() => send(input)} disabled={!input.trim() || thinking} />
+          </View>
+          {voiceError && (
+            <AppText variant="caption" color={palette.danger} accessibilityLiveRegion="polite">
+              {voiceError}
+            </AppText>
+          )}
         </View>
       }
     >
@@ -305,6 +434,37 @@ const styles = StyleSheet.create({
   right: { alignSelf: 'flex-end', borderTopRightRadius: 4 },
   draft: { alignSelf: 'stretch', padding: spacing.md, borderRadius: radius.lg, borderWidth: 1.5, gap: spacing.md },
   draftHead: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  composerWrap: { gap: spacing.xs + 2 },
+  composerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  inputBox: {
+    flex: 1,
+    position: 'relative',
+    borderWidth: 1,
+    borderRadius: radius.md,
+    minHeight: 88,
+  },
+  inputBoxActive: { borderWidth: 2 },
+  inputField: {
+    ...typography.body,
+    minHeight: 86,
+    maxHeight: 150,
+    paddingLeft: spacing.lg,
+    paddingRight: 52,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    textAlignVertical: 'top',
+  },
+  micCornerBtn: {
+    position: 'absolute',
+    right: 8,
+    bottom: 8,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   flex: { flex: 1 },
 });
