@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { AppText, Avatar, Card, Divider } from '../../../shared/ui';
+import { useGetAssistantStatusQuery } from '../../assistant/api/assistantApi';
 import { Candle } from '../../../shared/ui/family/Ambient';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { Appear } from '../../../shared/ui/soft/Appear';
@@ -93,6 +94,7 @@ function moodBadgeFor(
 }
 
 export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
+  const assistantOn = useGetAssistantStatusQuery().data?.enabled ?? false;
   const insets = useSafeAreaInsets();
   const { effectsEnabled, palette, weatherCity } = usePreferences();
   const {
@@ -327,6 +329,9 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
               {firstName}
             </AppText>
           </View>
+          {assistantOn && !noFamily && (
+            <RoundIcon icon={Sparkles} label="Trợ lý Famora" onPress={() => navigation.navigate('Assistant')} />
+          )}
           <RoundIcon
             icon={soundOn ? Volume2 : VolumeX}
             label={soundOn ? 'Tắt âm thanh' : 'Bật âm thanh'}

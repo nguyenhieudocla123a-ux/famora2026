@@ -17,6 +17,9 @@ import { CreateEventScreen } from '../../features/calendar/screens/CreateEventSc
 import { RitualDetailScreen } from '../../features/utilities/screens/RitualDetailScreen';
 import { HolidayDetailScreen } from '../../features/utilities/screens/HolidayDetailScreen';
 import { NotificationCenterScreen, renderMarkAllRead } from '../../features/notification/screens/NotificationCenterScreen';
+import { AssistantScreen } from '../../features/assistant/screens/AssistantScreen';
+import { RitualGuideScreen } from '../../features/assistant/screens/RitualGuideScreen';
+import { KinshipScreen } from '../../features/assistant/screens/KinshipScreen';
 import { SettingsScreen } from '../../features/profile/screens/SettingsScreen';
 import { EditProfileScreen } from '../../features/profile/screens/EditProfileScreen';
 import { ChangePasswordScreen } from '../../features/profile/screens/ChangePasswordScreen';
@@ -75,6 +78,9 @@ export function RootNavigator() {
           <Stack.Screen name="RitualDetail" component={RitualDetailScreen} options={{ headerShown: false }} />
           <Stack.Screen name="HolidayDetail" component={HolidayDetailScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Notifications" component={NotificationCenterScreen} options={{ title: 'Thông báo', headerRight: renderMarkAllRead }} />
+          <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: 'Trợ lý Famora' }} />
+          <Stack.Screen name="RitualGuide" component={RitualGuideScreen} options={{ title: 'Văn khấn & mâm cúng' }} />
+          <Stack.Screen name="Kinship" component={KinshipScreen} options={{ title: 'Tra cứu xưng hô' }} />
           <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Cài đặt' }} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Thông tin cá nhân' }} />
           <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: 'Đổi mật khẩu' }} />

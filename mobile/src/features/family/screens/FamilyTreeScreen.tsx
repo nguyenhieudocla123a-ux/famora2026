@@ -10,6 +10,7 @@ import {
   Heart,
   LocateFixed,
   Minus,
+  MessagesSquare,
   Pencil,
   Plus,
   Sparkles,
@@ -294,7 +295,7 @@ export function FamilyTreeScreen({ route, navigation }: RootScreenProps<'FamilyT
             </AppText>
             {canEdit && (
               <Button
-                label="Tạo mẫu gia đình 3 thế hệ (kèm thành viên)"
+                label="Tạo cây gia phả mẫu 3 thế hệ"
                 icon={Sparkles}
                 loading={seeding}
                 onPress={handleSeedSample}
@@ -544,6 +545,11 @@ export function FamilyTreeScreen({ route, navigation }: RootScreenProps<'FamilyT
                 navigation.navigate('AddPerson', { familyId, personId: pid });
               }}
               onDelete={() => handleDeleteSelected(selectedNode.person)}
+              onKinship={() => {
+                const pid = selectedNode.person.id;
+                setSelectedId(null);
+                navigation.navigate('Kinship', { familyId, toId: pid });
+              }}
             />
           )}
         </View>
@@ -564,6 +570,7 @@ interface PersonDetailSheetProps {
   onAddParent: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onKinship: () => void;
 }
 
 function PersonDetailSheet({
@@ -578,6 +585,7 @@ function PersonDetailSheet({
   onAddParent,
   onEdit,
   onDelete,
+  onKinship,
 }: PersonDetailSheetProps) {
   const { palette, themeMode } = usePreferences();
   const heartBg = themeMode === 'light' ? HEART_PINK_LIGHT_BG : HEART_PINK_DARK_BG;
@@ -738,11 +746,22 @@ function PersonDetailSheet({
           </View>
         </View>
       )}
+      <Pressable
+        onPress={onKinship}
+        accessibilityRole="button"
+        style={[styles.secondaryActionBtn, styles.kinshipBtn, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}
+      >
+        <MessagesSquare size={15} color={palette.primary} />
+        <AppText variant="label" style={{ color: palette.primary }}>
+          {`Xưng hô với ${p.nickname ?? p.fullName}`}
+        </AppText>
+      </Pressable>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  kinshipBtn: { flex: 0, marginTop: spacing.md, paddingHorizontal: spacing.md },
   root: { flex: 1 },
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },

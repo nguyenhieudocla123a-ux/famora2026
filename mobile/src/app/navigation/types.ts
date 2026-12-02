@@ -45,6 +45,12 @@ export type RootStackParamList = {
       }
     | undefined;
   RitualDetail: { ritualId: string };
+  /** Trợ lý Famora: chat about the active family. */
+  Assistant: undefined;
+  /** Prayer text and offering tray written by the assistant for one event. */
+  RitualGuide: { familyId: string; eventId: string };
+  /** How two people of the tree address each other; toId preselects B. */
+  Kinship: { familyId: string; toId?: string };
   HolidayDetail: { holidayKey: string; solarDate?: IsoDate; lunarLabel?: string; daysAway?: number };
   Notifications: undefined;
   Settings: undefined;

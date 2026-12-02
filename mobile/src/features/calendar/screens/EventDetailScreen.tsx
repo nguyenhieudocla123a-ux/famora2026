@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { CalendarDays, Clock, Lock, MapPin, Moon, Pencil, Repeat, Trash2, UserRound, Users } from 'lucide-react-native';
+import { CalendarDays, Clock, Lock, MapPin, Moon, Pencil, Repeat, ScrollText, Trash2, UserRound, Users } from 'lucide-react-native';
 import { AppText, Button, Card, Chip, Divider, EmptyState, EventTypeBadge, EventTypeIcon, LoadingState, Screen } from '../../../shared/ui';
 import { iconSize, spacing, usePreferences } from '../../../shared/theme';
 import { formatLongDate, relativeDays, todayVn } from '../../../shared/utils/date';
@@ -17,6 +17,7 @@ import {
   useSetMyRemindersMutation,
 } from '../api/calendarApi';
 import { REMINDER_OPTIONS, reminderLabel } from '../reminders';
+import { useGetAssistantStatusQuery } from '../../assistant/api/assistantApi';
 
 export function EventDetailScreen({ route, navigation }: RootScreenProps<'EventDetail'>) {
   const { palette } = usePreferences();
@@ -29,6 +30,7 @@ export function EventDetailScreen({ route, navigation }: RootScreenProps<'EventD
   const { data: persons = [] } = useGetPersonsQuery(familyId, { skip: !familyId });
   const { data: lunar } = useConvertSolarQuery(date);
   const [deleteEvent] = useDeleteEventMutation();
+  const assistantOn = useGetAssistantStatusQuery().data?.enabled ?? false;
   const [setMyReminders] = useSetMyRemindersMutation();
   const [reminders, setReminders] = useState<number[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -167,6 +169,16 @@ export function EventDetailScreen({ route, navigation }: RootScreenProps<'EventD
         </View>
         {dirty && <Button label="Lưu nhắc nhở" variant="secondary" onPress={saveReminders} loading={saving} />}
       </Card>
+
+      {assistantOn && (event.type === 'DEATH_ANNIVERSARY' || event.type === 'HOLIDAY') && (
+        <Button
+          label="Soạn văn khấn & mâm cúng (AI)"
+          icon={ScrollText}
+          variant="secondary"
+          onPress={() => navigation.navigate('RitualGuide', { familyId, eventId: event.id })}
+          fullWidth
+        />
+      )}
 
       {canEdit ? (
         <View style={styles.actions}>
