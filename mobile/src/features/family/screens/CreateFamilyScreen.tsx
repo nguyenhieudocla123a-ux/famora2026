@@ -136,8 +136,8 @@ export function CreateFamilyScreen({ navigation, route }: RootScreenProps<'Creat
               name="seedSample"
               render={({ field }) => (
                 <SwitchRow
-                  label="Tạo kèm thành viên & gia phả mẫu (3 thế hệ)"
-                  description="Có sẵn tài khoản mẫu (Bố, Mẹ, Cô Út, Em Gái), Ông Bà & ngày giỗ để dễ hình dung ngay."
+                  label="Tạo kèm cây gia phả mẫu (3 thế hệ)"
+                  description="Có sẵn sơ đồ Ông Bà, Bố Mẹ, Cô Út, Em Gái cùng lịch ngày giỗ để dễ hình dung ngay."
                   value={Boolean(field.value)}
                   onChange={field.onChange}
                 />
