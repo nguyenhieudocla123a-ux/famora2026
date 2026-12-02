@@ -22,12 +22,20 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+
 import com.famora.auth.reset.PasswordResetOtp.Channel;
+import com.famora.common.exception.BusinessException;
+import com.famora.common.exception.ErrorCode;
 
 /**
- * Delivers 6-digit password recovery OTPs over Gmail SMTP (TLS/STARTTLS) or an SMS HTTP webhook
- * when credentials are configured in {@code .env}; otherwise logs the OTP and optionally returns
- * {@code devOtp} in local/demo environments so testing never requires paid SMS gateways.
+ * Delivers 6-digit password recovery OTPs over Gmail SMTP (TLS/STARTTLS) or an SMS HTTP webhook configured in
+ * {@code .env}. The code proves the person owns the email or phone, so it must reach them and nobody else:
+ * <ul>
+ * <li>a configured channel that fails to send is an error (OTP_DELIVERY_FAILED), never a fallback;</li>
+ * <li>only with {@code EXPOSE_DEV_OTP=true} (a developer machine) and no channel configured is the code logged
+ * and returned as {@code devOtp}, so local testing needs no mail or SMS account;</li>
+ * <li>otherwise (no channel, not a dev machine) recovery is unavailable: OTP_DELIVERY_FAILED.</li>
+ * </ul>
  */
 @Service
 public class OtpDeliveryService {
@@ -60,7 +68,7 @@ public class OtpDeliveryService {
             @Value("${famora.mail.password:}") String smtpPassword,
             @Value("${famora.sms.webhook-url:}") String smsWebhookUrl,
             @Value("${famora.sms.api-key:}") String smsApiKey,
-            @Value("${famora.auth.expose-dev-otp:true}") boolean exposeDevOtp) {
+            @Value("${famora.auth.expose-dev-otp:false}") boolean exposeDevOtp) {
         this.smtpHost = smtpHost;
         this.smtpPort = smtpPort;
         this.smtpUsername = smtpUsername == null ? "" : smtpUsername.trim();
@@ -79,11 +87,11 @@ public class OtpDeliveryService {
                     log.info("Sent password reset OTP email to {}", destination);
                     return DeliveryResult.sent();
                 } catch (Exception ex) {
-                    log.warn("SMTP delivery failed ({}), falling back to simulated OTP: {}", smtpHost, ex.getMessage());
+                    log.warn("SMTP delivery of a password reset code failed ({}): {}", smtpHost, ex.getMessage());
+                    throw new BusinessException(ErrorCode.OTP_DELIVERY_FAILED);
                 }
             }
-            log.info("[FAMORA OTP - EMAIL] Ma khoi phuc cho {} ({}): {}", fullName, destination, otpCode);
-            return DeliveryResult.simulated(exposeDevOtp ? otpCode : null);
+            return simulate("EMAIL", fullName, destination, otpCode);
         }
 
         if (!smsWebhookUrl.isEmpty()) {
@@ -92,11 +100,21 @@ public class OtpDeliveryService {
                 log.info("Sent password reset OTP SMS to {}", destination);
                 return DeliveryResult.sent();
             } catch (Exception ex) {
-                log.warn("SMS webhook delivery failed, falling back to simulated OTP: {}", ex.getMessage());
+                log.warn("SMS delivery of a password reset code failed: {}", ex.getMessage());
+                throw new BusinessException(ErrorCode.OTP_DELIVERY_FAILED);
             }
         }
-        log.info("[FAMORA OTP - SMS] Ma khoi phuc cho {} ({}): {}", fullName, destination, otpCode);
-        return DeliveryResult.simulated(exposeDevOtp ? otpCode : null);
+        return simulate("SMS", fullName, destination, otpCode);
+    }
+
+    /** No channel configured: only a developer machine may see the code; anywhere else recovery is off. */
+    private DeliveryResult simulate(String channel, String fullName, String destination, String otpCode) {
+        if (!exposeDevOtp) {
+            log.warn("Password reset requested but no {} channel is configured", channel);
+            throw new BusinessException(ErrorCode.OTP_DELIVERY_FAILED);
+        }
+        log.info("[FAMORA OTP - {} - DEV] Ma khoi phuc cho {} ({}): {}", channel, fullName, destination, otpCode);
+        return DeliveryResult.simulated(otpCode);
     }
 
     private void sendSmtpEmail(String recipient, String fullName, String otpCode) throws Exception {

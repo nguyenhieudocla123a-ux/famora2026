@@ -178,7 +178,7 @@ public class PersonService {
                 throw new BusinessException(ErrorCode.MEMBER_ALREADY_LINKED);
             }
         }
-        validateRelations(person.getId(), req.fatherId(), req.motherId(), req.spouseId(), activeById);
+        validateRelations(person.getId(), req.gender(), req.fatherId(), req.motherId(), req.spouseId(), activeById);
         person.apply(req.memberId(), req.fullName().trim(), blankToNull(req.nickname()), req.gender(),
                 req.birthDateSolar(), deceased, req.deathDateSolar(), lunarDay, lunarMonth, leap,
                 req.fatherId(), req.motherId(), req.spouseId(), req.generation());
@@ -187,11 +187,12 @@ public class PersonService {
     /**
      * Validates family tree graph invariants:
      * 1. Relative IDs belong to the same family and are active.
-     * 2. No self-links, duplicate parents, or parent-as-spouse links.
-     * 3. Acyclic ancestry (DFS cycle check on parent links) and no ancestor/descendant marriage.
+     * 2. No self-links, duplicate parents, parent-as-spouse links, or incompatible parent/spouse genders.
+     * 3. Acyclic ancestry (DFS cycle check on parent links), no ancestor/descendant marriage,
+     *    and no consanguineous marriage (shared blood ancestor anywhere in the tree).
      */
-    private static void validateRelations(Long selfId, Long fatherId, Long motherId, Long spouseId,
-            Map<Long, FamilyPerson> activeById) {
+    private static void validateRelations(Long selfId, FamilyPerson.Gender selfGender, Long fatherId, Long motherId,
+            Long spouseId, Map<Long, FamilyPerson> activeById) {
         for (Long relId : new Long[] { fatherId, motherId, spouseId }) {
             if (relId != null && !activeById.containsKey(relId)) {
                 throw new BusinessException(ErrorCode.PERSON_NOT_FOUND);
@@ -203,8 +204,20 @@ public class PersonService {
         if (fatherId != null && Objects.equals(fatherId, motherId)) {
             throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
         }
+        if (fatherId != null && activeById.get(fatherId).getGender() == FamilyPerson.Gender.FEMALE) {
+            throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
+        }
+        if (motherId != null && activeById.get(motherId).getGender() == FamilyPerson.Gender.MALE) {
+            throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
+        }
         if (spouseId != null && (Objects.equals(spouseId, fatherId) || Objects.equals(spouseId, motherId))) {
             throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
+        }
+        if (spouseId != null && selfGender != null && selfGender != FamilyPerson.Gender.OTHER) {
+            FamilyPerson.Gender spouseGender = activeById.get(spouseId).getGender();
+            if (spouseGender != null && spouseGender != FamilyPerson.Gender.OTHER && spouseGender == selfGender) {
+                throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
+            }
         }
         if (selfId != null) {
             if (isAncestorOrEqual(selfId, fatherId, activeById) || isAncestorOrEqual(selfId, motherId, activeById)) {
@@ -219,6 +232,101 @@ public class PersonService {
                 throw new BusinessException(ErrorCode.INVALID_TREE_RELATION);
             }
         }
+
+        if (spouseId != null) {
+            Set<Long> selfLineage = collectLineage(selfId, fatherId, motherId, activeById);
+            FamilyPerson spouse = activeById.get(spouseId);
+            Set<Long> spouseLineage = collectLineage(spouseId, spouse.getFatherId(), spouse.getMotherId(), activeById);
+            for (Long anc : selfLineage) {
+                if (spouseLineage.contains(anc)) {
+                    throw new BusinessException(ErrorCode.CONSANGUINEOUS_MARRIAGE);
+                }
+            }
+        }
+
+        // Also ensure changing this person's parents does not make any existing descendant/relative marriage consanguineous
+        if (selfId != null && (fatherId != null || motherId != null)) {
+            for (FamilyPerson p : activeById.values()) {
+                Long partnerId = p.getSpouseId();
+                if (partnerId == null || Objects.equals(p.getId(), selfId) || Objects.equals(partnerId, selfId)) {
+                    continue;
+                }
+                if (p.getId() > partnerId || !activeById.containsKey(partnerId)) {
+                    continue;
+                }
+                FamilyPerson partner = activeById.get(partnerId);
+                Set<Long> leftLineage = collectLineageWithOverride(
+                        p.getId(), selfId, fatherId, motherId, activeById);
+                Set<Long> rightLineage = collectLineageWithOverride(
+                        partner.getId(), selfId, fatherId, motherId, activeById);
+                for (Long anc : leftLineage) {
+                    if (rightLineage.contains(anc)) {
+                        throw new BusinessException(ErrorCode.CONSANGUINEOUS_MARRIAGE);
+                    }
+                }
+            }
+        }
+    }
+
+    private static Set<Long> collectLineage(Long selfId, Long fatherId, Long motherId,
+            Map<Long, FamilyPerson> activeById) {
+        Set<Long> visited = new HashSet<>();
+        if (selfId != null) {
+            visited.add(selfId);
+        }
+        Deque<Long> stack = new ArrayDeque<>();
+        if (fatherId != null) {
+            stack.push(fatherId);
+        }
+        if (motherId != null) {
+            stack.push(motherId);
+        }
+        while (!stack.isEmpty()) {
+            Long current = stack.pop();
+            if (!visited.add(current)) {
+                continue;
+            }
+            FamilyPerson node = activeById.get(current);
+            if (node != null) {
+                if (node.getFatherId() != null) {
+                    stack.push(node.getFatherId());
+                }
+                if (node.getMotherId() != null) {
+                    stack.push(node.getMotherId());
+                }
+            }
+        }
+        return visited;
+    }
+
+    private static Set<Long> collectLineageWithOverride(Long startId, Long overrideId, Long overrideFatherId,
+            Long overrideMotherId, Map<Long, FamilyPerson> activeById) {
+        Set<Long> visited = new HashSet<>();
+        Deque<Long> stack = new ArrayDeque<>();
+        stack.push(startId);
+        while (!stack.isEmpty()) {
+            Long current = stack.pop();
+            if (!visited.add(current)) {
+                continue;
+            }
+            Long fId;
+            Long mId;
+            if (Objects.equals(current, overrideId)) {
+                fId = overrideFatherId;
+                mId = overrideMotherId;
+            } else {
+                FamilyPerson node = activeById.get(current);
+                fId = node != null ? node.getFatherId() : null;
+                mId = node != null ? node.getMotherId() : null;
+            }
+            if (fId != null) {
+                stack.push(fId);
+            }
+            if (mId != null) {
+                stack.push(mId);
+            }
+        }
+        return visited;
     }
 
     /** True if {@code candidateAncestor} is reachable walking up parent pointers from {@code startId}. */

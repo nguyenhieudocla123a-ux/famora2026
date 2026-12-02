@@ -44,7 +44,7 @@ famora:
     webhook-url: ${SMS_WEBHOOK_URL:}
     api-key: ${SMS_API_KEY:}
   auth:
-    expose-dev-otp: ${EXPOSE_DEV_OTP:true}
+    expose-dev-otp: ${EXPOSE_DEV_OTP:false} # true ONLY on a developer machine: the API then answers with the code
 
 server:
   error:

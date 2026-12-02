@@ -189,6 +189,38 @@ class PersonApiTest extends IntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_TREE_RELATION"));
 
+        // Consanguineous: nephew (Hiếu) cannot marry biological aunt (Cô Út, daughter of Ông nội & Bà nội)
+        long coUt = ((Number) TestApi.read(create(owner, """
+                {"fullName": "Nguyễn Thị Mai", "nickname": "Cô Út", "gender": "FEMALE",
+                 "fatherId": %d, "motherId": %d}
+                """.formatted(ong, ba)), "$.id")).longValue();
+        api.put(owner, base() + "/persons/" + chau, """
+                {"fullName": "Nguyễn Văn Hiếu", "gender": "MALE", "fatherId": %d, "spouseId": %d}
+                """.formatted(bo, coUt))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CONSANGUINEOUS_MARRIAGE"));
+
+        // Cousins (con chú - con cô) also share common ancestors Ông nội & Bà nội -> 400 CONSANGUINEOUS_MARRIAGE
+        long emHo = ((Number) TestApi.read(create(owner, """
+                {"fullName": "Trần Thảo Vy", "nickname": "Em Họ", "gender": "FEMALE", "motherId": %d}
+                """.formatted(coUt)), "$.id")).longValue();
+        api.put(owner, base() + "/persons/" + chau, """
+                {"fullName": "Nguyễn Văn Hiếu", "gender": "MALE", "fatherId": %d, "spouseId": %d}
+                """.formatted(bo, emHo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CONSANGUINEOUS_MARRIAGE"));
+
+        // Non-blood in-law (con dâu ngoại tộc) CAN marry Hiếu cleanly
+        long conDau = ((Number) TestApi.read(create(owner, """
+                {"fullName": "Lê Minh Thư", "nickname": "Vợ Hiếu", "gender": "FEMALE"}
+                """), "$.id")).longValue();
+        api.put(owner, base() + "/persons/" + chau, """
+                {"fullName": "Nguyễn Văn Hiếu", "gender": "MALE", "fatherId": %d, "spouseId": %d}
+                """.formatted(bo, conDau))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.spouseId").value(conDau));
+        api.delete(owner, base() + "/persons/" + conDau).andExpect(status().isNoContent());
+
         // Deleting Bà nội unlinks Ông nội's spouseId and Bố's motherId cleanly
         api.delete(owner, base() + "/persons/" + ba).andExpect(status().isNoContent());
         api.get(owner, base() + "/persons/" + ong).andExpect(jsonPath("$.spouseId").doesNotExist());
@@ -209,23 +241,25 @@ class PersonApiTest extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("Tạo mẫu gia đình 3 thế hệ: tạo sẵn các User mẫu đăng nhập được, thêm vào thành viên và dựng cây gia phả")
-    void seedSampleUsersAndFamilyTree() throws Exception {
+    @DisplayName("Tạo mẫu gia đình 3 thế hệ: chỉ thêm người vào cây gia phả, không tạo tài khoản hay thành viên nào")
+    void seedSampleFamilyTreeOnly() throws Exception {
         api.post(owner, base() + "/persons/seed-sample", "{}")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(9)); // Ông, Bà, Bố, Mẹ, Cô Út, 2 human members, Em Gái, Bé Bắp
+                .andExpect(jsonPath("$.length()").value(9)); // Ông, Bà, Bố, Mẹ, Cô Út, 2 real members, Em Gái, Bé Bắp
 
-        // Family now has 6 active members (2 original + 4 sample users: Bố, Mẹ, Cô Út, Em Gái)
+        // still only the two real people: the sample family exists in the tree, not as members
         api.get(owner, base() + "/members")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(6));
+                .andExpect(jsonPath("$.length()").value(2));
 
-        // Sample account bo.demo@famora.vn is a real User that can sign in and see the family
-        api.post(null, "/api/auth/login", """
-                {"email": "bo.demo@famora.vn", "password": "%s"}
-                """.formatted(FamilySampleSeeder.DEMO_PASSWORD))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+        // the old shared sample accounts (fixed password in the source code) can never sign in
+        for (String demoEmail : List.of(
+                "bo.demo@famora.vn", "me.demo@famora.vn", "co.ut.demo@famora.vn", "em.gai.demo@famora.vn")) {
+            api.post(null, "/api/auth/login", """
+                    {"email": "%s", "password": "Demo1234"}
+                    """.formatted(demoEmail))
+                    .andExpect(status().isUnauthorized());
+        }
     }
 
     private ResultActions create(String token, String body) throws Exception {

@@ -1,5 +1,7 @@
 # Tests run against a throwaway PostgreSQL container (see IntegrationTest); no .env needed.
 famora:
+  auth:
+    expose-dev-otp: true # tests are a developer machine: no mail or SMS, the reset code comes back in the answer
   scheduling:
     enabled: false # tests drive the planner and dispatcher themselves, with a test clock
   jwt:

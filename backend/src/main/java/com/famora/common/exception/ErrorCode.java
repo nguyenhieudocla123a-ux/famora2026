@@ -40,6 +40,7 @@ public enum ErrorCode {
     ANNIVERSARY_NEEDS_DATE(HttpStatus.BAD_REQUEST, "Cần ngày mất (âm hoặc dương) để tạo ngày giỗ"),
     MEMBER_ALREADY_LINKED(HttpStatus.CONFLICT, "Thành viên này đã có hồ sơ người thân"),
     INVALID_TREE_RELATION(HttpStatus.BAD_REQUEST, "Quan hệ gia phả không hợp lệ"),
+    CONSANGUINEOUS_MARRIAGE(HttpStatus.BAD_REQUEST, "Không thể kết hôn giữa những người có cùng huyết thống trong gia phả"),
     TREE_CYCLE_DETECTED(HttpStatus.BAD_REQUEST, "Quan hệ cha mẹ – con cái bị vòng lặp trong gia phả"),
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy thông báo"),
     EMAIL_TAKEN(HttpStatus.CONFLICT, "Email này đã được đăng ký"),
@@ -47,6 +48,7 @@ public enum ErrorCode {
     PHONE_TAKEN(HttpStatus.CONFLICT, "Số điện thoại này đã được liên kết với tài khoản khác"),
     RESET_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản khớp với thông tin này"),
     INVALID_OR_EXPIRED_OTP(HttpStatus.BAD_REQUEST, "Mã xác thực không đúng hoặc đã hết hạn"),
+    OTP_DELIVERY_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "Chưa gửi được mã xác thực, vui lòng thử lại sau"),
     TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "Bạn thử quá nhiều lần, vui lòng đợi ít phút rồi thử lại"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Có lỗi xảy ra, vui lòng thử lại sau");
 

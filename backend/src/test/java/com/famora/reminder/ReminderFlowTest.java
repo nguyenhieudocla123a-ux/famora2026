@@ -213,6 +213,8 @@ class ReminderFlowTest extends IntegrationTest {
     @Test
     @DisplayName("Thông báo: đánh dấu đã đọc, đọc hết, lọc chưa đọc; không đụng được thông báo của người khác")
     void notificationsApi() throws Exception {
+        // the owner was already told the member joined (MEMBER_JOINED): start from a clean slate
+        api.put(owner, "/api/notifications/read-all", null).andExpect(status().isNoContent());
         api.put(owner, reminders() + "/me", "{\"offsets\": [9, 3]}").andExpect(status().isOk());
         clock.set(at(today.plusDays(1), 8).plusSeconds(30)); // 9 days before day+10
         dispatcher.dispatchDue();
@@ -220,7 +222,7 @@ class ReminderFlowTest extends IntegrationTest {
         dispatcher.dispatchDue();
         clock.reset();
 
-        List<Number> ids = TestApi.read(api.get(owner, "/api/notifications"), "$.items[*].id");
+        List<Number> ids = TestApi.read(api.get(owner, "/api/notifications?unreadOnly=true"), "$.items[*].id");
         assertThat(ids).hasSize(2);
         api.get(owner, "/api/notifications/unread-count").andExpect(jsonPath("$.count").value(2));
 

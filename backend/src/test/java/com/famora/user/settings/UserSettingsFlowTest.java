@@ -120,7 +120,8 @@ class UserSettingsFlowTest extends IntegrationTest {
                 .andExpect(jsonPath("$.items[0].body").value(org.hamcrest.Matchers.startsWith("Họp mặt: ")))
                 .andExpect(jsonPath("$.items[0].refId").value(eventId))
                 .andExpect(jsonPath("$.items[0].refDate").value(today.plusDays(10).toString()));
-        api.get(owner, "/api/notifications/unread-count").andExpect(jsonPath("$.count").value(0));
+        // the one who added it hears nothing about it (they may have other news, e.g. the member joining)
+        api.get(owner, "/api/notifications").andExpect(jsonPath("$.items[?(@.type == 'NEW_EVENT')]").isEmpty());
 
         save(member, "08:00", false, false, "SOLAR");
         event("FAMILY_EVENT", today.plusDays(12));
