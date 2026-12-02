@@ -20,7 +20,7 @@ import org.testcontainers.utility.DockerImageName;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({ TestClockConfig.class, FakeGoogleConfig.class })
+@Import({ TestClockConfig.class, FakeGoogleConfig.class, FakeGeminiConfig.class })
 public abstract class IntegrationTest {
 
     @ServiceConnection

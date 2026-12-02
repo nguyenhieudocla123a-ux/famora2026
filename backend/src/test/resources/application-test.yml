@@ -2,6 +2,10 @@
 famora:
   auth:
     expose-dev-otp: true # tests are a developer machine: no mail or SMS, the reset code comes back in the answer
+  gemini:
+    api-key: test-only-not-a-real-key # turns the assistant on; FakeGeminiConfig answers instead of Google
+    model: gemini-test
+    requests-per-hour: 5
   scheduling:
     enabled: false # tests drive the planner and dispatcher themselves, with a test clock
   jwt:

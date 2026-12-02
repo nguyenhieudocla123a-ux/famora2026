@@ -45,6 +45,12 @@ famora:
     api-key: ${SMS_API_KEY:}
   auth:
     expose-dev-otp: ${EXPOSE_DEV_OTP:false} # true ONLY on a developer machine: the API then answers with the code
+  gemini:
+    api-key: ${GEMINI_API_KEY:} # blank: the assistant answers "not enabled"; never sent to the app
+    model: ${GEMINI_MODEL:gemini-3.8-flash}
+    timeout: 30s
+    # each person may ask this many times per hour (chat, prayer texts, kinship lookups together)
+    requests-per-hour: ${GEMINI_REQUESTS_PER_HOUR:40}
 
 server:
   error:

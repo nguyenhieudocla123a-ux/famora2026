@@ -49,6 +49,9 @@ public enum ErrorCode {
     RESET_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản khớp với thông tin này"),
     INVALID_OR_EXPIRED_OTP(HttpStatus.BAD_REQUEST, "Mã xác thực không đúng hoặc đã hết hạn"),
     OTP_DELIVERY_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "Chưa gửi được mã xác thực, vui lòng thử lại sau"),
+    AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Trợ lý Famora đang bận, vui lòng thử lại sau"),
+    AI_LIMIT_REACHED(HttpStatus.TOO_MANY_REQUESTS, "Bạn đã hỏi Trợ lý nhiều lần trong giờ qua, vui lòng nghỉ một chút rồi hỏi tiếp"),
+    KINSHIP_NOT_FOUND(HttpStatus.NOT_FOUND, "Hai người này chưa được nối với nhau trong cây gia phả"),
     TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "Bạn thử quá nhiều lần, vui lòng đợi ít phút rồi thử lại"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Có lỗi xảy ra, vui lòng thử lại sau");
 
