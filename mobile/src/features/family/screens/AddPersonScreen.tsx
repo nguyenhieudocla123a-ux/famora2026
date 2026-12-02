@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, GitBranch } from 'lucide-react-native';
+import { Check, GitBranch, Heart, UserPlus } from 'lucide-react-native';
 import { AppText, Button, Card, Screen, SelectField, SwitchRow, TextField } from '../../../shared/ui';
 import { fonts, radius, spacing, usePreferences } from '../../../shared/theme';
 import { runAction } from '../../../shared/api/runAction';
@@ -14,6 +14,7 @@ import {
   getFatherCandidates,
   getMotherCandidates,
   getSpouseCandidates,
+  inferEffectiveGender,
   resolvePairedParentId,
 } from '../tree/personRelations';
 import {
@@ -29,10 +30,12 @@ const GENDER_OPTIONS: Array<{ value: PersonGender; label: string }> = [
   { value: 'OTHER', label: 'Khác' },
 ];
 
+type SpouseEntryMode = 'EXISTING' | 'NEW';
+
 /**
  * Create or edit a relative profile in the family tree:
- * supports gender, solar birth date, genealogical relations (father, mother, spouse),
- * optional link to an active family member account, and lunar death anniversary.
+ * supports gender, solar birth date, genealogical relations (father, mother, non-consanguineous spouse
+ * or inline new in-law creation), optional link to an active family member account, and lunar death anniversary.
  */
 export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerson'>) {
   const { palette } = usePreferences();
@@ -61,13 +64,17 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
   const [createPerson] = useCreatePersonMutation();
   const [updatePerson] = useUpdatePersonMutation();
   const [saving, setSaving] = useState(false);
+  const [spouseMode, setSpouseMode] = useState<SpouseEntryMode>('EXISTING');
+  const [newSpouseName, setNewSpouseName] = useState('');
+  const [newSpouseNickname, setNewSpouseNickname] = useState('');
+  const [newSpouseError, setNewSpouseError] = useState<string | null>(null);
   const hydratedIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     navigation.setOptions({ title: isEdit ? 'Sửa người thân' : 'Thêm người thân' });
   }, [isEdit, navigation]);
 
-  const { control, handleSubmit, formState, watch, reset, setValue } = useForm<PersonForm>({
+  const { control, handleSubmit, formState, watch, reset, setValue, getValues } = useForm<PersonForm>({
     resolver: zodResolver(personSchema),
     defaultValues: {
       fullName: '',
@@ -93,10 +100,11 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
     if (existing && hydratedIdRef.current !== existing.id) {
       hydratedIdRef.current = existing.id;
       const b = existing.birthDateSolar ? parseIso(existing.birthDateSolar) : null;
+      const inferredGender = existing.gender ?? inferEffectiveGender(existing, persons) ?? '';
       reset({
         fullName: existing.fullName,
         nickname: existing.nickname ?? '',
-        gender: existing.gender ?? '',
+        gender: inferredGender,
         birthDay: b ? String(b.d) : '',
         birthMonth: b ? String(b.m) : '',
         birthYear: b ? String(b.y) : '',
@@ -110,7 +118,7 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
         createAnniversary: false,
       });
     }
-  }, [existing, reset]);
+  }, [existing, persons, reset]);
 
   useEffect(() => {
     if (isEdit || presetPairedRef.current || persons.length === 0) {
@@ -140,9 +148,14 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
   const parsedBirthYear =
     watchedBirthYear && /^\d{4}$/.test(watchedBirthYear) ? Number(watchedBirthYear) : undefined;
 
-  const toSelectOptions = (list: FamilyPerson[], currentId: string, emptyLabel: string) => {
+  const toSelectOptions = (
+    list: FamilyPerson[],
+    currentId: string,
+    emptyLabel: string,
+    preserveCurrent = true,
+  ) => {
     const ensured =
-      currentId && !list.some(p => p.id === currentId)
+      preserveCurrent && currentId && !list.some(p => p.id === currentId)
         ? [...list, ...persons.filter(p => p.id === currentId)]
         : list;
     return [
@@ -188,22 +201,48 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
     [persons, personId, childIdToLinkParent, watchedSpouseId, parsedBirthYear, watchedMotherId],
   );
 
+  const eligibleSpouses = useMemo(
+    () =>
+      getSpouseCandidates({
+        allPersons: persons,
+        selfId: personId,
+        selfGender: watchedGender,
+        fatherId: watchedFatherId || undefined,
+        motherId: watchedMotherId || undefined,
+        childIdToLinkParent,
+      }),
+    [persons, personId, watchedGender, watchedFatherId, watchedMotherId, childIdToLinkParent],
+  );
+
+  // Automatically clear any selected spouse if changing gender or parents makes that marriage invalid/consanguineous
+  useEffect(() => {
+    if (persons.length === 0) {
+      return;
+    }
+    if (watchedGender !== 'MALE' && watchedGender !== 'FEMALE') {
+      if (watchedSpouseId) {
+        setValue('spouseId', '', { shouldDirty: true });
+      }
+      if (spouseMode !== 'EXISTING') {
+        setSpouseMode('EXISTING');
+      }
+      return;
+    }
+    if (watchedSpouseId && !eligibleSpouses.some(p => p.id === watchedSpouseId)) {
+      setValue('spouseId', '', { shouldDirty: true });
+    }
+  }, [persons.length, watchedGender, watchedSpouseId, eligibleSpouses, spouseMode, setValue]);
+
   const spouseOptions = useMemo(
     () =>
       toSelectOptions(
-        getSpouseCandidates({
-          allPersons: persons,
-          selfId: personId,
-          selfGender: watchedGender,
-          fatherId: watchedFatherId || undefined,
-          motherId: watchedMotherId || undefined,
-          childIdToLinkParent,
-        }),
+        eligibleSpouses,
         watchedSpouseId,
-        '— Không chọn —',
+        watchedGender === 'MALE' ? '— Chưa chọn Vợ —' : '— Chưa chọn Chồng —',
+        false,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [persons, personId, watchedGender, watchedFatherId, watchedMotherId, childIdToLinkParent, watchedSpouseId],
+    [eligibleSpouses, watchedSpouseId, watchedGender],
   );
 
   const memberOptions = useMemo(() => {
@@ -222,7 +261,18 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
     ];
   }, [members, persons, personId]);
 
+  const canPickSpouse = watchedGender === 'MALE' || watchedGender === 'FEMALE';
+  const spouseRoleNoun = watchedGender === 'MALE' ? 'Vợ' : 'Chồng';
+  const oppositeGender: PersonGender = watchedGender === 'MALE' ? 'FEMALE' : 'MALE';
+
   const onSubmit = handleSubmit(async v => {
+    setNewSpouseError(null);
+    const creatingInlineSpouse = canPickSpouse && spouseMode === 'NEW' && newSpouseName.trim().length > 0;
+    if (canPickSpouse && spouseMode === 'NEW' && newSpouseName.trim().length < 2) {
+      setNewSpouseError(`Nhập họ và tên ${spouseRoleNoun} (tối thiểu 2 ký tự) hoặc chuyển về Chọn trên cây`);
+      return;
+    }
+
     setSaving(true);
     const hasLunar = v.deceased && v.deathLunarDay !== '' && v.deathLunarMonth !== '';
     const hasBirth = Boolean(v.birthDay && v.birthMonth && v.birthYear);
@@ -243,20 +293,33 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
       memberId: v.memberId ? Number(v.memberId) : undefined,
       fatherId: v.fatherId ? Number(v.fatherId) : undefined,
       motherId: v.motherId ? Number(v.motherId) : undefined,
-      spouseId: v.spouseId ? Number(v.spouseId) : undefined,
+      spouseId: spouseMode === 'EXISTING' && v.spouseId ? Number(v.spouseId) : undefined,
       generation: existing?.generation,
       createAnniversary: !isEdit && hasLunar && v.createAnniversary,
     };
 
     const saved = await runAction(async () => {
-      if (isEdit && personId) {
-        return updatePerson({ ...payload, personId }).unwrap();
+      const mainPerson =
+        isEdit && personId
+          ? await updatePerson({ ...payload, personId }).unwrap()
+          : await createPerson(payload).unwrap();
+
+      if (creatingInlineSpouse) {
+        await createPerson({
+          familyId,
+          fullName: newSpouseName.trim(),
+          nickname: newSpouseNickname.trim() || undefined,
+          gender: oppositeGender,
+          deceased: false,
+          spouseId: Number(mainPerson.id),
+          generation: mainPerson.generation,
+        }).unwrap();
       }
-      const created = await createPerson(payload).unwrap();
-      if (childForParent) {
+
+      if (!isEdit && childForParent) {
         const asMother =
-          created.gender === 'FEMALE' ||
-          (!created.gender && Boolean(childForParent.fatherId) && !childForParent.motherId);
+          mainPerson.gender === 'FEMALE' ||
+          (!mainPerson.gender && Boolean(childForParent.fatherId) && !childForParent.motherId);
         await updatePerson({
           familyId,
           personId: childForParent.id,
@@ -276,15 +339,15 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
             ? childForParent.fatherId
               ? Number(childForParent.fatherId)
               : undefined
-            : Number(created.id),
+            : Number(mainPerson.id),
           motherId: asMother
-            ? Number(created.id)
+            ? Number(mainPerson.id)
             : childForParent.motherId
               ? Number(childForParent.motherId)
               : undefined,
         }).unwrap();
       }
-      return created;
+      return mainPerson;
     });
 
     setSaving(false);
@@ -456,7 +519,7 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
       <Card style={styles.groupCard}>
         <AppText variant="bodyStrong">Quan hệ trong cây gia phả</AppText>
         <AppText variant="caption" color={palette.textSecondary}>
-          Chọn Cha hoặc Mẹ sẽ tự động điền người phối ngẫu (nếu đã kết đôi trên gia phả).
+          Mục Cha chỉ hiện những người Cha, mục Mẹ chỉ hiện những người Mẹ; chọn một bên sẽ tự điền người phối ngẫu tương ứng.
         </AppText>
         <Controller
           control={control}
@@ -468,19 +531,24 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
               options={fatherOptions}
               onChange={val => {
                 const nextFatherId = String(val);
+                const curMotherId = getValues('motherId') ?? '';
                 field.onChange(nextFatherId);
                 const pairedMotherId = resolvePairedParentId(
                   nextFatherId,
                   'FATHER',
-                  watchedMotherId,
+                  curMotherId,
                   persons,
                   personId,
                 );
-                if (pairedMotherId !== watchedMotherId) {
-                  setValue('motherId', pairedMotherId, { shouldDirty: true });
+                if (pairedMotherId !== curMotherId) {
+                  setValue('motherId', pairedMotherId, {
+                    shouldDirty: true,
+                    shouldTouch: true,
+                    shouldValidate: true,
+                  });
                 }
               }}
-              placeholder="Chỉ hiển thị người thân nam"
+              placeholder="Chọn người Cha"
             />
           )}
         />
@@ -494,47 +562,184 @@ export function AddPersonScreen({ route, navigation }: RootScreenProps<'AddPerso
               options={motherOptions}
               onChange={val => {
                 const nextMotherId = String(val);
+                const curFatherId = getValues('fatherId') ?? '';
                 field.onChange(nextMotherId);
                 const pairedFatherId = resolvePairedParentId(
                   nextMotherId,
                   'MOTHER',
-                  watchedFatherId,
+                  curFatherId,
                   persons,
                   personId,
                 );
-                if (pairedFatherId !== watchedFatherId) {
-                  setValue('fatherId', pairedFatherId, { shouldDirty: true });
+                if (pairedFatherId !== curFatherId) {
+                  setValue('fatherId', pairedFatherId, {
+                    shouldDirty: true,
+                    shouldTouch: true,
+                    shouldValidate: true,
+                  });
                 }
               }}
-              placeholder="Chỉ hiển thị người thân nữ"
+              placeholder="Chọn người Mẹ"
             />
           )}
         />
-        <Controller
-          control={control}
-          name="spouseId"
-          render={({ field }) => (
-            <SelectField
-              label={
-                watchedGender === 'MALE'
-                  ? 'Vợ'
-                  : watchedGender === 'FEMALE'
-                    ? 'Chồng'
-                    : 'Vợ / Chồng'
-              }
-              value={field.value ?? ''}
-              options={spouseOptions}
-              onChange={field.onChange}
-              placeholder={
-                watchedGender === 'MALE'
-                  ? 'Chọn người vợ'
-                  : watchedGender === 'FEMALE'
-                    ? 'Chọn người chồng'
-                    : 'Chọn vợ hoặc chồng'
-              }
-            />
-          )}
-        />
+
+        {!canPickSpouse ? (
+          <View
+            style={[
+              styles.spouseLockedBox,
+              { backgroundColor: palette.surfaceSunken, borderColor: palette.border },
+            ]}
+          >
+            <Heart size={15} color={palette.textSecondary} />
+            <AppText variant="caption" color={palette.textSecondary} style={styles.flex}>
+              Chọn giới tính Nam ở trên để mở mục Chọn Vợ, hoặc Nữ để mở mục Chọn Chồng.
+            </AppText>
+          </View>
+        ) : (
+          <View style={styles.spouseSection}>
+            <View style={styles.spouseHeaderRow}>
+              <AppText variant="label">{`Chọn ${spouseRoleNoun}`}</AppText>
+              {!presetSpouseId && (
+                <View
+                  style={[
+                    styles.modeTabs,
+                    { backgroundColor: palette.surfaceSunken, borderColor: palette.border },
+                  ]}
+                >
+                  <Pressable
+                    onPress={() => {
+                      setSpouseMode('EXISTING');
+                      setNewSpouseError(null);
+                    }}
+                    accessibilityRole="button"
+                    style={[
+                      styles.modeTab,
+                      spouseMode === 'EXISTING' && { backgroundColor: palette.primary },
+                    ]}
+                  >
+                    <AppText
+                      style={[
+                        styles.modeTabText,
+                        {
+                          color:
+                            spouseMode === 'EXISTING' ? palette.textOnPrimary : palette.textSecondary,
+                        },
+                      ]}
+                    >
+                      {`Trên cây (${eligibleSpouses.length})`}
+                    </AppText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      setSpouseMode('NEW');
+                      setValue('spouseId', '', { shouldDirty: true });
+                      setNewSpouseError(null);
+                    }}
+                    accessibilityRole="button"
+                    style={[
+                      styles.modeTab,
+                      spouseMode === 'NEW' && { backgroundColor: palette.primary },
+                    ]}
+                  >
+                    <AppText
+                      style={[
+                        styles.modeTabText,
+                        {
+                          color: spouseMode === 'NEW' ? palette.textOnPrimary : palette.textSecondary,
+                        },
+                      ]}
+                    >
+                      {`+ ${spouseRoleNoun} mới`}
+                    </AppText>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+
+            {spouseMode === 'EXISTING' ? (
+              eligibleSpouses.length > 0 ? (
+                <Controller
+                  control={control}
+                  name="spouseId"
+                  render={({ field }) => (
+                    <SelectField
+                      label={`Chọn ${spouseRoleNoun} từ cây gia phả`}
+                      value={field.value ?? ''}
+                      options={spouseOptions}
+                      onChange={field.onChange}
+                      placeholder={`Chọn người ${spouseRoleNoun.toLowerCase()} (khác huyết thống)`}
+                    />
+                  )}
+                />
+              ) : (
+                <View
+                  style={[
+                    styles.emptySpouseCard,
+                    { backgroundColor: palette.surfaceSunken, borderColor: palette.border },
+                  ]}
+                >
+                  <AppText variant="caption" color={palette.textSecondary}>
+                    {`Chưa có người ${
+                      watchedGender === 'MALE' ? 'nữ' : 'nam'
+                    } ngoại tộc độc thân nào trên cây (đã tự động ẩn toàn bộ người cùng huyết thống).`}
+                  </AppText>
+                  {!presetSpouseId && (
+                    <Pressable
+                      onPress={() => {
+                        setSpouseMode('NEW');
+                        setNewSpouseError(null);
+                      }}
+                      accessibilityRole="button"
+                      style={[
+                        styles.inlineCreateTrigger,
+                        { backgroundColor: palette.primarySoft, borderColor: palette.primary },
+                      ]}
+                    >
+                      <UserPlus size={15} color={palette.primary} />
+                      <AppText style={[styles.inlineCreateTriggerText, { color: palette.primary }]}>
+                        {`Nhập nhanh hồ sơ ${spouseRoleNoun} mới (${
+                          watchedGender === 'MALE' ? 'con dâu' : 'con rể'
+                        })`}
+                      </AppText>
+                    </Pressable>
+                  )}
+                </View>
+              )
+            ) : (
+              <View
+                style={[
+                  styles.inlineSpouseForm,
+                  { backgroundColor: palette.surfaceSunken, borderColor: palette.borderStrong },
+                ]}
+              >
+                <AppText variant="caption" color={palette.primary}>
+                  {`Thêm nhanh ${spouseRoleNoun} mới (${
+                    watchedGender === 'MALE' ? 'Nữ · con dâu ngoại tộc' : 'Nam · con rể ngoại tộc'
+                  }) — tự động kết đôi ♥ khi Lưu`}
+                </AppText>
+                <TextField
+                  label={`Họ và tên ${spouseRoleNoun}`}
+                  placeholder={watchedGender === 'MALE' ? 'Lê Minh Thư' : 'Trần Quốc Bảo'}
+                  autoCapitalize="words"
+                  value={newSpouseName}
+                  onChangeText={t => {
+                    setNewSpouseName(t);
+                    if (newSpouseError) setNewSpouseError(null);
+                  }}
+                  error={newSpouseError ?? undefined}
+                />
+                <TextField
+                  label={`Tên gọi của ${spouseRoleNoun} (không bắt buộc)`}
+                  placeholder={watchedGender === 'MALE' ? 'Vợ Hiếu, Mợ Tư...' : 'Chồng Mai, Dượng Út...'}
+                  value={newSpouseNickname}
+                  onChangeText={setNewSpouseNickname}
+                />
+              </View>
+            )}
+          </View>
+        )}
+
         <Controller
           control={control}
           name="memberId"
@@ -657,5 +862,65 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm + 2,
     borderRadius: radius.md,
     borderWidth: 1,
+  },
+  spouseLockedBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  spouseSection: {
+    gap: spacing.sm,
+  },
+  spouseHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  modeTabs: {
+    flexDirection: 'row',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    padding: 2,
+    gap: 2,
+  },
+  modeTab: {
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+  },
+  modeTabText: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 12,
+  },
+  emptySpouseCard: {
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    gap: spacing.sm,
+  },
+  inlineCreateTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs + 2,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  inlineCreateTriggerText: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 13,
+  },
+  inlineSpouseForm: {
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    gap: spacing.sm,
   },
 });

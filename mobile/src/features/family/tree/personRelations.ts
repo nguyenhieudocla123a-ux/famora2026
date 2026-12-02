@@ -1,14 +1,19 @@
 import type { FamilyPerson, PersonGender } from '../../../shared/types/domain';
 import { parseIso } from '../../../shared/utils/date';
 
-const MALE_PREFIX_RE = /^(cụ ông|ông|bố|ba|cha|tía|bác trai|chú|cậu|dượng|anh|em trai|con trai|cháu trai)\b/i;
-const FEMALE_PREFIX_RE = /^(cụ bà|bà|mẹ|má|u|bác gái|cô|dì|mợ|thím|chị|em gái|con gái|cháu gái)\b/i;
+const MALE_PREFIX_RE = /^(?:cụ ông|ông|bố|ba|cha|tía|bác trai|chú|cậu|dượng|anh|em trai|con trai|cháu trai)(?=$|\s|[.,;:/()-])/i;
+const FEMALE_PREFIX_RE = /^(?:cụ bà|bà|mẹ|má|u|bác gái|cô|dì|mợ|thím|chị|em gái|con gái|cháu gái)(?=$|\s|[.,;:/()-])/i;
 
-/**
- * Infers effective gender ('MALE' | 'FEMALE' | 'OTHER' | undefined) using explicit gender first,
- * then existing parent roles in the tree, then Vietnamese kinship prefixes.
- */
-export function inferEffectiveGender(
+const FATHER_TITLE_RE = /^(?:cụ ông|ông|bố|ba|cha|tía|bác trai|bác|chú|cậu|dượng)(?=$|\s|[.,;:/()-])/i;
+const MOTHER_TITLE_RE = /^(?:cụ bà|bà|mẹ|má|u|bác gái|cô|dì|mợ|thím)(?=$|\s|[.,;:/()-])/i;
+const CHILD_PREFIX_RE = /^(?:bé|con|con trai|con gái|cháu|cháu trai|cháu gái|út nhỏ)(?=$|\s|[.,;:/()-])/i;
+const FEMALE_MIDDLE_RE = /(?:^|\s)thị(?=$|\s)/i;
+const MALE_MIDDLE_RE = /(?:^|\s)văn(?=$|\s)/i;
+
+const MIN_PARENT_AGE = 16;
+const MIN_PARENT_AGE_GAP = 12;
+
+function directGenderSignal(
   person: FamilyPerson,
   allPersons: FamilyPerson[],
 ): PersonGender | undefined {
@@ -27,6 +32,47 @@ export function inferEffectiveGender(
   }
   if (FEMALE_PREFIX_RE.test(label)) {
     return 'FEMALE';
+  }
+  if (FEMALE_MIDDLE_RE.test(person.fullName)) {
+    return 'FEMALE';
+  }
+  if (MALE_MIDDLE_RE.test(person.fullName)) {
+    return 'MALE';
+  }
+  return undefined;
+}
+
+function findSpouseOf(person: FamilyPerson, allPersons: FamilyPerson[]): FamilyPerson | undefined {
+  if (person.spouseId) {
+    const direct = allPersons.find(p => p.id === person.spouseId);
+    if (direct) {
+      return direct;
+    }
+  }
+  return allPersons.find(p => p.spouseId === person.id);
+}
+
+/**
+ * Infers effective gender ('MALE' | 'FEMALE' | 'OTHER' | undefined) using explicit gender,
+ * parent roles, kinship titles, Vietnamese middle-name cues, and spouse's gender.
+ */
+export function inferEffectiveGender(
+  person: FamilyPerson,
+  allPersons: FamilyPerson[],
+): PersonGender | undefined {
+  const direct = directGenderSignal(person, allPersons);
+  if (direct) {
+    return direct;
+  }
+  const spouse = findSpouseOf(person, allPersons);
+  if (spouse) {
+    const spouseGender = directGenderSignal(spouse, allPersons);
+    if (spouseGender === 'FEMALE') {
+      return 'MALE';
+    }
+    if (spouseGender === 'MALE') {
+      return 'FEMALE';
+    }
   }
   return undefined;
 }
@@ -72,8 +118,102 @@ export function collectAncestorIds(
   return result;
 }
 
+/** Collects a person's full blood lineage upward: {selfId} ∪ all strict ancestors. */
+export function collectLineageIds(
+  selfId: string | undefined,
+  fatherId: string | undefined,
+  motherId: string | undefined,
+  allPersons: FamilyPerson[],
+): Set<string> {
+  const lineage = collectAncestorIds(fatherId, motherId, allPersons);
+  if (selfId) {
+    lineage.add(selfId);
+  }
+  return lineage;
+}
+
+/**
+ * Returns true if two people share ANY common blood ancestor on the tree
+ * (covers direct ancestor/descendant, full/half siblings, aunt/uncle-nephew/niece, and cousins of all degrees).
+ */
+export function sharesBloodline(
+  self: { selfId?: string; fatherId?: string; motherId?: string },
+  candidate: FamilyPerson,
+  allPersons: FamilyPerson[],
+): boolean {
+  if (self.selfId && self.selfId === candidate.id) {
+    return true;
+  }
+  const selfLineage = collectLineageIds(self.selfId, self.fatherId, self.motherId, allPersons);
+  const candidateLineage = collectLineageIds(
+    candidate.id,
+    candidate.fatherId,
+    candidate.motherId,
+    allPersons,
+  );
+  for (const id of selfLineage) {
+    if (candidateLineage.has(id)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function birthYearOf(person: FamilyPerson): number | undefined {
   return person.birthDateSolar ? parseIso(person.birthDateSolar).y : undefined;
+}
+
+function isMarriedOrParent(person: FamilyPerson, allPersons: FamilyPerson[]): boolean {
+  if (person.spouseId || allPersons.some(p => p.spouseId === person.id)) {
+    return true;
+  }
+  return allPersons.some(p => p.fatherId === person.id || p.motherId === person.id);
+}
+
+function isMinorOrChildProfile(person: FamilyPerson, allPersons: FamilyPerson[]): boolean {
+  if (isMarriedOrParent(person, allPersons)) {
+    return false;
+  }
+  const label = `${person.nickname ?? ''} ${person.fullName}`.trim();
+  if (CHILD_PREFIX_RE.test(label)) {
+    return true;
+  }
+  const pYear = birthYearOf(person);
+  if (pYear !== undefined) {
+    const currentYear = new Date().getFullYear();
+    if (currentYear - pYear < MIN_PARENT_AGE) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isFatherFigure(person: FamilyPerson, allPersons: FamilyPerson[]): boolean {
+  if (allPersons.some(c => c.fatherId === person.id)) {
+    return true;
+  }
+  if (person.spouseId || allPersons.some(s => s.spouseId === person.id)) {
+    return true;
+  }
+  const label = `${person.nickname ?? ''} ${person.fullName}`.trim();
+  if (FATHER_TITLE_RE.test(label)) {
+    return true;
+  }
+  return !person.fatherId && !person.motherId;
+}
+
+function isMotherFigure(person: FamilyPerson, allPersons: FamilyPerson[]): boolean {
+  if (allPersons.some(c => c.motherId === person.id)) {
+    return true;
+  }
+  if (person.spouseId || allPersons.some(s => s.spouseId === person.id)) {
+    return true;
+  }
+  const label = `${person.nickname ?? ''} ${person.fullName}`.trim();
+  if (MOTHER_TITLE_RE.test(label)) {
+    return true;
+  }
+  return !person.fatherId && !person.motherId;
 }
 
 export interface ParentFilterContext {
@@ -84,10 +224,14 @@ export interface ParentFilterContext {
   selfBirthYear?: number;
 }
 
-/** Only eligible male relatives can appear in the "Cha (Bố)" selector. */
+/**
+ * Only eligible father figures appear in the "Cha (Bố)" selector:
+ * excludes females, self/spouse/descendants, children/minors (e.g. Bé Bắp), and unmarried
+ * leaf-generation sons/siblings (e.g. Anh Cả) whenever parent figures already exist in the tree.
+ */
 export function getFatherCandidates(ctx: ParentFilterContext): FamilyPerson[] {
   const descendants = collectDescendantIds(ctx.selfId, ctx.allPersons);
-  return ctx.allPersons.filter(p => {
+  const eligibleMales = ctx.allPersons.filter(p => {
     if (p.id === ctx.selfId || p.id === ctx.childIdToLinkParent || p.id === ctx.currentSpouseId) {
       return false;
     }
@@ -97,18 +241,28 @@ export function getFatherCandidates(ctx: ParentFilterContext): FamilyPerson[] {
     if (inferEffectiveGender(p, ctx.allPersons) !== 'MALE') {
       return false;
     }
+    if (isMinorOrChildProfile(p, ctx.allPersons)) {
+      return false;
+    }
     const pYear = birthYearOf(p);
-    if (ctx.selfBirthYear && pYear && pYear >= ctx.selfBirthYear) {
+    if (ctx.selfBirthYear && pYear && pYear > ctx.selfBirthYear - MIN_PARENT_AGE_GAP) {
       return false;
     }
     return true;
   });
+
+  const strictFathers = eligibleMales.filter(p => isFatherFigure(p, ctx.allPersons));
+  return strictFathers.length > 0 ? strictFathers : eligibleMales;
 }
 
-/** Only eligible female relatives can appear in the "Mẹ" selector. */
+/**
+ * Only eligible mother figures appear in the "Mẹ" selector:
+ * excludes males, self/spouse/descendants, children/minors, and unmarried leaf-generation
+ * daughters/siblings (e.g. Em Gái) whenever mother figures already exist in the tree.
+ */
 export function getMotherCandidates(ctx: ParentFilterContext): FamilyPerson[] {
   const descendants = collectDescendantIds(ctx.selfId, ctx.allPersons);
-  return ctx.allPersons.filter(p => {
+  const eligibleFemales = ctx.allPersons.filter(p => {
     if (p.id === ctx.selfId || p.id === ctx.childIdToLinkParent || p.id === ctx.currentSpouseId) {
       return false;
     }
@@ -118,12 +272,18 @@ export function getMotherCandidates(ctx: ParentFilterContext): FamilyPerson[] {
     if (inferEffectiveGender(p, ctx.allPersons) !== 'FEMALE') {
       return false;
     }
+    if (isMinorOrChildProfile(p, ctx.allPersons)) {
+      return false;
+    }
     const pYear = birthYearOf(p);
-    if (ctx.selfBirthYear && pYear && pYear >= ctx.selfBirthYear) {
+    if (ctx.selfBirthYear && pYear && pYear > ctx.selfBirthYear - MIN_PARENT_AGE_GAP) {
       return false;
     }
     return true;
   });
+
+  const strictMothers = eligibleFemales.filter(p => isMotherFigure(p, ctx.allPersons));
+  return strictMothers.length > 0 ? strictMothers : eligibleFemales;
 }
 
 export interface SpouseFilterContext {
@@ -137,46 +297,88 @@ export interface SpouseFilterContext {
 
 /**
  * Eligible spouse candidates:
- * - Excludes self, ancestors, descendants, and siblings sharing the same father or mother
- * - Excludes people already married to someone else
- * - Filters to opposite gender when selfGender is MALE or FEMALE
+ * - Requires explicit MALE or FEMALE selfGender (MALE -> only FEMALE wives; FEMALE -> only MALE husbands)
+ * - Excludes EVERY consanguineous relative sharing any common ancestor on the tree
+ *   (direct ancestors/descendants, siblings, aunts/uncles-nephews/nieces, cousins of all generations)
+ * - Excludes people already married to someone else and minors/child profiles
  */
 export function getSpouseCandidates(ctx: SpouseFilterContext): FamilyPerson[] {
-  const descendants = collectDescendantIds(ctx.selfId, ctx.allPersons);
-  const ancestors = collectAncestorIds(ctx.fatherId || undefined, ctx.motherId || undefined, ctx.allPersons);
+  if (ctx.selfGender !== 'MALE' && ctx.selfGender !== 'FEMALE') {
+    return [];
+  }
+  const requiredSpouseGender: PersonGender = ctx.selfGender === 'MALE' ? 'FEMALE' : 'MALE';
 
   return ctx.allPersons.filter(p => {
     if (p.id === ctx.selfId || p.id === ctx.childIdToLinkParent) {
       return false;
     }
-    if (descendants.has(p.id) || ancestors.has(p.id)) {
-      return false;
-    }
-    if (ctx.fatherId && p.fatherId && p.fatherId === ctx.fatherId) {
-      return false;
-    }
-    if (ctx.motherId && p.motherId && p.motherId === ctx.motherId) {
+    if (
+      sharesBloodline(
+        {
+          selfId: ctx.selfId,
+          fatherId: ctx.fatherId || undefined,
+          motherId: ctx.motherId || undefined,
+        },
+        p,
+        ctx.allPersons,
+      )
+    ) {
       return false;
     }
     if (p.spouseId && p.spouseId !== ctx.selfId) {
       return false;
     }
+    if (ctx.allPersons.some(other => other.id !== ctx.selfId && other.spouseId === p.id)) {
+      return false;
+    }
+    if (isMinorOrChildProfile(p, ctx.allPersons)) {
+      return false;
+    }
     const candidateGender = inferEffectiveGender(p, ctx.allPersons);
-    if (ctx.selfGender === 'MALE' && candidateGender === 'MALE') {
-      return false;
-    }
-    if (ctx.selfGender === 'FEMALE' && candidateGender === 'FEMALE') {
-      return false;
-    }
-    return true;
+    return candidateGender === requiredSpouseGender;
   });
+}
+
+function findPartnerParent(
+  chosen: FamilyPerson,
+  role: 'FATHER' | 'MOTHER',
+  allPersons: FamilyPerson[],
+  byId: Map<string, FamilyPerson>,
+  selfId?: string,
+): FamilyPerson | undefined {
+  const directSpouse = findSpouseOf(chosen, allPersons);
+  if (directSpouse && directSpouse.id !== selfId) {
+    const spouseGender = inferEffectiveGender(directSpouse, allPersons);
+    const expectedGender = role === 'FATHER' ? 'FEMALE' : 'MALE';
+    if (!spouseGender || spouseGender === expectedGender || spouseGender === 'OTHER') {
+      return directSpouse;
+    }
+  }
+
+  for (const child of allPersons) {
+    if (child.id === selfId) {
+      continue;
+    }
+    if (role === 'FATHER' && child.fatherId === chosen.id && child.motherId && child.motherId !== selfId) {
+      const coMother = byId.get(child.motherId);
+      if (coMother) {
+        return coMother;
+      }
+    }
+    if (role === 'MOTHER' && child.motherId === chosen.id && child.fatherId && child.fatherId !== selfId) {
+      const coFather = byId.get(child.fatherId);
+      if (coFather) {
+        return coFather;
+      }
+    }
+  }
+  return undefined;
 }
 
 /**
  * Given a newly chosen parent (Father or Mother), returns the auto-paired co-parent ID:
- * - If the chosen parent has a valid spouse of compatible gender, returns that spouse's ID.
- * - If the chosen parent has no spouse, preserves `currentOtherParentId` ONLY if that other parent
- *   is not married to someone else; otherwise clears to `''`.
+ * - If the chosen parent has a spouse (or co-parent from existing children), returns that partner's ID.
+ * - If the chosen parent is single (e.g. Cô Út), clears the other field if that other person is married to someone else.
  */
 export function resolvePairedParentId(
   selectedParentId: string,
@@ -193,20 +395,29 @@ export function resolvePairedParentId(
   if (!chosen) {
     return currentOtherParentId;
   }
-  if (chosen.spouseId && chosen.spouseId !== selfId) {
-    const spouse = byId.get(chosen.spouseId);
-    if (spouse) {
-      const spouseGender = inferEffectiveGender(spouse, allPersons);
-      const expectedGender = role === 'FATHER' ? 'FEMALE' : 'MALE';
-      if (!spouseGender || spouseGender === expectedGender || spouseGender === 'OTHER') {
-        return spouse.id;
-      }
-    }
+
+  const partner = findPartnerParent(chosen, role, allPersons, byId, selfId);
+  if (partner) {
+    return partner.id;
   }
+
   if (currentOtherParentId) {
     const curOther = byId.get(currentOtherParentId);
-    if (curOther?.spouseId && curOther.spouseId !== selectedParentId) {
-      return '';
+    if (curOther) {
+      const otherSpouse = findSpouseOf(curOther, allPersons);
+      if (otherSpouse && otherSpouse.id !== selectedParentId) {
+        return '';
+      }
+      const otherPartner = findPartnerParent(
+        curOther,
+        role === 'FATHER' ? 'MOTHER' : 'FATHER',
+        allPersons,
+        byId,
+        selfId,
+      );
+      if (otherPartner && otherPartner.id !== selectedParentId) {
+        return '';
+      }
     }
   }
   return currentOtherParentId;
