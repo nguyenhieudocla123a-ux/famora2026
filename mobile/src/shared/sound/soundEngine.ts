@@ -12,7 +12,14 @@
  *   success  gentle two-note ascending chime
  *   splash   1.7-second warm pentatonic intro chord & chime for app launch
  */
-import { AppState } from 'react-native';
+import { AppState, NativeModules, Platform } from 'react-native';
+
+interface BackgroundMusicNative {
+  setEnabled(enabled: boolean): void;
+  setVoiceDucking(ducked: boolean): void;
+}
+
+const bgmNative = NativeModules.BackgroundMusic as BackgroundMusicNative | undefined;
 import {
   AudioContext,
   type AudioBuffer,
@@ -201,6 +208,15 @@ function getContext(): AudioContext {
 
 export function setSoundEnabled(on: boolean) {
   enabled = on;
+  if (Platform.OS === 'android') {
+    bgmNative?.setEnabled(on);
+  }
+}
+
+export function setVoiceDucking(ducked: boolean) {
+  if (Platform.OS === 'android') {
+    bgmNative?.setVoiceDucking(ducked);
+  }
 }
 
 export function isSoundEnabled() {
