@@ -3,7 +3,10 @@ package com.famora.assistant;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -16,11 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.famora.calendar.event.EventDtos.OccurrenceResponse;
 import com.famora.calendar.event.EventService;
 import com.famora.calendar.event.EventSnapshot;
-import com.famora.calendar.occurrence.OccurrenceCalculator;
+import com.famora.calendar.lunar.CanChi;
+import com.famora.calendar.lunar.Holidays;
 import com.famora.calendar.lunar.LunarCalendar;
 import com.famora.calendar.lunar.LunarDate;
+import com.famora.calendar.occurrence.OccurrenceCalculator;
 import com.famora.common.config.ClockConfig;
 import com.famora.family.FamilyAccessService;
+import com.famora.family.FamilyRole;
 import com.famora.family.FamilyService;
 import com.famora.family.dto.MemberResponse;
 import com.famora.person.FamilyPerson.Gender;
@@ -40,6 +46,7 @@ public class FamilyFacts {
     /** Every event of the family is listed once (its next date), so the assistant never drafts a duplicate. */
     static final int ALL_EVENTS_LIMIT = 120;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final FamilyAccessService access;
     private final FamilyService families;
@@ -59,8 +66,9 @@ public class FamilyFacts {
     }
 
     /** Everything about one family that the assistant may use, as seen by {@code userId}. */
-    public record Snapshot(String familyName, LocalDate today, String askerName, Long askerPersonId,
-            List<PersonResponse> people, List<OccurrenceResponse> upcoming, List<KnownEvent> allEvents) {
+    public record Snapshot(String familyName, LocalDate today, LocalTime nowTime, String askerName, Long askerPersonId,
+            List<MemberResponse> members, List<PersonResponse> people, List<OccurrenceResponse> upcoming,
+            List<KnownEvent> allEvents, List<UpcomingHoliday> upcomingHolidays) {
 
         public Optional<PersonResponse> person(long id) {
             return people.stream().filter(p -> p.id() == id).findFirst();
@@ -73,25 +81,44 @@ public class FamilyFacts {
         }
     }
 
+    public record UpcomingHoliday(LocalDate date, String name, boolean lunar, boolean publicHoliday) {
+    }
+
     @Transactional(readOnly = true)
     public Snapshot load(long familyId, long userId) {
         access.requireMember(familyId, userId);
         String familyName = families.get(familyId, userId).name();
+        List<MemberResponse> activeMembers = access.activeMembers(familyId);
         List<PersonResponse> people = persons.list(familyId, userId);
         List<OccurrenceResponse> upcoming = events.upcoming(familyId, userId, UPCOMING_DAYS);
-        LocalDate today = LocalDate.now(clock.withZone(ClockConfig.VIETNAM));
+        ZonedDateTime nowVn = ZonedDateTime.now(clock.withZone(ClockConfig.VIETNAM));
+        LocalDate today = nowVn.toLocalDate();
+        LocalTime nowTime = nowVn.toLocalTime();
         List<KnownEvent> all = events.liveSnapshots(familyId).stream()
                 .map(e -> known(e, today))
                 .sorted(Comparator.comparing(KnownEvent::next, Comparator.nullsLast(Comparator.naturalOrder())))
                 .limit(ALL_EVENTS_LIMIT)
                 .toList();
+        List<UpcomingHoliday> holidays = collectUpcomingHolidays(today, UPCOMING_DAYS);
         String askerName = users.findById(userId).map(u -> u.getFullName()).orElse("Thành viên");
-        Long memberId = access.activeMembers(familyId).stream().filter(m -> m.userId() == userId).findFirst()
+        Long memberId = activeMembers.stream().filter(m -> m.userId() == userId).findFirst()
                 .map(MemberResponse::id).orElse(null);
         Long askerPersonId = memberId == null ? null
                 : people.stream().filter(p -> memberId.equals(p.memberId())).findFirst().map(PersonResponse::id)
                         .orElse(null);
-        return new Snapshot(familyName, today, askerName, askerPersonId, people, upcoming, all);
+        return new Snapshot(familyName, today, nowTime, askerName, askerPersonId, activeMembers, people, upcoming, all,
+                holidays);
+    }
+
+    private static List<UpcomingHoliday> collectUpcomingHolidays(LocalDate start, int days) {
+        List<UpcomingHoliday> list = new ArrayList<>();
+        for (int i = 0; i <= days; i++) {
+            LocalDate d = start.plusDays(i);
+            for (Holidays.Holiday h : Holidays.on(d)) {
+                list.add(new UpcomingHoliday(d, h.name(), h.lunar(), h.publicHoliday()));
+            }
+        }
+        return list;
     }
 
     /** An event already in the family calendar, with its next date (none if it is over). */
@@ -107,14 +134,28 @@ public class FamilyFacts {
 
     /** The facts as text, one line per person and per event; ids (P12) let answers point at people. */
     public static String render(Snapshot s) {
+        LunarDate todayLunar = LunarCalendar.toLunar(s.today());
         StringBuilder sb = new StringBuilder();
         sb.append("Gia đình: ").append(s.familyName()).append('\n');
         sb.append("Hôm nay: ").append(day(s.today())).append('\n');
+        sb.append("Giờ hiện tại (Việt Nam): ").append(s.nowTime().format(TIME)).append('\n');
+        sb.append("Can Chi hôm nay: ngày ").append(CanChi.ofDay(s.today()))
+                .append(", tháng ").append(CanChi.ofMonth(todayLunar.month(), todayLunar.year()))
+                .append(" (").append(CanChi.monthName(todayLunar.month())).append(")")
+                .append(", năm ").append(CanChi.ofYear(todayLunar.year())).append('\n');
         sb.append("Người đang hỏi: ").append(s.askerName());
         if (s.askerPersonId() != null) {
             sb.append(" (trong cây gia phả là P").append(s.askerPersonId()).append(')');
         }
-        sb.append("\n\nCây gia phả:\n");
+        sb.append("\n\nThành viên đang dùng app trong gia đình (").append(s.members().size()).append(" người):\n");
+        for (MemberResponse m : s.members()) {
+            sb.append("- ").append(m.fullName());
+            if (m.nickname() != null) {
+                sb.append(" (gọi là \"").append(m.nickname()).append("\")");
+            }
+            sb.append(" [").append(roleName(m.role())).append("]\n");
+        }
+        sb.append("\nCây gia phả:\n");
         if (s.people().isEmpty()) {
             sb.append("(chưa có ai)\n");
         }
@@ -171,7 +212,24 @@ public class FamilyFacts {
             sb.append("- ").append(k.title()).append(" [").append(typeName(k.type())).append(k.yearly() ? ", hằng năm" : "")
                     .append("]: ").append(k.next() == null ? "đã qua" : day(k.next())).append('\n');
         }
+        sb.append("\nNgày lễ Việt Nam trong ").append(UPCOMING_DAYS).append(" ngày tới:\n");
+        if (s.upcomingHolidays().isEmpty()) {
+            sb.append("(không có)\n");
+        }
+        for (UpcomingHoliday h : s.upcomingHolidays()) {
+            sb.append("- ").append(day(h.date())).append(": ").append(h.name())
+                    .append(h.lunar() ? " (Âm lịch)" : " (Dương lịch)")
+                    .append(h.publicHoliday() ? " [Nghỉ lễ]" : "").append('\n');
+        }
         return sb.toString();
+    }
+
+    private static String roleName(FamilyRole role) {
+        return switch (role) {
+            case OWNER -> "Chủ nhà";
+            case ADMIN -> "Quản trị viên";
+            case MEMBER -> "Thành viên";
+        };
     }
 
     /** "Thứ Bảy 28/11/2026 (âm lịch 19/10/2026)" */

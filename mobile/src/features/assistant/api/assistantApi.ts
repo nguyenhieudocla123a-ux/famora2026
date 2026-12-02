@@ -82,11 +82,14 @@ export const assistantApi = baseApi.injectEndpoints({
       query: () => '/api/assistant/status',
       keepUnusedDataFor: 3600,
     }),
-    askAssistant: build.mutation<ChatAnswer, { familyId: string; messages: ChatMessage[] }>({
-      query: ({ familyId, messages }) => ({
+    askAssistant: build.mutation<ChatAnswer, { familyId: string; messages: ChatMessage[]; weatherContext?: string }>({
+      query: ({ familyId, messages, weatherContext }) => ({
         url: `/api/families/${familyId}/assistant/chat`,
         method: 'POST',
-        body: { messages: messages.slice(-MAX_HISTORY) },
+        body: {
+          messages: messages.slice(-MAX_HISTORY),
+          ...(weatherContext ? { weatherContext } : {}),
+        },
         timeout: ASSISTANT_TIMEOUT_MS,
       }),
     }),

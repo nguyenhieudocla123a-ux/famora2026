@@ -4,7 +4,7 @@ import { CalendarCheck, CalendarPlus, Mic, Send, ShieldCheck, Sparkles, Square }
 import { AppText, Button, EmptyState, IconButton, Screen } from '../../../shared/ui';
 import { eventTypeStyles, iconSize, radius, spacing, typography, usePreferences } from '../../../shared/theme';
 import { isApiError } from '../../../shared/api/apiError';
-import { playSound } from '../../../shared/sound/soundEngine';
+import { playSound, setVoiceDucking } from '../../../shared/sound/soundEngine';
 import {
   cancelVoiceInput,
   mergeSpokenText,
@@ -24,6 +24,23 @@ import {
 } from '../api/assistantApi';
 import { describeDraft, nextOpenDate } from '../draftText';
 import { todayVn } from '../../../shared/utils/date';
+import { getMyLocationWeather, type WeatherSummary } from '../../utilities/api/weatherApi';
+
+function formatWeatherContext(w: WeatherSummary | null): string | undefined {
+  if (!w) return undefined;
+  const today = w.daily[0];
+  const tomorrow = w.daily[1];
+  const parts = [
+    `${w.city.name}: ${Math.round(w.currentTemp)}°C (${w.label}), ẩm ${w.humidity}%, gió ${Math.round(w.windSpeed)} km/h`,
+  ];
+  if (today) {
+    parts.push(`Hôm nay ${Math.round(today.minTemp)}–${Math.round(today.maxTemp)}°C, mưa ${today.rainProbMax}%`);
+  }
+  if (tomorrow) {
+    parts.push(`Ngày mai ${Math.round(tomorrow.minTemp)}–${Math.round(tomorrow.maxTemp)}°C (${tomorrow.label}), mưa ${tomorrow.rainProbMax}%`);
+  }
+  return parts.join('; ').slice(0, 580);
+}
 
 interface Bubble extends ChatMessage {
   id: number;
@@ -55,9 +72,26 @@ export function AssistantScreen({ navigation }: RootScreenProps<'Assistant'>) {
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [inputFocused, setInputFocused] = useState(false);
+  const [weatherSummary, setWeatherSummary] = useState<WeatherSummary | null>(null);
   const speechPrefixRef = useRef('');
   const nextId = useRef(1);
   const list = useRef<FlatList<Bubble>>(null);
+
+  useEffect(() => {
+    let active = true;
+    getMyLocationWeather()
+      .then(w => {
+        if (active) setWeatherSummary(w);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setVoiceDucking(listening);
+  }, [listening]);
 
   useEffect(() => {
     const unsub = subscribeVoiceEvents({
@@ -84,6 +118,7 @@ export function AssistantScreen({ navigation }: RootScreenProps<'Assistant'>) {
     });
     return () => {
       unsub();
+      setVoiceDucking(false);
       cancelVoiceInput().catch(() => {});
     };
   }, []);
@@ -125,7 +160,11 @@ export function AssistantScreen({ navigation }: RootScreenProps<'Assistant'>) {
     ];
     add({ role: 'USER', text });
     try {
-      const answer = await ask({ familyId, messages: history }).unwrap();
+      const answer = await ask({
+        familyId,
+        messages: history,
+        weatherContext: formatWeatherContext(weatherSummary),
+      }).unwrap();
       add({ role: 'ASSISTANT', text: answer.reply, draft: answer.eventDraft });
     } catch (e) {
       add({

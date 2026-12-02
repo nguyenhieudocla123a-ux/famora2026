@@ -26,7 +26,8 @@ public final class AssistantDtos {
 
     public record ChatRequest(
             @NotEmpty(message = "Nhập câu hỏi") @Size(max = 12, message = "Gửi tối đa 12 tin nhắn gần nhất")
-            List<@Valid ChatMessage> messages) {
+            List<@Valid ChatMessage> messages,
+            @Size(max = 600, message = "Thông tin thời tiết quá dài") String weatherContext) {
     }
 
     /**

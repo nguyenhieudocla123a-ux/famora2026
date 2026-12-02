@@ -35,7 +35,7 @@ public class AssistantController {
     @PostMapping("/api/families/{familyId}/assistant/chat")
     public ChatAnswer chat(@AuthenticationPrincipal Jwt jwt, @PathVariable long familyId,
             @Valid @RequestBody ChatRequest req) {
-        return assistant.chat(familyId, CurrentUser.id(jwt), req.messages());
+        return assistant.chat(familyId, CurrentUser.id(jwt), req.messages(), req.weatherContext());
     }
 
     @PostMapping("/api/families/{familyId}/events/{eventId}/ritual-guide")
