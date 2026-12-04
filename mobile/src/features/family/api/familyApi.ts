@@ -217,7 +217,7 @@ export const familyApi = baseApi.injectEndpoints({
       query: ({ familyId, ...body }) => ({ url: `/api/families/${familyId}/persons`, method: 'POST', body }),
       transformResponse: toPerson,
       // a person created with createAnniversary also adds an event
-      invalidatesTags: (_r, _e, a) => [{ type: 'Persons', id: a.familyId }, 'Events'],
+      invalidatesTags: (_r, _e, a) => [{ type: 'Persons', id: a.familyId }, 'Families', 'Events'],
     }),
     updatePerson: build.mutation<FamilyPerson, PersonInput & { familyId: string; personId: string }>({
       query: ({ familyId, personId, ...body }) => ({
@@ -226,14 +226,14 @@ export const familyApi = baseApi.injectEndpoints({
         body,
       }),
       transformResponse: toPerson,
-      invalidatesTags: (_r, _e, a) => [{ type: 'Persons', id: a.familyId }, 'Events'],
+      invalidatesTags: (_r, _e, a) => [{ type: 'Persons', id: a.familyId }, 'Families', 'Events'],
     }),
     deletePerson: build.mutation<void, { familyId: string; personId: string }>({
       query: ({ familyId, personId }) => ({
         url: `/api/families/${familyId}/persons/${personId}`,
         method: 'DELETE',
       }),
-      invalidatesTags: (_r, _e, a) => [{ type: 'Persons', id: a.familyId }, 'Events'],
+      invalidatesTags: (_r, _e, a) => [{ type: 'Persons', id: a.familyId }, 'Families', 'Events'],
     }),
     syncMembersToTree: build.mutation<FamilyPerson[], string>({
       query: familyId => ({
@@ -242,7 +242,7 @@ export const familyApi = baseApi.injectEndpoints({
         body: {},
       }),
       transformResponse: (list: PersonDto[]) => list.map(toPerson),
-      invalidatesTags: (_r, _e, familyId) => [{ type: 'Persons', id: familyId }],
+      invalidatesTags: (_r, _e, familyId) => [{ type: 'Persons', id: familyId }, 'Families'],
     }),
     seedSampleFamily: build.mutation<FamilyPerson[], string>({
       query: familyId => ({

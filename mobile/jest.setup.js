@@ -39,6 +39,9 @@ jest.mock('react-native-reanimated', () => {
     useSharedValue: v => ({ value: v }),
     useAnimatedStyle: f => f(),
     useReducedMotion: () => true,
+    SensorType: { ROTATION: 5 },
+    useAnimatedSensor: () => ({ sensor: { value: { roll: 0, pitch: 0, yaw: 0 } } }),
+    useAnimatedReaction: () => {},
     withTiming: id,
     withSpring: id,
     withDelay: (_d, v) => v,
@@ -49,3 +52,9 @@ jest.mock('react-native-reanimated', () => {
     Easing: { linear: id, quad: id, cubic: id, back: () => id, bezier: () => id, in: id, out: id, inOut: id },
   };
 });
+
+// The photo picker opens the system camera or gallery: no native side under Jest.
+jest.mock('react-native-image-picker', () => ({
+  launchCamera: jest.fn(async () => ({ didCancel: true })),
+  launchImageLibrary: jest.fn(async () => ({ didCancel: true })),
+}));

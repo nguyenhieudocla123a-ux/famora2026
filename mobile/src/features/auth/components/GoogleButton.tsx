@@ -32,10 +32,11 @@ interface GoogleButtonProps {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
+  compact?: boolean;
 }
 
 /** "Tiếp tục với Google": outlined, the G mark on the left, same height as the app's buttons. */
-export function GoogleButton({ onPress, loading = false, disabled = false }: GoogleButtonProps) {
+export function GoogleButton({ onPress, loading = false, disabled = false, compact = false }: GoogleButtonProps) {
   const { palette } = usePreferences();
   const inactive = disabled || loading;
   return (
@@ -48,6 +49,7 @@ export function GoogleButton({ onPress, loading = false, disabled = false }: Goo
       android_ripple={{ color: palette.surfaceSunken }}
       style={({ pressed }) => [
         styles.base,
+        compact && styles.baseCompact,
         {
           borderColor: palette.borderStrong,
           backgroundColor: pressed ? palette.surfaceSunken : palette.surface,
@@ -88,6 +90,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'stretch',
+  },
+  baseCompact: {
+    minHeight: 42,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   inactive: { opacity: 0.6 },

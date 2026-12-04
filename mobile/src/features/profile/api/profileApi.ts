@@ -36,6 +36,16 @@ export const DEFAULT_SETTINGS: MySettings = {
  */
 export const profileApi = baseApi.injectEndpoints({
   endpoints: build => ({
+    /** A photo from the camera or the gallery (base64 of a shrunk JPEG); becomes the avatar for the family. */
+    uploadPhoto: build.mutation<UserProfile, { data: string }>({
+      query: body => ({ url: '/api/users/me/photo', method: 'PUT', body }),
+      transformResponse: (u: UserDto) => toUser(u),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        const { data } = await queryFulfilled;
+        dispatch(userUpdated(data));
+        dispatch(baseApi.util.invalidateTags(['Members', 'Families']));
+      },
+    }),
     updateProfile: build.mutation<
       UserProfile,
       { fullName: string; dateOfBirth?: IsoDate; avatarUrl?: string; phone?: string }
@@ -67,5 +77,10 @@ export const profileApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useUpdateProfileMutation, useChangePasswordMutation, useGetMySettingsQuery, useUpdateMySettingsMutation } =
-  profileApi;
+export const {
+  useUpdateProfileMutation,
+  useUploadPhotoMutation,
+  useChangePasswordMutation,
+  useGetMySettingsQuery,
+  useUpdateMySettingsMutation,
+} = profileApi;

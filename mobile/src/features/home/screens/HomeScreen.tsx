@@ -20,6 +20,12 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { AppText, Avatar, Card, Divider } from '../../../shared/ui';
+import {
+  Icon3DFamilyCalendar,
+  Icon3DHolidays,
+  Icon3DPersonalLock,
+  Icon3DRitualBook,
+} from '../../../shared/ui/family/CategoryIcons3D';
 import { Candle } from '../../../shared/ui/family/Ambient';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { Appear } from '../../../shared/ui/soft/Appear';
@@ -218,6 +224,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
       : [
           {
             icon: CalendarDays,
+            graphic: <Icon3DFamilyCalendar size={34} />,
             label: 'Lịch\ncả nhà',
             tint: palette.primary,
             soft: palette.primarySoft,
@@ -226,6 +233,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
         ]),
     {
       icon: Lock,
+      graphic: <Icon3DPersonalLock size={34} />,
       label: 'Lịch\ncá nhân',
       tint: palette.goldText,
       soft: palette.goldSoft,
@@ -233,6 +241,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     },
     {
       icon: BookOpenText,
+      graphic: <Icon3DRitualBook size={34} />,
       label: 'Văn\nkhấn',
       tint: palette.leaf,
       soft: palette.successSoft,
@@ -240,6 +249,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     },
     {
       icon: Sparkles,
+      graphic: <Icon3DHolidays size={34} />,
       label: 'Ngày\nlễ',
       tint: palette.danger,
       soft: palette.dangerSoft,
@@ -281,37 +291,13 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
           styles.content,
           {
             paddingTop: insets.top + spacing.md,
-            paddingLeft: spacing.md + insets.left,
-            paddingRight: spacing.md + insets.right,
+            paddingLeft: spacing.screen + insets.left,
+            paddingRight: spacing.screen + insets.right,
             paddingBottom: 110 + insets.bottom,
           },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {myWeather ? (
-          <PressScale
-            onPress={() => navigation.navigate('Utilities', { section: 'WEATHER' })}
-            style={[
-              styles.weatherCornerPill,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-            accessibilityLabel={`Thời tiết ${myWeather.city.name} ${myWeather.currentTemp} độ`}
-          >
-            <CloudSun size={14} color={palette.primary} />
-            <AppText
-              variant="caption"
-              color={palette.textSecondary}
-              numberOfLines={1}
-              style={styles.weatherCornerCity}
-            >
-              {myWeather.city.addressDetail ?? myWeather.city.name}
-            </AppText>
-            <AppText variant="label" color={palette.primary}>
-              {myWeather.currentTemp}°
-            </AppText>
-          </PressScale>
-        ) : null}
-
         <Appear style={styles.header}>
           <Avatar name={user?.fullName ?? ''} face="bo" size={52} ring />
           <View style={styles.flex}>
@@ -326,6 +312,29 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
             >
               {firstName}
             </AppText>
+            {myWeather ? (
+              <PressScale
+                onPress={() => navigation.navigate('Utilities', { section: 'WEATHER' })}
+                style={[
+                  styles.weatherCornerPill,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+                accessibilityLabel={`Thời tiết ${myWeather.city.name} ${myWeather.currentTemp} độ`}
+              >
+                <CloudSun size={14} color={palette.primary} />
+                <AppText
+                  variant="caption"
+                  color={palette.textSecondary}
+                  numberOfLines={1}
+                  style={styles.weatherCornerCity}
+                >
+                  {myWeather.city.addressDetail ?? myWeather.city.name}
+                </AppText>
+                <AppText variant="label" color={palette.primary}>
+                  {myWeather.currentTemp}°
+                </AppText>
+              </PressScale>
+            ) : null}
           </View>
           <RoundIcon
             icon={soundOn ? Volume2 : VolumeX}
@@ -341,15 +350,41 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
           />
         </Appear>
 
+        <Appear index={1} style={styles.sectionHead}>
+          <View style={styles.flex}>
+            <AppText variant="title" accessibilityRole="header">
+              Tờ lịch hôm nay
+            </AppText>
+            <AppText variant="caption" color={palette.textSecondary}>
+              Giữ một chút rồi vuốt lên để xé
+            </AppText>
+          </View>
+          {effectsEnabled && (
+            <View style={[styles.moodChip, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+              <moodBadge.icon size={15} color={moodBadge.tint} />
+              <AppText style={[styles.moodChipText, { color: moodBadge.tint }]}>{moodBadge.label}</AppText>
+            </View>
+          )}
+        </Appear>
+        <Appear index={2} style={styles.sheet}>
+          <TearOffSheet startDate={today} getDay={getDay} onChange={setSheetDate} onEventPress={open} />
+        </Appear>
+
+        <Appear index={3} style={styles.actions}>
+          {actions.map(a => (
+            <QuickAction key={a.label} {...a} />
+          ))}
+        </Appear>
+
         {noFamily ? (
-          <Appear index={1}>
+          <Appear index={4}>
             <WelcomeCard
               onCreate={() => navigation.navigate('CreateFamily')}
               onJoin={() => navigation.navigate('Main', { screen: 'Families' })}
             />
           </Appear>
         ) : (
-          <Appear index={1}>
+          <Appear index={4}>
             <FamilyHero
               mood={mood}
               familyName={activeFamily?.name ?? ''}
@@ -364,32 +399,6 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
             />
           </Appear>
         )}
-
-        <Appear index={2} style={styles.actions}>
-          {actions.map(a => (
-            <QuickAction key={a.label} {...a} />
-          ))}
-        </Appear>
-
-        <Appear index={3} style={styles.sectionHead}>
-          <View style={styles.flex}>
-            <AppText variant="title" accessibilityRole="header">
-              Tờ lịch hôm nay
-            </AppText>
-            <AppText variant="caption" color={palette.textSecondary}>
-              Vuốt lên để xé sang ngày mai
-            </AppText>
-          </View>
-          {effectsEnabled && (
-            <View style={[styles.moodChip, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-              <moodBadge.icon size={15} color={moodBadge.tint} />
-              <AppText style={[styles.moodChipText, { color: moodBadge.tint }]}>{moodBadge.label}</AppText>
-            </View>
-          )}
-        </Appear>
-        <Appear index={4} style={styles.sheet}>
-          <TearOffSheet startDate={today} getDay={getDay} onChange={setSheetDate} onEventPress={open} />
-        </Appear>
 
         {nextMemorial && (
           <Appear index={5}>
@@ -530,6 +539,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
 
 interface QuickActionProps {
   icon: LucideIcon;
+  graphic?: React.ReactNode;
   label: string;
   tint: string;
   soft: string;
@@ -539,6 +549,7 @@ interface QuickActionProps {
 /** One of the four shortcuts under the family card. */
 function QuickAction({
   icon: Icon,
+  graphic,
   label,
   tint,
   soft,
@@ -553,9 +564,13 @@ function QuickAction({
       accessibilityLabel={label.replace('\n', ' ')}
       style={[styles.action, { backgroundColor: palette.surface, borderColor: palette.border }]}
     >
-      <View style={[styles.actionIcon, { backgroundColor: soft }]}>
-        <Icon size={22} color={tint} strokeWidth={2.2} />
-      </View>
+      {graphic ? (
+        <View style={styles.actionGraphic}>{graphic}</View>
+      ) : (
+        <View style={[styles.actionIcon, { backgroundColor: soft }]}>
+          <Icon size={22} color={tint} strokeWidth={2.2} />
+        </View>
+      )}
       <AppText style={[styles.actionLabel, { color: palette.text }]} numberOfLines={2}>
         {label}
       </AppText>
@@ -652,9 +667,8 @@ function MemorialCard({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: {
-    paddingHorizontal: spacing.lg,
     paddingBottom: 110,
-    gap: spacing.lg,
+    gap: spacing.xl,
   },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -687,7 +701,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 14,
   },
-  actions: { flexDirection: 'row', gap: spacing.sm },
+  actions: { flexDirection: 'row', gap: spacing.md },
   action: {
     flex: 1,
     alignItems: 'center',
@@ -703,30 +717,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  actionGraphic: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   actionLabel: {
     fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 13.5,
+    lineHeight: 18,
     textAlign: 'center',
   },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginTop: spacing.xs,
+    marginBottom: -spacing.sm,
   },
   moodChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
-  moodChipText: { fontFamily: fonts.sansSemiBold, fontSize: 12 },
-  sheet: { marginHorizontal: spacing.xs },
-  upcomingGroup: { gap: spacing.sm, marginTop: spacing.xs },
+  moodChipText: { fontFamily: fonts.sansSemiBold, fontSize: 13 },
+  sheet: {},
+  upcomingGroup: { gap: spacing.md, marginTop: spacing.sm },
   upcomingHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -746,15 +766,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
+    gap: spacing.xs,
+    minHeight: 40,
+    paddingHorizontal: spacing.sm,
     borderRadius: radius.pill,
   },
   scopePillLabel: {
     fontFamily: fonts.sansSemiBold,
-    fontSize: 12.5,
-    lineHeight: 16,
+    fontSize: 13.5,
+    lineHeight: 18,
   },
   scopeCount: {
     minWidth: 18,
@@ -813,21 +833,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: spacing.md,
+    minHeight: 40,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
   weatherCornerPill: {
-    alignSelf: 'flex-end',
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: spacing.xs + 2,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
     borderRadius: radius.pill,
     borderWidth: 1,
-    marginBottom: -spacing.xs,
+    marginTop: spacing.xs,
   },
   weatherCornerCity: { maxWidth: 160 },
 });

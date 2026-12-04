@@ -53,6 +53,9 @@ public enum ErrorCode {
     AI_LIMIT_REACHED(HttpStatus.TOO_MANY_REQUESTS, "Bạn đã hỏi Trợ lý nhiều lần trong giờ qua, vui lòng nghỉ một chút rồi hỏi tiếp"),
     KINSHIP_NOT_FOUND(HttpStatus.NOT_FOUND, "Hai người này chưa được nối với nhau trong cây gia phả"),
     TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "Bạn thử quá nhiều lần, vui lòng đợi ít phút rồi thử lại"),
+    PHOTO_INVALID(HttpStatus.BAD_REQUEST, "Ảnh không hợp lệ, chỉ nhận ảnh JPEG, PNG hoặc WebP"),
+    PHOTO_TOO_LARGE(HttpStatus.BAD_REQUEST, "Ảnh quá lớn, tối đa 1 MB"),
+    PHOTO_NOT_FOUND(HttpStatus.NOT_FOUND, "Không có ảnh"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Có lỗi xảy ra, vui lòng thử lại sau");
 
     private final HttpStatus status;

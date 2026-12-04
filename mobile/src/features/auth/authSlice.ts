@@ -118,19 +118,19 @@ export const register = createAsyncThunk<
   }
 });
 
-/** Revokes this device's refresh token on the server (best effort), then forgets everything locally. */
+/** Revokes this device's refresh token on the server (best effort, short timeout), then forgets everything locally. */
 export const logout = createAsyncThunk('auth/logout', async (_, { dispatch }) => {
   const refreshToken = await tokenStore.getRefresh();
-  if (refreshToken) {
-    try {
-      await apiClient.http.post('/api/auth/logout', { refreshToken });
-    } catch {
-      // offline or already expired: signing out locally is what matters
-    }
-  }
+  const accessToken = tokenStore.getAccess();
   await tokenStore.clear();
   await forgetGoogleAccount();
   dispatch(baseApi.util.resetApiState());
+  if (refreshToken && accessToken) {
+    // Fire with a short timeout and explicit Bearer so logout never stalls 45s or triggers token refresh
+    apiClient.http
+      .post('/api/auth/logout', { refreshToken }, { timeout: 5000, headers: { Authorization: `Bearer ${accessToken}` } })
+      .catch(() => {});
+  }
 });
 
 const authSlice = createSlice({

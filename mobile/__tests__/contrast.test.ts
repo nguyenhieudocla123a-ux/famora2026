@@ -1,4 +1,5 @@
-import { colors, eventTypeStyles, moods } from '../src/shared/theme';
+import { darkColors, emeraldJadeColors, eventTypeStyles, lightColors, moods, slateAmberColors } from '../src/shared/theme';
+import type { ThemeColors } from '../src/shared/theme';
 
 /** WCAG 2.x relative-luminance contrast ratio. */
 function contrast(a: string, b: string): number {
@@ -13,7 +14,7 @@ function contrast(a: string, b: string): number {
 }
 
 
-const textPairs: [string, string, string][] = [
+const pairsOf = (colors: ThemeColors): [string, string, string][] => [
   ['text on background', colors.text, colors.background],
   ['textSecondary on background', colors.textSecondary, colors.background],
   ['textSecondary on surface', colors.textSecondary, colors.surface],
@@ -29,24 +30,46 @@ const textPairs: [string, string, string][] = [
   ['ink on surface (sheet numerals)', colors.ink, colors.surface],
   ['inkRed on surface (Sunday numerals)', colors.inkRed, colors.surface],
   ['accentText on accentSoft', colors.accentText, colors.accentSoft],
-  ['text on accent (smile orange)', colors.text, colors.accent],
+  ['badge text on accent', colors.textOnPrimary, colors.accent],
+  ['placeholder on surface (>= 3)', colors.placeholder, colors.surface],
   ['primaryDeep on sky band', colors.primaryDeep, colors.sky],
+];
+
+const textPairs: [string, string, string][] = [
+  ...pairsOf(darkColors).map(([n, a, b]): [string, string, string] => [`Sơn Mài: ${n}`, a, b]),
+  ...pairsOf(slateAmberColors).map(([n, a, b]): [string, string, string] => [`Đêm Xanh: ${n}`, a, b]),
+  ...pairsOf(emeraldJadeColors).map(([n, a, b]): [string, string, string] => [`Ngọc Bích: ${n}`, a, b]),
+  ...pairsOf(lightColors).map(([n, a, b]): [string, string, string] => [`Giấy Dó: ${n}`, a, b]),
   ...Object.entries(moods).map(([k, m]): [string, string, string] => [`band text (${k})`, m.onBand, m.band]),
   ...Object.entries(moods).map(([k, m]): [string, string, string] => [`band muted text (${k})`, m.onBandMuted, m.band]),
   ...Object.entries(moods).map(([k, m]): [string, string, string] => [`binding text (${k})`, m.onBinding, m.binding]),
 ];
 
 describe('color contrast (WCAG AA, 4.5:1 for text)', () => {
-  test.each(textPairs)('%s', (_name, fg, bg) => {
-    expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  test.each(textPairs)('%s', (name, fg, bg) => {
+    expect(contrast(fg, bg)).toBeGreaterThanOrEqual(name.includes('>= 3') ? 3 : 4.5);
+  });
+
+  test.each([
+    ['Sơn Mài', darkColors],
+    ['Đêm Xanh', slateAmberColors],
+    ['Ngọc Bích', emeraldJadeColors],
+    ['Giấy Dó', lightColors],
+  ] as const)('%s: field outlines are visible (3:1 on surface)', (_n, c) => {
+    expect(contrast(c.borderStrong, c.surface)).toBeGreaterThanOrEqual(3);
   });
 
   test.each(Object.entries(eventTypeStyles))('event type %s text on its tile', (_t, s) => {
     expect(contrast(s.color, s.soft)).toBeGreaterThanOrEqual(4.5);
   });
 
-  test('placeholder stays readable but lighter than typed text', () => {
-    expect(contrast(colors.placeholder, colors.surface)).toBeGreaterThanOrEqual(3);
-    expect(contrast(colors.placeholder, colors.surface)).toBeLessThan(contrast(colors.textSecondary, colors.surface));
+  test.each([
+    ['Sơn Mài', darkColors],
+    ['Đêm Xanh', slateAmberColors],
+    ['Ngọc Bích', emeraldJadeColors],
+    ['Giấy Dó', lightColors],
+  ] as const)('%s: placeholder stays readable but lighter than typed text', (_n, c) => {
+    expect(contrast(c.placeholder, c.surface)).toBeGreaterThanOrEqual(3);
+    expect(contrast(c.placeholder, c.surface)).toBeLessThan(contrast(c.textSecondary, c.surface));
   });
 });

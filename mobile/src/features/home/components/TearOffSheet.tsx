@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Vibration, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -59,6 +59,8 @@ interface Props {
 
 const TEAR_UP = -90;
 const TEAR_DOWN = 150;
+/** The sheet only comes loose after a short hold, so scrolling the page never tears it by accident. */
+export const TEAR_HOLD_MS = 350;
 
 /**
  * Tờ lịch bóc — Modern Heritage tear-off calendar.
@@ -140,15 +142,23 @@ function SheetCard({ day, isTop, showReset, dragProgress, onAdvance, onReset, on
   const tearSound = useCallback(() => playSound('tear', 0.9), []);
   const tapSound = useCallback(() => playSound(SOUND_OF[moods[mood].sound], 0.7), [mood]);
 
+  const grip = useCallback(() => Vibration.vibrate(18), []);
+
   const pan = Gesture.Pan()
     .enabled(isTop)
-    .activeOffsetY([-12, 12])
+    .activateAfterLongPress(TEAR_HOLD_MS)
+    .onStart(() => {
+      // held long enough: the sheet lifts in the hand, a small buzz says "now you can tear"
+      runOnJS(grip)();
+      lift.value = withTiming(1, { duration: reduced ? 1 : 140 });
+    })
     .onUpdate(e => {
       tx.value = e.translationX;
       ty.value = e.translationY;
       dragProgress.value = Math.min(1, Math.hypot(e.translationX, e.translationY) / 180);
     })
     .onEnd(e => {
+      lift.value = withSpring(0, { damping: 12, stiffness: 180 });
       const up = e.translationY < TEAR_UP || e.velocityY < -900;
       const down = e.translationY > TEAR_DOWN || e.velocityY > 1200;
       if (up || down) {
@@ -209,7 +219,7 @@ function SheetCard({ day, isTop, showReset, dragProgress, onAdvance, onReset, on
         importantForAccessibility={isTop ? 'yes' : 'no-hide-descendants'}
         accessibilityRole={isTop ? 'adjustable' : undefined}
         accessibilityLabel={isTop ? sheetLabel(day) : undefined}
-        accessibilityHint={isTop ? 'Vuốt lên để xé sang ngày mai' : undefined}
+        accessibilityHint={isTop ? 'Giữ một chút rồi vuốt lên để xé sang ngày mai' : undefined}
         accessibilityActions={isTop ? [{ name: 'increment', label: 'Xé sang ngày mai' }] : undefined}
         onAccessibilityAction={
           isTop

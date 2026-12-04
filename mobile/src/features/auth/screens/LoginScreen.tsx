@@ -48,7 +48,13 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
   });
 
   return (
-    <Screen edges={['bottom']} contentStyle={[styles.content, { paddingTop: insets.top + spacing.lg }]}>
+    <Screen
+      edges={['bottom']}
+      contentStyle={[
+        styles.content,
+        { paddingTop: insets.top + spacing.md, paddingBottom: spacing.md },
+      ]}
+    >
       <SkyBackground height={380} />
       <Appear style={styles.header}>
         <BrandLogo width={210} />
@@ -65,6 +71,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
         name="email"
         render={({ field }) => (
           <TextField
+            compact
             label="Email"
             placeholder="ten@gmail.com"
             keyboardType="email-address"
@@ -85,6 +92,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
         name="password"
         render={({ field }) => (
           <TextField
+            compact
             ref={passwordRef}
             label="Mật khẩu"
             secureTextEntry
@@ -112,26 +120,45 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
       </Pressable>
 
       <FormError message={serverError} />
-      <Button label="Đăng nhập" icon={LogIn} onPress={onSubmit} loading={submitting} disabled={googleLoading} fullWidth />
+      <Button
+        label="Đăng nhập"
+        icon={LogIn}
+        onPress={onSubmit}
+        loading={submitting}
+        disabled={googleLoading}
+        fullWidth
+        style={styles.loginBtn}
+      />
       <OrDivider />
-      <GoogleButton onPress={signInWithGoogle} loading={googleLoading} disabled={submitting} />
+      <GoogleButton compact onPress={signInWithGoogle} loading={googleLoading} disabled={submitting} />
       </Card>
       </Appear>
 
       <Appear index={2} style={styles.footer}>
-        <AppText variant="body" color={palette.textSecondary}>
+        <AppText variant="caption" color={palette.textSecondary}>
           Chưa có tài khoản?
         </AppText>
-        <Button label="Tạo tài khoản" variant="ghost" onPress={() => navigation.navigate('Register')} />
+        <Pressable onPress={() => navigation.navigate('Register')} accessibilityRole="link" hitSlop={8}>
+          <AppText variant="label" color={palette.primary}>
+            Tạo tài khoản
+          </AppText>
+        </Pressable>
       </Appear>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'center', gap: spacing.lg, paddingHorizontal: spacing.xl },
+  content: { flexGrow: 1, justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl },
   header: { alignItems: 'center', gap: spacing.md, marginBottom: spacing.xs },
-  form: { gap: spacing.lg, padding: spacing.xl },
+  form: { gap: spacing.sm + 2, padding: spacing.lg },
   forgotLink: { alignSelf: 'flex-end', marginTop: -spacing.xs },
-  footer: { alignItems: 'center', marginTop: spacing.sm },
+  loginBtn: { minHeight: 42 },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs + 2,
+    marginTop: spacing.xxs,
+  },
 });

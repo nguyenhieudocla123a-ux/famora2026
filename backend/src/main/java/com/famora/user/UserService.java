@@ -24,9 +24,11 @@ public class UserService {
     private final RefreshTokenService refreshTokens;
     private final FamilyAccessService access;
     private final ApplicationEventPublisher publisher;
+    private final UserPhotoService photos;
 
     public UserService(UserRepository users, PasswordEncoder passwords, RefreshTokenService refreshTokens,
-            FamilyAccessService access, ApplicationEventPublisher publisher) {
+            FamilyAccessService access, ApplicationEventPublisher publisher, UserPhotoService photos) {
+        this.photos = photos;
         this.users = users;
         this.passwords = passwords;
         this.refreshTokens = refreshTokens;
@@ -52,6 +54,9 @@ public class UserService {
                 }
                 user.setPhone(normPhone);
             }
+        }
+        if (req.avatarUrl() != null && !req.avatarUrl().trim().startsWith(UserPhotoService.urlPrefix(userId) + "?")) {
+            photos.forget(userId);
         }
         user.updateProfile(req.fullName().trim(), req.dateOfBirth(), req.avatarUrl());
         users.saveAndFlush(user);

@@ -71,7 +71,7 @@ export function CreateFamilyScreen({ navigation, route }: RootScreenProps<'Creat
         <View style={styles.footer}>
           <Button label="Hủy" variant="secondary" onPress={() => navigation.goBack()} />
           <Button
-            label={editId ? 'Lưu' : 'Tạo gia đình'}
+            label={editId ? 'Lưu' : 'Xác nhận'}
             icon={Check}
             onPress={onSubmit}
             loading={saving}

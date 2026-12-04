@@ -1,11 +1,17 @@
-/** 4/8dp rhythm. */
+/**
+ * 4/8dp rhythm. Screen edges use `screen` (20), cards pad `lg` (16), cards sit `md` (12) apart,
+ * sections `section` (36) apart, an icon and its text `sm` (8).
+ */
 export const spacing = {
+  xxs: 2,
   xs: 4,
   sm: 8,
   md: 12,
   lg: 16,
+  screen: 20,
   xl: 24,
   xxl: 32,
+  section: 36,
 } as const;
 
 /** One radius scale for the whole app. */

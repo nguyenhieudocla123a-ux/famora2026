@@ -86,12 +86,17 @@ function FloatingTabItem({
 function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
-  const { t, palette, themeMode } = usePreferences();
+  const { t, palette, themeMode, appTheme } = usePreferences();
   const { activeFamily, personalCalendar } = useSession();
   const [quickOpen, setQuickOpen] = useState(false);
   const today = todayVn();
   const bottomPad = Math.max(insets.bottom, spacing.sm);
-  const glassBg = themeMode === 'dark' ? 'rgba(43, 22, 27, 0.96)' : 'rgba(255, 255, 255, 0.98)';
+  const glassBg =
+    appTheme === 'dem_huyen'
+      ? 'rgba(24, 32, 44, 0.96)'
+      : themeMode === 'dark'
+        ? 'rgba(43, 22, 27, 0.96)'
+        : 'rgba(255, 255, 255, 0.98)';
   const glassBorder = themeMode === 'dark' ? 'rgba(255, 235, 220, 0.14)' : palette.border;
 
   if (keyboardHeight > 0 && !quickOpen) {

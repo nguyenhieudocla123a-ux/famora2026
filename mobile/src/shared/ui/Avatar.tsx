@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { usePreferences } from '../theme';
 import { avatarArt, avatarFor, type AvatarArt } from './soft/art';
+import { API_BASE_URL } from '../api/config';
+import { tokenStore } from '../api/tokenStore';
 
 interface Props {
   name: string;
@@ -9,7 +11,7 @@ interface Props {
   nickname?: string;
   /** Force a face, e.g. for the signed-in user. */
   face?: AvatarArt;
-  /** Saved avatarUrl from backend: supports "preset:<key>" or "https://..." URLs. */
+  /** Saved avatarUrl: "preset:<key>", an uploaded photo ("/api/users/7/photo?v=...") or an "https://..." URL. */
   avatarUrl?: string | null;
   size?: number;
   /** White ring, for avatars that overlap in a stack. */
@@ -27,9 +29,16 @@ export function Avatar({ name, nickname, face, avatarUrl, size = 44, ring = fals
   const { palette } = usePreferences();
   const [remoteFailed, setRemoteFailed] = useState(false);
   const preset = resolvePreset(avatarUrl);
+  const isPhoto = !!avatarUrl && avatarUrl.startsWith('/api/') && !remoteFailed;
   const isRemote = !!avatarUrl && /^https?:\/\//i.test(avatarUrl) && !remoteFailed;
   const fallbackSrc = avatarArt[preset ?? face ?? avatarFor(name, nickname)];
-  const src = isRemote ? { uri: avatarUrl! } : fallbackSrc;
+  const token = tokenStore.getAccess();
+  // an uploaded photo is only for the family: it is fetched with the person's own sign-in
+  const src = isPhoto
+    ? { uri: API_BASE_URL + avatarUrl, headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+    : isRemote
+      ? { uri: avatarUrl! }
+      : fallbackSrc;
   const box = { width: size, height: size, borderRadius: size / 2 };
 
   return (

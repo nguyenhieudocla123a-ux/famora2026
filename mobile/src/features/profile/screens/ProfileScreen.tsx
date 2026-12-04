@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, KeyRound, LogOut, Pencil, Settings, X } from 'lucide-react-native';
+import { Camera, Images, KeyRound, LogOut, Pencil, Settings, X } from 'lucide-react-native';
+import { launchCamera, launchImageLibrary, type ImagePickerResponse } from 'react-native-image-picker';
 import { AppText, Avatar, Button, Card, Divider, ListRow } from '../../../shared/ui';
 import { useKeyboardHeight } from '../../../shared/ui/useKeyboardHeight';
 import { iconSize, radius, spacing, usePreferences } from '../../../shared/theme';
@@ -11,7 +12,7 @@ import { playSound } from '../../../shared/sound/soundEngine';
 import { runAction } from '../../../shared/api/runAction';
 import { useSession } from '../../../app/session/SessionContext';
 import type { TabScreenProps } from '../../../app/navigation/types';
-import { useUpdateProfileMutation } from '../api/profileApi';
+import { useUpdateProfileMutation, useUploadPhotoMutation } from '../api/profileApi';
 
 const AVATAR_PRESETS: Array<{ key: AvatarArt; label: string }> = [
   { key: 'bo', label: 'Bố' },
@@ -30,6 +31,8 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
   const [updateProfile, { isLoading: savingAvatar }] = useUpdateProfileMutation();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [customUrl, setCustomUrl] = useState('');
+  const [uploadPhoto, { isLoading: uploading }] = useUploadPhotoMutation();
+  const busy = savingAvatar || uploading;
 
   if (!user) {
     return null;
@@ -46,6 +49,44 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
       setPickerOpen(false);
     });
   };
+
+  /** The picker shrinks the photo to 512 px first, so the upload is a few dozen KB. */
+  const PHOTO_OPTIONS = {
+    mediaType: 'photo',
+    maxWidth: 512,
+    maxHeight: 512,
+    quality: 0.8,
+    includeBase64: true,
+  } as const;
+
+  const applyPicked = async (res: ImagePickerResponse) => {
+    if (res.didCancel) {
+      return;
+    }
+    if (res.errorCode) {
+      Alert.alert(
+        'Không mở được',
+        res.errorCode === 'camera_unavailable'
+          ? 'Máy này không có camera dùng được. Bạn chọn ảnh có sẵn nhé.'
+          : res.errorCode === 'permission'
+            ? 'Famora chưa được phép dùng camera hoặc ảnh. Bạn bật quyền trong Cài đặt của máy nhé.'
+            : 'Có lỗi khi lấy ảnh, bạn thử lại nhé.',
+      );
+      return;
+    }
+    const data = res.assets?.[0]?.base64;
+    if (!data) {
+      return;
+    }
+    playSound('tap');
+    await runAction(async () => {
+      await uploadPhoto({ data }).unwrap();
+      setPickerOpen(false);
+    });
+  };
+
+  const takePhoto = async () => applyPicked(await launchCamera({ ...PHOTO_OPTIONS, cameraType: 'front', saveToPhotos: false }));
+  const choosePhoto = async () => applyPicked(await launchImageLibrary({ ...PHOTO_OPTIONS, selectionLimit: 1 }));
 
   const confirmSignOut = () =>
     Alert.alert('Đăng xuất?', 'Bạn sẽ không nhận được nhắc nhở trên máy này cho đến khi đăng nhập lại.', [
@@ -136,13 +177,57 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
           <Card style={{ ...styles.modalCard, borderColor: palette.borderStrong }}>
             <View style={styles.modalHead}>
               <AppText variant="title">Chọn ảnh đại diện</AppText>
-              <Pressable onPress={() => setPickerOpen(false)} hitSlop={8} accessibilityLabel="Đóng">
+              <Pressable onPress={() => setPickerOpen(false)} hitSlop={14} accessibilityLabel="Đóng">
                 <X size={20} color={palette.textSecondary} />
               </Pressable>
             </View>
 
+            <View style={styles.sourceRow}>
+              <Pressable
+                disabled={busy}
+                onPress={takePhoto}
+                accessibilityRole="button"
+                accessibilityLabel="Chụp ảnh bằng camera"
+                style={({ pressed }) => [
+                  styles.sourceBtn,
+                  { backgroundColor: palette.primary, opacity: pressed || busy ? 0.75 : 1 },
+                ]}
+              >
+                <Camera size={iconSize.md} color={palette.textOnPrimary} />
+                <AppText variant="label" color={palette.textOnPrimary}>
+                  Chụp ảnh
+                </AppText>
+              </Pressable>
+              <Pressable
+                disabled={busy}
+                onPress={choosePhoto}
+                accessibilityRole="button"
+                accessibilityLabel="Chọn ảnh có sẵn trong máy"
+                style={({ pressed }) => [
+                  styles.sourceBtn,
+                  {
+                    backgroundColor: palette.primarySoft,
+                    borderColor: palette.borderStrong,
+                    borderWidth: 1,
+                    opacity: pressed || busy ? 0.75 : 1,
+                  },
+                ]}
+              >
+                <Images size={iconSize.md} color={palette.primary} />
+                <AppText variant="label" color={palette.primary}>
+                  Ảnh có sẵn
+                </AppText>
+              </Pressable>
+            </View>
+            {uploading && (
+              <AppText variant="caption" color={palette.textSecondary} accessibilityLiveRegion="polite">
+                Đang tải ảnh lên…
+              </AppText>
+            )}
+
+            <Divider />
             <AppText variant="caption" color={palette.textSecondary}>
-              Chọn biểu tượng thành viên Famora:
+              Hoặc chọn hình vẽ thành viên Famora:
             </AppText>
             <View style={styles.presetGrid}>
               {AVATAR_PRESETS.map(p => {
@@ -150,7 +235,7 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
                 return (
                   <Pressable
                     key={p.key}
-                    disabled={savingAvatar}
+                    disabled={busy}
                     onPress={() => saveAvatar(`preset:${p.key}`)}
                     style={[
                       styles.presetItem,
@@ -203,7 +288,7 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
+  content: { padding: spacing.screen, gap: spacing.lg, paddingBottom: spacing.xxl },
   profile: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xl },
   camera: {
     position: 'absolute',
@@ -220,6 +305,16 @@ const styles = StyleSheet.create({
   modalBackdrop: { flex: 1, justifyContent: 'center', padding: spacing.lg },
   modalCard: { gap: spacing.md },
   modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sourceRow: { flexDirection: 'row', gap: spacing.md },
+  sourceBtn: {
+    flex: 1,
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    borderRadius: radius.lg,
+  },
   presetGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   presetItem: {
     width: '30.5%',
