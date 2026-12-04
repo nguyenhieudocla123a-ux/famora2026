@@ -80,7 +80,8 @@ public class PersonService {
             eventId = createAnniversary(familyId, userId, person);
         }
         publisher.publishEvent(
-                new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Persons", "Events")));
+                new RealtimeSyncRequested(access.activeUserIds(familyId),
+                        List.of("Families", "Family", "Persons", "Events")));
         return response(person, today(), eventId);
     }
 
@@ -97,7 +98,8 @@ public class PersonService {
         persons.saveAndFlush(person);
         syncSpouseLinks(person, oldSpouseId, req.spouseId(), activeById);
         publisher.publishEvent(
-                new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Persons", "Events")));
+                new RealtimeSyncRequested(access.activeUserIds(familyId),
+                        List.of("Families", "Family", "Persons", "Events")));
         return response(person, today(), null);
     }
 
@@ -139,7 +141,8 @@ public class PersonService {
         persons.saveAndFlush(person);
         events.unlinkPerson(person.getId());
         publisher.publishEvent(
-                new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Persons", "Events")));
+                new RealtimeSyncRequested(access.activeUserIds(familyId),
+                        List.of("Families", "Family", "Persons", "Events")));
     }
 
     private void apply(FamilyPerson person, long familyId, PersonRequest req, Map<Long, FamilyPerson> activeById) {

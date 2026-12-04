@@ -37,11 +37,16 @@ interface FamilyMemberRepository extends JpaRepository<FamilyMember, Long> {
             """)
     List<MemberResponse> listActive(@Param("familyId") Long familyId);
 
-    /** One query for the "my families" screen, with each family's member count. */
+    /** One query for the "my families" screen, with each family's total people count (accounts + unlinked relatives). */
     @Query("""
             select new com.famora.family.dto.FamilySummary(f.id, f.name, f.description, m.role,
                 (select count(x) from FamilyMember x
-                 where x.familyId = f.id and x.status = com.famora.family.MemberStatus.ACTIVE),
+                 where x.familyId = f.id and x.status = com.famora.family.MemberStatus.ACTIVE)
+                + (select count(p) from com.famora.person.FamilyPerson p
+                   where p.familyId = f.id and p.deletedAt is null
+                     and (p.memberId is null or not exists (
+                         select 1 from FamilyMember am
+                         where am.id = p.memberId and am.status = com.famora.family.MemberStatus.ACTIVE))),
                 f.memberCanCreateEvents)
             from FamilyMember m, Family f
             where f.id = m.familyId and f.deletedAt is null and f.personal = false
@@ -50,6 +55,15 @@ interface FamilyMemberRepository extends JpaRepository<FamilyMember, Long> {
             """)
     List<FamilySummary> listFamiliesOf(@Param("userId") Long userId);
 
-    @Query("select count(m) from FamilyMember m where m.familyId = :familyId and m.status = com.famora.family.MemberStatus.ACTIVE")
+    /** Total active people in the family: active member accounts plus relatives without an active account link. */
+    @Query("""
+            select (select count(m) from FamilyMember m
+                    where m.familyId = :familyId and m.status = com.famora.family.MemberStatus.ACTIVE)
+                 + (select count(p) from com.famora.person.FamilyPerson p
+                    where p.familyId = :familyId and p.deletedAt is null
+                      and (p.memberId is null or not exists (
+                          select 1 from FamilyMember am
+                          where am.id = p.memberId and am.status = com.famora.family.MemberStatus.ACTIVE)))
+            """)
     long countActive(@Param("familyId") Long familyId);
 }

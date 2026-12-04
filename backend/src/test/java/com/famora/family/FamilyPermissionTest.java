@@ -271,6 +271,27 @@ class FamilyPermissionTest extends IntegrationTest {
                 .andExpect(jsonPath("$[0].memberCount").value(3));
     }
 
+    @Test
+    @DisplayName("memberCount tính cả người thân chưa có tài khoản và không đếm trùng tài khoản đã liên kết")
+    void memberCountIncludesUnlinkedRelativesWithoutDoubleCounting() throws Exception {
+        String personId = TestApi.read(
+                api.post(admin, base() + "/persons", "{\"fullName\": \"Bé Bo\"}").andExpect(status().isCreated()),
+                "$.id");
+        api.get(admin, "/api/families").andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].memberCount").value(4));
+        api.get(admin, base()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberCount").value(4));
+
+        // Syncing active members onto the tree must not double-count them
+        api.post(admin, base() + "/persons/sync-members", "{}").andExpect(status().isOk());
+        api.get(admin, base()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberCount").value(4));
+
+        api.delete(admin, base() + "/persons/" + personId).andExpect(status().isNoContent());
+        api.get(admin, base()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberCount").value(3));
+    }
+
     private String base() {
         return "/api/families/" + familyId;
     }
