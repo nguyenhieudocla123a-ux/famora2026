@@ -1,8 +1,12 @@
 package com.famora.family;
 
+import java.time.Duration;
 import java.util.List;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.famora.common.photo.PhotoBytes;
 import com.famora.common.security.CurrentUser;
 import com.famora.family.dto.FamilyRequests;
 import com.famora.family.dto.FamilySummary;
@@ -24,6 +29,8 @@ import com.famora.family.dto.MemberResponse;
 import com.famora.person.FamilySampleSeeder;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 @RestController
 @RequestMapping("/api/families")
@@ -33,10 +40,12 @@ public class FamilyController {
     private final MemberService members;
     private final InvitationService invitations;
     private final FamilySampleSeeder sampleSeeder;
+    private final FamilyPhotoService photos;
 
     public FamilyController(FamilyService families, MemberService members, InvitationService invitations,
-            FamilySampleSeeder sampleSeeder) {
+            FamilySampleSeeder sampleSeeder, FamilyPhotoService photos) {
         this.families = families;
+        this.photos = photos;
         this.members = members;
         this.invitations = invitations;
         this.sampleSeeder = sampleSeeder;
@@ -81,6 +90,33 @@ public class FamilyController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void dissolve(@AuthenticationPrincipal Jwt jwt, @PathVariable long familyId) {
         families.dissolve(familyId, CurrentUser.id(jwt));
+    }
+
+    // ---- family photo
+
+    /** Base64 of the image file; about 4/3 of 1 MB at most. */
+    public record PhotoUpload(@NotBlank(message = "Chưa có ảnh") @Size(max = 1_420_000, message = "Ảnh quá lớn, tối đa 1 MB")
+            String data) {
+    }
+
+    @PutMapping("/{familyId}/photo")
+    public FamilySummary uploadPhoto(@AuthenticationPrincipal Jwt jwt, @PathVariable long familyId,
+            @Valid @RequestBody PhotoUpload req) {
+        return photos.save(familyId, CurrentUser.id(jwt), req.data());
+    }
+
+    @DeleteMapping("/{familyId}/photo")
+    public FamilySummary removePhoto(@AuthenticationPrincipal Jwt jwt, @PathVariable long familyId) {
+        return photos.remove(familyId, CurrentUser.id(jwt));
+    }
+
+    @GetMapping("/{familyId}/photo")
+    public ResponseEntity<byte[]> photo(@AuthenticationPrincipal Jwt jwt, @PathVariable long familyId) {
+        PhotoBytes.Decoded p = photos.load(familyId, CurrentUser.id(jwt));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(p.contentType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate())
+                .body(p.data());
     }
 
     // ---- members

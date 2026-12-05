@@ -19,6 +19,7 @@ interface FamilyDto {
   myRole: FamilyRole;
   memberCount: number;
   memberCanCreateEvents: boolean;
+  avatarUrl?: string | null;
 }
 
 interface MemberDto {
@@ -58,7 +59,11 @@ interface PersonDto {
   generation?: number;
 }
 
-export const toFamily = (f: FamilyDto): FamilySummary => ({ ...f, id: String(f.id) });
+export const toFamily = (f: FamilyDto): FamilySummary => ({
+  ...f,
+  id: String(f.id),
+  avatarUrl: f.avatarUrl ?? undefined,
+});
 
 const toMember = (m: MemberDto): FamilyMember => ({
   id: String(m.id),
@@ -144,6 +149,18 @@ export const familyApi = baseApi.injectEndpoints({
     }),
     updateFamily: build.mutation<FamilySummary, FamilyInput & { familyId: string }>({
       query: ({ familyId, ...body }) => ({ url: `/api/families/${familyId}`, method: 'PUT', body }),
+      transformResponse: toFamily,
+      invalidatesTags: ['Families'],
+    }),
+    /** A photo from the camera or the gallery (base64 of a shrunk JPEG); owner or admin only. */
+    uploadFamilyPhoto: build.mutation<FamilySummary, { familyId: string; data: string }>({
+      query: ({ familyId, data }) => ({ url: `/api/families/${familyId}/photo`, method: 'PUT', body: { data } }),
+      transformResponse: toFamily,
+      invalidatesTags: ['Families'],
+    }),
+    /** Back to the first letter of the name. */
+    removeFamilyPhoto: build.mutation<FamilySummary, string>({
+      query: familyId => ({ url: `/api/families/${familyId}/photo`, method: 'DELETE' }),
       transformResponse: toFamily,
       invalidatesTags: ['Families'],
     }),
@@ -268,6 +285,8 @@ export const {
   useUpdateFamilyMutation,
   useDissolveFamilyMutation,
   useLeaveFamilyMutation,
+  useUploadFamilyPhotoMutation,
+  useRemoveFamilyPhotoMutation,
   useJoinFamilyMutation,
   useGetMembersQuery,
   useChangeRoleMutation,

@@ -79,6 +79,10 @@ public class Family {
         this.memberCanCreateEvents = memberCanCreateEvents;
     }
 
+    void setAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
+    }
+
     void dissolve(Instant now) {
         deletedAt = now;
     }

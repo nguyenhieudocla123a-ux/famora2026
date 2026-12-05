@@ -1,16 +1,31 @@
 import React from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { CalendarDays, GitBranch, LogOut, Pencil, Trash2, UserPlus, Users } from 'lucide-react-native';
-import { AppText, Button, Card, Divider, EmptyState, ListRow, RoleBadge, Screen, SectionHeader } from '../../../shared/ui';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { launchCamera, launchImageLibrary, type ImagePickerResponse } from 'react-native-image-picker';
+import { CalendarDays, Camera, GitBranch, LogOut, Pencil, Trash2, UserPlus, Users } from 'lucide-react-native';
+import { AppText, Button, Card, Divider, EmptyState, FamilyAvatar, ListRow, RoleBadge, Screen, SectionHeader } from '../../../shared/ui';
 import { iconSize, spacing, usePreferences } from '../../../shared/theme';
 import { todayVn } from '../../../shared/utils/date';
 import { runAction } from '../../../shared/api/runAction';
-import { useDissolveFamilyMutation, useLeaveFamilyMutation } from '../api/familyApi';
+import {
+  useDissolveFamilyMutation,
+  useLeaveFamilyMutation,
+  useRemoveFamilyPhotoMutation,
+  useUploadFamilyPhotoMutation,
+} from '../api/familyApi';
 import { useSession } from '../../../app/session/SessionContext';
 import type { RootScreenProps } from '../../../app/navigation/types';
 import { EventRow } from '../../calendar/components/EventRow';
 import { useGetUpcomingQuery } from '../../calendar/api/calendarApi';
 import { can } from '../permissions';
+
+/** The picker shrinks the photo to 512 px first, so the upload is a few dozen KB (as for a person's photo). */
+const PHOTO_OPTIONS = {
+  mediaType: 'photo',
+  maxWidth: 512,
+  maxHeight: 512,
+  quality: 0.8,
+  includeBase64: true,
+} as const;
 
 export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'FamilyDetail'>) {
   const { palette } = usePreferences();
@@ -22,6 +37,8 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
   );
   const [leaveFamily] = useLeaveFamilyMutation();
   const [dissolveFamily] = useDissolveFamilyMutation();
+  const [uploadPhoto, { isLoading: uploading }] = useUploadFamilyPhotoMutation();
+  const [removePhoto, { isLoading: removing }] = useRemoveFamilyPhotoMutation();
 
   if (!family) {
     return (
@@ -57,6 +74,45 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
     }
   };
 
+  // the family photo: owner or admin only (the server checks again)
+  const applyPicked = async (res: ImagePickerResponse) => {
+    if (res.didCancel) {
+      return;
+    }
+    if (res.errorCode) {
+      Alert.alert(
+        'Không mở được',
+        res.errorCode === 'camera_unavailable'
+          ? 'Máy này không có camera dùng được. Bạn chọn ảnh có sẵn nhé.'
+          : res.errorCode === 'permission'
+            ? 'Famora chưa được phép dùng camera hoặc ảnh. Bạn bật quyền trong Cài đặt của máy nhé.'
+            : 'Có lỗi khi lấy ảnh, bạn thử lại nhé.',
+      );
+      return;
+    }
+    const data = res.assets?.[0]?.base64;
+    if (data) {
+      await runAction(() => uploadPhoto({ familyId: family.id, data }).unwrap());
+    }
+  };
+  const choosePhoto = async () => applyPicked(await launchImageLibrary({ ...PHOTO_OPTIONS, selectionLimit: 1 }));
+  const takePhoto = async () => applyPicked(await launchCamera({ ...PHOTO_OPTIONS, saveToPhotos: false }));
+  const changePhoto = () =>
+    Alert.alert('Ảnh đại diện gia đình', undefined, [
+      { text: 'Chọn từ thư viện', onPress: choosePhoto },
+      { text: 'Chụp ảnh', onPress: takePhoto },
+      ...(family.avatarUrl
+        ? [
+            {
+              text: 'Xoá ảnh',
+              style: 'destructive' as const,
+              onPress: () => runAction(() => removePhoto(family.id).unwrap()),
+            },
+          ]
+        : []),
+      { text: 'Huỷ', style: 'cancel' as const },
+    ]);
+
   const confirmLeave = () =>
     Alert.alert('Rời gia đình?', `Bạn sẽ không còn thấy lịch và nhận nhắc nhở của ${family.name}.`, [
       { text: 'Ở lại', style: 'cancel' },
@@ -77,6 +133,21 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
     <Screen>
       <Card>
         <View style={styles.titleRow}>
+          {can.editFamily(role) ? (
+            <Pressable
+              onPress={changePhoto}
+              disabled={uploading || removing}
+              accessibilityRole="button"
+              accessibilityLabel="Đổi ảnh đại diện gia đình"
+            >
+              <FamilyAvatar name={family.name} avatarUrl={family.avatarUrl} size={64} />
+              <View style={[styles.camera, { backgroundColor: palette.primary, borderColor: palette.surface }]}>
+                <Camera size={14} color={palette.textOnPrimary} />
+              </View>
+            </Pressable>
+          ) : (
+            <FamilyAvatar name={family.name} avatarUrl={family.avatarUrl} size={64} />
+          )}
           <AppText variant="display" color={palette.primary} style={styles.flex} accessibilityRole="header">
             {family.name}
           </AppText>
@@ -182,7 +253,18 @@ function Stat({ value, label }: { value: number; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginBottom: spacing.xs },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
+  camera: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   flex: { flex: 1 },
   stats: { flexDirection: 'row', gap: spacing.xl, marginTop: spacing.md },
   stat: { gap: 0 },

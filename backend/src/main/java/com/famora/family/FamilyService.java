@@ -112,9 +112,9 @@ public class FamilyService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.FAMILY_NOT_FOUND));
     }
 
-    private static FamilySummary summary(Family f, FamilyRole myRole, long memberCount) {
+    static FamilySummary summary(Family f, FamilyRole myRole, long memberCount) {
         return new FamilySummary(f.getId(), f.getName(), f.getDescription(), myRole, memberCount,
-                f.isMemberCanCreateEvents());
+                f.isMemberCanCreateEvents(), f.getAvatarUrl());
     }
 
     static String blankToNull(String s) {

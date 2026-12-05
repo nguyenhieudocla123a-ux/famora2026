@@ -44,6 +44,8 @@ export interface FamilySummary {
   myRole: FamilyRole;
   memberCount: number;
   memberCanCreateEvents: boolean;
+  /** The family photo ("/api/families/3/photo?v=..."); none means show the first letter of the name. */
+  avatarUrl?: string;
 }
 
 export interface FamilyMember {

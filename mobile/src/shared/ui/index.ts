@@ -6,6 +6,7 @@ export { Card } from './Card';
 export { LoadingState, ErrorState, EmptyState } from './States';
 export { Screen } from './Screen';
 export { Avatar } from './Avatar';
+export { FamilyAvatar } from './FamilyAvatar';
 export { RoleBadge, EventTypeBadge, EventTypeIcon, roleLabel } from './Badges';
 export { Segmented, Chip, SwitchRow } from './Controls';
 export { ListRow, Divider } from './ListRow';

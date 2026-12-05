@@ -133,7 +133,7 @@ public class InvitationService {
                 new RealtimeSyncRequested(allUserIds, List.of("Families", "Family", "Members", "Invitations")));
 
         return new FamilySummary(family.getId(), family.getName(), family.getDescription(), inv.getDefaultRole(),
-                allMembers.size(), family.isMemberCanCreateEvents());
+                allMembers.size(), family.isMemberCanCreateEvents(), family.getAvatarUrl());
     }
 
     private BusinessException invalidCode(String rateKey) {

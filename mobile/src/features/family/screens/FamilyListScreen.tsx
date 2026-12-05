@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, KeyRound, Plus, Users } from 'lucide-react-native';
-import { AppText, Button, Card, EmptyState, LoadingState, RoleBadge, SectionHeader, TextField } from '../../../shared/ui';
+import { AppText, Button, Card, EmptyState, FamilyAvatar, LoadingState, RoleBadge, SectionHeader, TextField } from '../../../shared/ui';
 import { useKeyboardHeight } from '../../../shared/ui/useKeyboardHeight';
 import { iconSize, spacing, usePreferences } from '../../../shared/theme';
 import { runAction } from '../../../shared/api/runAction';
@@ -85,6 +85,7 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
                   style={active ? { ...styles.activeCard, borderColor: palette.primary } : undefined}
                 >
                   <View style={styles.cardTop}>
+                    <FamilyAvatar name={f.name} avatarUrl={f.avatarUrl} size={40} />
                     <AppText variant="title" style={styles.flex}>
                       {f.name}
                     </AppText>
