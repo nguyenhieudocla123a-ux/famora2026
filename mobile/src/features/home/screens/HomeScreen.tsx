@@ -388,6 +388,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
             <FamilyHero
               mood={mood}
               familyName={activeFamily?.name ?? ''}
+              familyAvatarUrl={activeFamily?.avatarUrl}
               memberCount={activeFamily?.memberCount ?? members.length}
               members={members}
               onSwitchFamily={() =>

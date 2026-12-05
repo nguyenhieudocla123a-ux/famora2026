@@ -3,6 +3,8 @@ import { Image, LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-nat
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ChevronDown, ChevronRight } from 'lucide-react-native';
 import { AppText, Avatar } from '../../../shared/ui';
+import { API_BASE_URL } from '../../../shared/api/config';
+import { tokenStore } from '../../../shared/api/tokenStore';
 import { Candle, FallingHearts } from '../../../shared/ui/family/Ambient';
 import { fonts, iconSize, moods, radius, shadow, spacing, usePreferences } from '../../../shared/theme';
 import type { DayMood } from '../../../shared/theme';
@@ -39,6 +41,8 @@ const MOOD_LINE: Record<DayMood, string> = {
 interface Props {
   mood: DayMood;
   familyName: string;
+  /** The family photo; when set it takes the place of the default family artwork. */
+  familyAvatarUrl?: string;
   memberCount: number;
   members: FamilyMember[];
   onSwitchFamily: () => void;
@@ -53,8 +57,8 @@ const STRIP = 58;
  * The family card at the top of Home: uses custom dark lacquer art in Sơn Mài Đêm
  * and warm sunlit morning veranda art in Sắc Lam Ban Mai.
  */
-export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFamily, onOpenMembers }: Props) {
-  const { effectsEnabled, palette, themeMode } = usePreferences();
+export function FamilyHero({ mood, familyName, familyAvatarUrl, memberCount, members, onSwitchFamily, onOpenMembers }: Props) {
+  const { effectsEnabled, palette, themeMode, appTheme } = usePreferences();
   const [w, setW] = useState(360);
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
   const isLight = themeMode === 'light';
@@ -62,9 +66,24 @@ export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFam
   const isMemorial = mood === 'memorial';
   const ink = isLight ? '#1F2937' : m.onBand;
   const muted = isLight ? '#64594F' : m.onBandMuted;
-  const [top, bottom] = (isLight ? SKY_LIGHT : SKY_DARK)[mood];
+  const [top, bottom] =
+    !isLight && appTheme === 'dem_huyen' && mood === 'ordinary'
+      ? ['#1C2534', '#141B26']
+      : (isLight ? SKY_LIGHT : SKY_DARK)[mood];
   const artH = HEIGHT - STRIP;
-  const artW = isLight ? w : Math.round(w * 0.62);
+  // the family's own photo replaces the default artwork; if it fails to load, the artwork comes back
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const photo = familyAvatarUrl?.startsWith('/api/') && failedPhoto !== familyAvatarUrl ? familyAvatarUrl : null;
+  const token = tokenStore.getAccess();
+  // a photo fills the right side and fades into the sky on the left, so the name stays readable;
+  // the default artwork keeps its exact 1376:768 ratio in dark mode so the family & lantern are never cropped
+  const artW = photo
+    ? Math.round(w * 0.62)
+    : isLight
+      ? w
+      : Math.min(w, Math.round(artH * (1376 / 768)));
+  const fadeStart = Math.max(0.28, (w - artW) / w);
+  const fadeEnd = Math.min(0.72, fadeStart + 0.24);
   const cardBorder = isLight ? '#E6DDD0' : palette.border;
   const faces = members.slice(0, 4);
 
@@ -95,16 +114,45 @@ export function FamilyHero({ mood, familyName, memberCount, members, onSwitchFam
           </View>
         )
       ) : (
-        <Image
-          source={isLight ? HERO_LIGHT : HERO_DARK}
-          style={[styles.art, { width: artW, height: artH }]}
-          resizeMode="cover"
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
+        <>
+          <Image
+            source={
+              photo
+                ? { uri: API_BASE_URL + photo, headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+                : isLight
+                  ? HERO_LIGHT
+                  : HERO_DARK
+            }
+            style={[styles.art, { width: artW, height: artH }]}
+            resizeMode={photo || isLight ? 'cover' : 'contain'}
+            onError={photo ? () => setFailedPhoto(photo) : undefined}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+          {(!isLight || photo) && (
+            <Svg
+              style={styles.artFade}
+              width={w}
+              height={artH}
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Defs>
+                <LinearGradient id="artFadeLeft" x1="0" y1="0" x2="1" y2="0">
+                  <Stop offset="0" stopColor={top} stopOpacity="1" />
+                  <Stop offset={String(fadeStart)} stopColor={top} stopOpacity="1" />
+                  <Stop offset={String(fadeEnd)} stopColor={bottom} stopOpacity="0" />
+                  <Stop offset="1" stopColor={bottom} stopOpacity="0" />
+                </LinearGradient>
+              </Defs>
+              <Rect x={0} y={0} width={w} height={artH} fill="url(#artFadeLeft)" />
+            </Svg>
+          )}
+        </>
       )}
 
-      <View style={[styles.text, { width: isMemorial ? w - 100 : Math.round(w * 0.54) }]}>
+      <View style={[styles.text, { width: isMemorial ? w - 100 : Math.round(w * 0.5) }]}>
         <Pressable onPress={onSwitchFamily} accessibilityRole="button" accessibilityLabel={`Gia đình đang xem: ${familyName}. Đổi gia đình`} hitSlop={8} style={styles.nameRow}>
           <AppText style={[styles.name, { color: ink }]} numberOfLines={2}>
             {familyName}
@@ -151,6 +199,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   art: { position: 'absolute', right: 0, bottom: STRIP },
+  artFade: { position: 'absolute', left: 0, right: 0, top: 0, height: HEIGHT - STRIP },
   candle: { position: 'absolute', right: 36, top: 36 },
   text: { height: HEIGHT - STRIP, paddingLeft: spacing.xl, paddingRight: spacing.sm, gap: spacing.xs, justifyContent: 'center' },
   flex: { flex: 1 },
@@ -175,7 +224,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#EAE0D2',
   },
   stripPressed: { opacity: 0.8 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4 },
   name: { fontFamily: fonts.display, fontSize: 21, lineHeight: 27, flexShrink: 1 },
   stack: { flexDirection: 'row' },
   face: { borderRadius: 20 },
