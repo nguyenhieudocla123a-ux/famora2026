@@ -26,6 +26,7 @@ import { ChangePasswordScreen } from '../../features/profile/screens/ChangePassw
 import { LegalDocumentScreen } from '../../features/profile/screens/LegalDocumentScreen';
 import { FeedbackScreen } from '../../features/profile/screens/FeedbackScreen';
 import { DeleteAccountScreen } from '../../features/profile/screens/DeleteAccountScreen';
+import { AdminDashboardScreen } from '../../features/admin/screens/AdminDashboardScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -89,6 +90,7 @@ export function RootNavigator() {
           <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: t('navChangePassword') }} />
           <Stack.Screen name="Feedback" component={FeedbackScreen} options={{ title: t('navFeedback') }} />
           <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: t('navDeleteAccount') }} />
+          <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ title: t('navAdmin') }} />
         </>
       )}
       {!booting && (

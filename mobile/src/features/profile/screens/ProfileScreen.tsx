@@ -10,6 +10,7 @@ import {
   MessageSquareHeart,
   Pencil,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   X,
@@ -167,6 +168,17 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
             onPress={() => navigation.navigate('Settings')}
           />
         </Card>
+
+        {user.systemRole === 'ADMIN' && (
+          <Card style={styles.menu}>
+            <ListRow
+              title={t('profileAdminTitle')}
+              subtitle={t('profileAdminSub')}
+              leading={<ShieldAlert size={iconSize.md} color={palette.primary} />}
+              onPress={() => navigation.navigate('AdminDashboard')}
+            />
+          </Card>
+        )}
 
         <Card style={styles.menu}>
           <ListRow

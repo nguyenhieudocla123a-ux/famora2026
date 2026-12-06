@@ -4,6 +4,7 @@
  */
 
 export type FamilyRole = 'OWNER' | 'ADMIN' | 'MEMBER';
+export type SystemRole = 'USER' | 'ADMIN';
 
 export type EventType =
   | 'BIRTHDAY'
@@ -35,6 +36,7 @@ export interface UserProfile {
   avatarUrl?: string;
   /** False for an account that only signs in with Google. */
   hasPassword: boolean;
+  systemRole?: SystemRole;
 }
 
 export interface FamilySummary {

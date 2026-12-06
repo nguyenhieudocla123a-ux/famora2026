@@ -48,6 +48,10 @@ public class User {
     @Column(nullable = false, length = 16)
     private UserStatus status = UserStatus.ACTIVE;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "system_role", nullable = false, length = 16)
+    private SystemRole systemRole = SystemRole.USER;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -106,6 +110,7 @@ public class User {
     /** Anonymises personal identifiers while keeping the row so shared family history foreign keys stay valid. */
     public void markDeleted() {
         this.status = UserStatus.DELETED;
+        this.systemRole = SystemRole.USER;
         this.email = "deleted-" + this.id + "@deleted.famora.invalid";
         this.phone = null;
         this.passwordHash = null;
@@ -140,6 +145,18 @@ public class User {
 
     public UserStatus getStatus() {
         return status;
+    }
+
+    public SystemRole getSystemRole() {
+        return systemRole;
+    }
+
+    public void setSystemRole(SystemRole systemRole) {
+        this.systemRole = systemRole;
+    }
+
+    public void setStatus(UserStatus status) {
+        this.status = status;
     }
 
     public Instant getCreatedAt() {

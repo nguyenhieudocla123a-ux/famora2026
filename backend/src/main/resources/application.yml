@@ -51,6 +51,8 @@ famora:
     api-key: ${SMS_API_KEY:}
   auth:
     expose-dev-otp: ${EXPOSE_DEV_OTP:false} # true ONLY on a developer machine: the API then answers with the code
+  admin:
+    emails: ${ADMIN_EMAILS:} # optional comma-separated emails promoted to system ADMIN on startup
   gemini:
     api-key: ${GEMINI_API_KEY:} # blank: the assistant answers "not enabled"; never sent to the app
     model: ${GEMINI_MODEL:gemini-3.8-flash}

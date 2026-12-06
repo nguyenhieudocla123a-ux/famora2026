@@ -3,7 +3,7 @@ import { apiClient, TokenPair } from '../../shared/api/client';
 import { tokenStore } from '../../shared/api/tokenStore';
 import { ApiError, toApiError } from '../../shared/api/apiError';
 import { baseApi } from '../../shared/api/baseApi';
-import type { UserProfile } from '../../shared/types/domain';
+import type { SystemRole, UserProfile } from '../../shared/types/domain';
 import { forgetGoogleAccount, getGoogleIdToken, GoogleSignInError } from './google';
 
 /**
@@ -25,6 +25,7 @@ export interface UserDto {
   dateOfBirth?: string;
   avatarUrl?: string;
   hasPassword: boolean;
+  systemRole?: SystemRole;
 }
 
 export const toUser = (u: UserDto): UserProfile => ({
@@ -35,6 +36,7 @@ export const toUser = (u: UserDto): UserProfile => ({
   dateOfBirth: u.dateOfBirth,
   avatarUrl: u.avatarUrl,
   hasPassword: u.hasPassword,
+  ...(u.systemRole ? { systemRole: u.systemRole } : {}),
 });
 
 async function fetchMe(): Promise<UserProfile> {
