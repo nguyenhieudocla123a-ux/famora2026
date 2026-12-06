@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, CheckCircle2, Circle, Lightbulb, Share2 } from 'lucide-react-native';
+import { ArrowLeft, CheckCircle2, Lightbulb, Share2 } from 'lucide-react-native';
 import { AppText, Card, EmptyState } from '../../../shared/ui';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { fonts, radius, spacing, usePreferences } from '../../../shared/theme';
@@ -18,7 +18,6 @@ export function RitualDetailScreen({ navigation, route }: RootScreenProps<'Ritua
 
   const [tab, setTab] = useState<RitualTab>('PRAYER');
   const [fontScale, setFontScale] = useState(16);
-  const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
 
   if (!ritual) {
     return (
@@ -30,15 +29,6 @@ export function RitualDetailScreen({ navigation, route }: RootScreenProps<'Ritua
       </View>
     );
   }
-
-  const preparedCount = ritual.offerings.filter(o => checkedIds[o.id]).length;
-  const totalCount = ritual.offerings.length;
-  const progressPct = totalCount > 0 ? Math.round((preparedCount / totalCount) * 100) : 0;
-
-  const toggleOffering = (id: string) => {
-    playSound('tap');
-    setCheckedIds(prev => ({ ...prev, [id]: !prev[id] }));
-  };
 
   const handleShare = async () => {
     playSound('tap');
@@ -89,7 +79,7 @@ export function RitualDetailScreen({ navigation, route }: RootScreenProps<'Ritua
         {(
           [
             { key: 'PRAYER', label: 'Văn khấn' },
-            { key: 'OFFERINGS', label: `Lễ vật & Lưu ý (${preparedCount}/${ritual.offerings.length})` },
+            { key: 'OFFERINGS', label: 'Lễ vật & Lưu ý' },
           ] as const
         ).map(item => {
           const active = tab === item.key;
@@ -162,49 +152,21 @@ export function RitualDetailScreen({ navigation, route }: RootScreenProps<'Ritua
           </View>
         ) : (
           <View style={styles.sectionGap}>
-            <Card style={{ ...styles.progressCard, borderColor: palette.borderStrong }}>
-              <View style={styles.progressHead}>
-                <AppText variant="caption" color={palette.textSecondary}>
-                  Tiến độ chuẩn bị mâm lễ
-                </AppText>
-                <AppText variant="bodyStrong" color={palette.primary}>
-                  {preparedCount}/{totalCount} ({progressPct}%)
-                </AppText>
-              </View>
-              <View style={[styles.progressTrack, { backgroundColor: palette.surfaceSunken }]}>
-                <View style={[styles.progressFill, { width: `${progressPct}%`, backgroundColor: palette.primary }]} />
-              </View>
-            </Card>
-
             <AppText style={[styles.groupLabel, { color: palette.primary }]}>MÂM CỖ CẦN CHUẨN BỊ</AppText>
             <Card style={styles.checklistCard}>
-              {ritual.offerings.map((off, idx) => {
-                const done = !!checkedIds[off.id];
-                return (
-                  <Pressable
-                    key={off.id}
-                    onPress={() => toggleOffering(off.id)}
-                    style={[
-                      styles.checkRow,
-                      idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
-                    ]}
-                  >
-                    {done ? (
-                      <CheckCircle2 color={palette.success} size={20} />
-                    ) : (
-                      <Circle color={palette.primary} size={20} />
-                    )}
-                    <AppText
-                      style={[
-                        styles.checkText,
-                        done && [styles.checkTextDone, { color: palette.textSecondary }],
-                      ]}
-                    >
-                      {off.item}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
+              {/* a suggestion list, not a to-do: every item is shown ticked */}
+              {ritual.offerings.map((off, idx) => (
+                <View
+                  key={off.id}
+                  style={[
+                    styles.checkRow,
+                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
+                  ]}
+                >
+                  <CheckCircle2 color={palette.success} size={20} />
+                  <AppText style={styles.checkText}>{off.item}</AppText>
+                </View>
+              ))}
             </Card>
 
             <AppText style={[styles.groupLabel, { color: palette.primary }]}>LƯU Ý KHI HÀNH LỄ</AppText>
@@ -254,10 +216,6 @@ const styles = StyleSheet.create({
   prayerCard: { paddingVertical: spacing.lg, borderLeftWidth: 3 },
   scrollSeal: { fontFamily: fonts.sansSemiBold, fontSize: 10, letterSpacing: 1.2, marginBottom: spacing.sm },
   prayerText: { fontFamily: fonts.sans },
-  progressCard: { gap: spacing.xs },
-  progressHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  progressTrack: { height: 7, borderRadius: 4, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 4 },
   groupLabel: { fontFamily: fonts.sansSemiBold, fontSize: 11, letterSpacing: 1.1, marginTop: spacing.xs },
   checklistCard: { gap: 0 },
   checkRow: {
@@ -267,7 +225,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   checkText: { flex: 1, fontSize: 14, lineHeight: 20 },
-  checkTextDone: { textDecorationLine: 'line-through' },
   notesCard: { gap: spacing.md },
   noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   noteIcon: { marginTop: 2 },

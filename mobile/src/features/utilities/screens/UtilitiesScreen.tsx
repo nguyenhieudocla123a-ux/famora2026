@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -15,12 +15,12 @@ import {
   BookOpenText,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Cloud,
   CloudFog,
   CloudLightning,
   CloudRain,
   CloudSun,
-  Compass,
   Droplets,
   LocateFixed,
   MapPin,
@@ -36,9 +36,7 @@ import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { PressScale } from '../../../shared/ui/soft/PressScale';
 import { fonts, radius, spacing, usePreferences } from '../../../shared/theme';
 import { playSound } from '../../../shared/sound/soundEngine';
-import { formatLongDate, parseIso, todayVn } from '../../../shared/utils/date';
-import { auspiciousHours, canChiDay, canChiMonth, canChiYear } from '../../../shared/utils/canChi';
-import { formatLunar, lunarMonthName } from '../../../shared/utils/lunarFormat';
+import { parseIso, todayVn } from '../../../shared/utils/date';
 import { useGetMonthQuery } from '../../calendar/api/calendarApi';
 import type { TabScreenProps } from '../../../app/navigation/types';
 import {
@@ -56,7 +54,7 @@ import {
   type RitualCategory,
   type RitualGuide,
 } from '../data/ritualsCatalog';
-import { ZODIAC_ICONS } from '../data/zodiacIcons';
+import { ZodiacHoursCard } from '../components/ZodiacHoursCard';
 
 type UtilityTab = 'WEATHER' | 'RITUALS';
 
@@ -78,11 +76,6 @@ function WeatherGlyph({ kind, color, size = 22 }: { kind: WeatherKind; color: st
 }
 
 const RITUAL_CATEGORY_ORDER: RitualCategory[] = ['COMMON', 'TET', 'FORTUNE', 'HOME_FAMILY'];
-
-function currentZodiacIndexVn(): number {
-  const hour = new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
-  return Math.floor(((hour + 1) % 24) / 2);
-}
 
 function AnimatedTempBar({
   temp,
@@ -336,8 +329,7 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
     return dayInfo?.lunar ?? null;
   }, [monthQuery.data, today]);
 
-  const hours = useMemo(() => auspiciousHours(today), [today]);
-  const currentHourIdx = currentZodiacIndexVn();
+  const [dailyOpen, setDailyOpen] = useState(false);
 
   const groupedRituals = useMemo(() => {
     const q = ritualQuery.trim().toLowerCase();
@@ -539,9 +531,33 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                     </AppText>
                   </View>
 
-                  {/* 5-day forecast */}
+                  {/* 5-day forecast, folded by default */}
                   <Divider />
-                  <AppText style={[styles.subTitle, { color: palette.primary }]}>5 NGÀY TỚI</AppText>
+                  <Pressable
+                    onPress={() => {
+                      playSound('tap');
+                      setDailyOpen(o => !o);
+                    }}
+                    style={styles.dailyToggle}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: dailyOpen }}
+                    accessibilityLabel="Dự báo 5 ngày tới"
+                  >
+                    <AppText style={[styles.subTitle, { color: palette.primary }]}>5 NGÀY TỚI</AppText>
+                    {!dailyOpen ? (
+                      <View style={styles.dailyPeek}>
+                        {weather.daily.slice(0, 5).map(day => (
+                          <WeatherGlyph key={day.date} kind={day.kind} color={palette.textSecondary} size={15} />
+                        ))}
+                      </View>
+                    ) : null}
+                    {dailyOpen ? (
+                      <ChevronUp color={palette.textSecondary} size={16} />
+                    ) : (
+                      <ChevronDown color={palette.textSecondary} size={16} />
+                    )}
+                  </Pressable>
+                  {dailyOpen ? (
                   <View style={styles.dailyList}>
                     {weather.daily.map((day, idx) => (
                       <AnimatedForecastRow
@@ -560,86 +576,12 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
                       />
                     ))}
                   </View>
+                  ) : null}
                 </>
               )}
             </Card>
 
-            {/* Horizontal 12-Canh Wheel (Bánh xe 12 Canh giờ) */}
-            <Card style={{ borderColor: palette.borderStrong }}>
-              <View style={styles.almanacHeader}>
-                <View style={styles.flex}>
-                  <AppText style={[styles.subTitle, { color: palette.primary }]}>BÁNH XE 12 CANH GIỜ</AppText>
-                  <AppText variant="heading">{formatLongDate(today)}</AppText>
-                </View>
-                <Compass color={palette.primary} size={22} />
-              </View>
-
-              <View style={[styles.lunarStrip, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
-                <AppText variant="title" style={{ color: palette.primary }}>
-                  {todayLunar
-                    ? `${formatLunar(todayLunar)} · ${lunarMonthName(todayLunar.month, todayLunar.leap)}`
-                    : 'Đang đồng bộ...'}
-                </AppText>
-                <AppText variant="caption" color={palette.textSecondary}>
-                  Ngày {canChiDay(today)}
-                  {todayLunar
-                    ? ` · Tháng ${canChiMonth(todayLunar.month, todayLunar.year)} · Năm ${canChiYear(todayLunar.year)}`
-                    : ''}
-                </AppText>
-              </View>
-
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.wheelScroll}>
-                {hours.map((item, idx) => {
-                  const isNow = idx === currentHourIdx;
-                  return (
-                    <View
-                      key={item.chi}
-                      style={[
-                        styles.wheelCard,
-                        {
-                          backgroundColor: item.auspicious ? palette.primarySoft : palette.surfaceSunken,
-                          borderColor: isNow ? palette.primary : item.auspicious ? palette.borderStrong : palette.border,
-                        },
-                      ]}
-                    >
-                      {isNow ? (
-                        <View style={[styles.nowTag, { backgroundColor: palette.primary }]}>
-                          <AppText style={[styles.nowText, { color: palette.textOnPrimary }]}>HIỆN TẠI</AppText>
-                        </View>
-                      ) : item.auspicious ? (
-                        <View style={[styles.goodDot, { backgroundColor: palette.primary }]} />
-                      ) : null}
-
-                      {ZODIAC_ICONS[item.chi] ? (
-                        <View
-                          style={[
-                            styles.zodiacCircle,
-                            item.auspicious
-                              ? [styles.zodiacCircleGood, { borderColor: palette.borderStrong }]
-                              : { backgroundColor: palette.surface, borderColor: palette.border },
-                          ]}
-                        >
-                          <Image source={ZODIAC_ICONS[item.chi]} style={styles.zodiacImg} resizeMode="contain" />
-                        </View>
-                      ) : null}
-
-                      <AppText
-                        style={[
-                          styles.hourChi,
-                          { color: item.auspicious ? palette.primary : palette.textSecondary },
-                        ]}
-                      >
-                        Giờ {item.chi}
-                      </AppText>
-                      <AppText style={[styles.hourRange, { color: palette.textSecondary }]}>{item.range}h</AppText>
-                    </View>
-                  );
-                })}
-              </ScrollView>
-              <AppText variant="caption" color={palette.textSecondary} style={styles.legendText}>
-                Vuốt ngang để xem đủ 12 canh giờ · Chấm vàng là Giờ Hoàng Đạo.
-              </AppText>
-            </Card>
+            <ZodiacHoursCard today={today} lunar={todayLunar} />
           </View>
         ) : (
           <View style={styles.sectionGap}>
@@ -837,37 +779,11 @@ const styles = StyleSheet.create({
   adviceBox: { padding: spacing.sm, borderRadius: radius.md, borderWidth: 1 },
   subTitle: { fontFamily: fonts.sansSemiBold, fontSize: 11, letterSpacing: 1 },
   dailyList: { gap: spacing.xs },
+  dailyToggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 2 },
+  dailyPeek: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
   dailyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
   dailyDate: { width: 52, fontFamily: fonts.sansMedium, fontSize: 13 },
   dailyMid: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  almanacHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
-  lunarStrip: {
-    padding: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    gap: 3,
-    marginBottom: spacing.md,
-  },
-  wheelScroll: { gap: spacing.sm, paddingVertical: 2 },
-  wheelCard: {
-    width: 92,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    alignItems: 'center',
-    gap: 5,
-    position: 'relative',
-  },
-  nowTag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.pill },
-  nowText: { fontFamily: fonts.sansSemiBold, fontSize: 9, letterSpacing: 0.5 },
-  zodiacCircle: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  zodiacCircleGood: { backgroundColor: 'rgba(201, 157, 84, 0.14)' },
-  zodiacImg: { width: 28, height: 28 },
-  goodDot: { width: 7, height: 7, borderRadius: 4, position: 'absolute', right: 8, top: 8 },
-  hourChi: { fontFamily: fonts.sansSemiBold, fontSize: 13 },
-  hourRange: { fontSize: 11 },
-  legendText: { marginTop: spacing.sm },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',

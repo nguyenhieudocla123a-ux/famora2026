@@ -122,32 +122,24 @@ interface DayCellProps {
 }
 
 function DayCell({ cell, mode, isToday, isSelected, onPress }: DayCellProps) {
-  const { palette, themeMode } = usePreferences();
-  const isLight = themeMode === 'light';
+  const { palette } = usePreferences();
   const { lunar } = cell;
   const lunarLabel = lunar ? (lunar.day === 1 || lunar.day === 15 ? `${lunar.day}/${lunar.month}` : String(lunar.day)) : '';
   const isSpecialLunar = lunar?.day === 1 || lunar?.day === 15;
   const big = mode === 'SOLAR' ? String(cell.day) : lunarLabel;
   const small = mode === 'SOLAR' ? lunarLabel : String(cell.day);
 
-  const chipText = cell.firstEventTitle ?? cell.holiday?.name ?? null;
-  const chipStyle = cell.types[0]
-    ? isLight
-      ? { bg: palette.primarySoft, fg: palette.primaryDeep }
-      : { bg: eventTypeStyles[cell.types[0]].soft, fg: eventTypeStyles[cell.types[0]].color }
-    : cell.holiday
-      ? cell.holiday.publicHoliday
-        ? isLight
-          ? { bg: '#FFE4E8', fg: '#BE123C' }
-          : { bg: '#B5382C', fg: '#FFFFFF' }
-        : cell.holiday.lunar
-          ? isLight
-            ? { bg: '#FEF3C7', fg: '#9A5804' }
-            : { bg: '#8F5B09', fg: '#FFF3D1' }
-          : isLight
-            ? { bg: '#E2F7EF', fg: '#0D8A5E' }
-            : { bg: '#256145', fg: '#DCF7E9' }
-      : null;
+  const dotColors: string[] = [];
+  if (cell.holiday) {
+    dotColors.push(palette.primary);
+  }
+  for (const t of cell.types) {
+    const c = eventTypeStyles[t].color;
+    if (!dotColors.includes(c)) {
+      dotColors.push(c);
+    }
+    if (dotColors.length >= 3) break;
+  }
 
   const eventNames = cell.types.map(t => eventTypeStyles[t].label).join(', ');
   const a11y = [
@@ -206,20 +198,16 @@ function DayCell({ cell, mode, isToday, isSelected, onPress }: DayCellProps) {
         {small}
       </AppText>
 
-      {chipText && chipStyle ? (
-        <View style={[styles.chip, { backgroundColor: chipStyle.bg }]}>
-          <AppText style={[styles.chipText, { color: chipStyle.fg }]} numberOfLines={1} maxFontSizeMultiplier={1}>
-            {chipText}
-          </AppText>
-        </View>
-      ) : (
-        <View style={styles.chipSpacer} />
-      )}
+      <View style={styles.dotRow}>
+        {dotColors.map((c, idx) => (
+          <View key={idx} style={[styles.eventDot, { backgroundColor: c }]} />
+        ))}
+      </View>
     </Pressable>
   );
 }
 
-const CELL_HEIGHT = 72;
+const CELL_HEIGHT = 62;
 
 const styles = StyleSheet.create({
   gridCard: {
@@ -255,13 +243,17 @@ const styles = StyleSheet.create({
   big: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 20 },
   small: { fontFamily: fonts.sans, fontSize: 10.5, lineHeight: 13, marginTop: 1 },
   smallSpecial: { fontFamily: fonts.sansSemiBold },
-  chip: {
-    marginTop: 3,
-    alignSelf: 'stretch',
-    borderRadius: 5,
-    paddingHorizontal: 3,
-    paddingVertical: 2,
+  dotRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    height: 10,
+    marginTop: 2,
   },
-  chipText: { fontFamily: fonts.sansSemiBold, fontSize: 9, lineHeight: 11, textAlign: 'center' },
-  chipSpacer: { flex: 1 },
+  eventDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
 });

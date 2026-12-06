@@ -22,8 +22,8 @@ const ASSISTANT_AVATAR = require('../../../assets/brand/assistant-avatar.jpg');
 
 const SIZE = 52;
 const EDGE = 12;
-/** Bottom tab bar plus the "+" button beside it: the bubble never sits on them. */
-const BOTTOM_RESERVED = 112;
+/** Bottom tab bar plus the floating "+" just above it: by default the bubble stays clear of them. */
+const BOTTOM_RESERVED = 180;
 
 const GREETING_VISIBLE_MS = 3500;
 const GREETING_REPEAT_MS = 25000;

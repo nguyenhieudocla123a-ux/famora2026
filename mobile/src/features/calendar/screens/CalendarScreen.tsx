@@ -1,32 +1,40 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  List,
   Lock,
-  CalendarDays,
   Plus,
   Search,
   Sparkles,
 } from 'lucide-react-native';
 import { AppText, Card, Divider, EmptyState, LoadingState } from '../../../shared/ui';
-import { fonts, moodOf, moods, radius, spacing, usePreferences } from '../../../shared/theme';
-import { Candle, FallingHearts } from '../../../shared/ui/family/Ambient';
+import { eventTypeStyles, fonts, moodOf, moods, radius, shadow, spacing, usePreferences } from '../../../shared/theme';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { PressScale } from '../../../shared/ui/soft/PressScale';
 import { playSound } from '../../../shared/sound/soundEngine';
 import { IsoDate } from '../../../shared/types/domain';
-import { daysInMonth, formatDayMonth, formatLongDate, parseIso, toIso, todayVn } from '../../../shared/utils/date';
+import { addDays, daysInMonth, formatDayMonth, formatLongDate, parseIso, toIso, todayVn } from '../../../shared/utils/date';
 import { useSession } from '../../../app/session/SessionContext';
 import type { TabScreenProps } from '../../../app/navigation/types';
 import { canChiYear } from '../../../shared/utils/canChi';
 import { formatLunar, lunarMonthName } from '../../../shared/utils/lunarFormat';
 import { useGetMonthQuery, useGetOccurrencesQuery, useGetUpcomingQuery } from '../api/calendarApi';
 import { CalendarMode, MonthGrid } from '../components/MonthGrid';
+import { DatePickerSheet } from '../components/DatePickerSheet';
+import { DayDetailSheet } from '../components/DayDetailSheet';
 import { useGetMySettingsQuery } from '../../profile/api/profileApi';
 import { EventRow } from '../components/EventRow';
 import {
@@ -56,7 +64,11 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
   const [scope, setScope] = useState<'FAMILY' | 'PERSONAL'>(
     route.params?.scope ?? (activeFamily ? 'FAMILY' : 'PERSONAL'),
   );
-  const [expanded, setExpanded] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [dayOpen, setDayOpen] = useState(false);
+  const reduced = useReducedMotion();
+  const gridX = useSharedValue(0);
+  const gridOpacity = useSharedValue(1);
 
   useEffect(() => {
     if (route.params?.scope) {
@@ -81,7 +93,7 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
 
   const filteredHolidays = useMemo(() => {
     const q = holidayQuery.trim().toLowerCase();
-    const withTiming = HOLIDAYS_CATALOG.map(item => ({
+    const holidaysWithTiming = HOLIDAYS_CATALOG.map(item => ({
       item,
       timing: resolveHolidayTiming(item, today),
     })).filter(({ item, timing }) => {
@@ -94,12 +106,12 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
     });
 
     if (holidayFilter === 'PAST') {
-      return withTiming.sort((a, b) => (a.timing.daysSincePast ?? 9999) - (b.timing.daysSincePast ?? 9999));
+      return holidaysWithTiming.sort((a, b) => (a.timing.daysSincePast ?? 9999) - (b.timing.daysSincePast ?? 9999));
     }
     if (holidayFilter === 'UPCOMING' || holidayFilter === 'ALL') {
-      return withTiming.sort((a, b) => (a.timing.daysUntilNext ?? 9999) - (b.timing.daysUntilNext ?? 9999));
+      return holidaysWithTiming.sort((a, b) => (a.timing.daysUntilNext ?? 9999) - (b.timing.daysUntilNext ?? 9999));
     }
-    return withTiming;
+    return holidaysWithTiming;
   }, [holidayFilter, holidayQuery, today]);
 
   useEffect(() => {
@@ -125,31 +137,90 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
   const idx = monthIndex(cursor.y, cursor.m);
   const canPrev = idx > monthIndex(1901, 1);
   const canNext = idx < monthIndex(2099, 12);
+  const animated = effectsEnabled && !reduced;
+
+  /** Show a month; the grid slides in from the side the user is heading to. */
+  const goToMonth = (y: number, m: number, pick?: IsoDate) => {
+    const dir = monthIndex(y, m) - idx;
+    setCursor({ y, m });
+    const t0 = parseIso(today);
+    setSelected(pick ?? (t0.y === y && t0.m === m ? today : toIso({ y, m, d: 1 })));
+    if (animated && dir !== 0) {
+      const ease = { duration: 300, easing: Easing.out(Easing.cubic) };
+      gridX.value = Math.sign(dir) * 28;
+      gridOpacity.value = 0.35;
+      gridX.value = withTiming(0, ease);
+      gridOpacity.value = withTiming(1, ease);
+    }
+  };
+
   const shift = (delta: number) => {
     const n = idx + delta;
-    const y = Math.floor(n / 12);
-    const m = (n % 12) + 1;
-    setCursor({ y, m });
-    setSelected(toIso({ y, m, d: 1 }));
+    if (n < monthIndex(1901, 1) || n > monthIndex(2099, 12)) return;
+    playSound('tap', 0.6);
+    goToMonth(Math.floor(n / 12), (n % 12) + 1);
   };
+
+  const swipeMonth = Gesture.Pan()
+    .activeOffsetX([-18, 18])
+    .failOffsetY([-14, 14])
+    .onUpdate(e => {
+      gridX.value = e.translationX * 0.35;
+    })
+    .onEnd(e => {
+      if (e.translationX < -60 || e.velocityX < -700) {
+        runOnJS(shift)(1);
+      } else if (e.translationX > 60 || e.velocityX > 700) {
+        runOnJS(shift)(-1);
+      } else {
+        gridX.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
+      }
+    });
+
+  const gridStyle = useAnimatedStyle(() => ({
+    opacity: gridOpacity.value,
+    transform: [{ translateX: gridX.value }],
+  }));
 
   const selectedCell = cells.find(c => c.date === selected);
   const selectedLunar = selectedCell?.lunar ?? null;
   const selectedHolidays = selectedCell?.holidays ?? [];
-  const selectedMood = moodOf(dayEvents.map(e => e.type));
-  const mood = moods[selectedMood];
 
   const onSelectDay = (date: IsoDate) => {
     setSelected(date);
+    setDayOpen(true);
     const m = moodOf(monthEvents.filter(e => e.date === date).map(e => e.type));
     const cue = moods[m].sound;
     playSound(cue === 'bell' ? 'chuong' : cue, m === 'ordinary' ? 0.6 : 0.8);
+  };
+
+  /** Previous / next day from inside the day sheet; follows into the next month when needed. */
+  const stepDay = (delta: number) => {
+    const next = addDays(selected, delta);
+    const { y, m } = parseIso(next);
+    if (y < 1901 || y > 2099) return;
+    if (y !== cursor.y || m !== cursor.m) {
+      goToMonth(y, m, next);
+    } else {
+      setSelected(next);
+    }
   };
 
   const openEvent = (eventId: string, date: IsoDate) =>
     navigation.navigate('EventDetail', { eventId, date, familyId: familyId || undefined });
   const createEvent = () =>
     navigation.navigate('CreateEvent', { date: selected, familyId: familyId || undefined });
+  const openHoliday = (name: string) => {
+    const info = findHolidayInfo(name);
+    if (!info) return;
+    playSound('tap');
+    setDayOpen(false);
+    navigation.navigate('HolidayDetail', {
+      holidayKey: info.key,
+      solarDate: selected,
+      lunarLabel: selectedLunar ? `${formatLunar(selectedLunar)}, ${canChiYear(selectedLunar.year)}` : undefined,
+    });
+  };
   const totalCount = dayEvents.length + selectedHolidays.length;
 
   return (
@@ -168,58 +239,84 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <View style={styles.flex}>
-            <AppText style={[styles.title, { color: palette.text }]} accessibilityRole="header">
-              {t('calendarMonthTitle')} {cursor.m}
-            </AppText>
+          <Pressable
+            onPress={() => {
+              playSound('tap');
+              setPickerOpen(true);
+            }}
+            style={({ pressed }) => [styles.flex, pressed && styles.pressedDim]}
+            accessibilityRole="button"
+            accessibilityLabel={`Tháng ${cursor.m} năm ${cursor.y}. Chạm để chọn ngày, tháng, năm`}
+          >
+            <View style={styles.titleRow}>
+              <AppText style={[styles.title, { color: palette.text }]} accessibilityRole="header">
+                {t('calendarMonthTitle')} {cursor.m}
+              </AppText>
+              <View style={[styles.titleCaret, { backgroundColor: palette.primarySoft, borderColor: palette.borderStrong }]}>
+                <ChevronDown size={16} color={palette.primary} strokeWidth={2.4} />
+              </View>
+            </View>
             <AppText variant="caption" color={palette.textSecondary} numberOfLines={1}>
               {cursor.y} · {canChiYear(cursor.y)}
             </AppText>
-          </View>
+          </Pressable>
 
-          <View style={[styles.glassPill, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-            <Pressable
-              onPress={() => shift(-1)}
-              disabled={!canPrev}
-              style={styles.pillBtn}
-              accessibilityLabel="Tháng trước"
-            >
-              <ChevronLeft size={18} color={canPrev ? palette.text : palette.placeholder} />
-            </Pressable>
-            <Pressable
-              onPress={() => shift(1)}
-              disabled={!canNext}
-              style={styles.pillBtn}
-              accessibilityLabel="Tháng sau"
-            >
-              <ChevronRight size={18} color={canNext ? palette.text : palette.placeholder} />
-            </Pressable>
-            <View style={[styles.pillSep, { backgroundColor: palette.border }]} />
-            <Pressable
-              onPress={() => setMode(m => (m === 'SOLAR' ? 'LUNAR' : 'SOLAR'))}
-              style={styles.pillModeBtn}
-              accessibilityLabel="Đổi dương lịch / âm lịch"
-            >
-              <AppText style={[styles.pillModeText, { color: palette.primary }]}>
-                {mode === 'SOLAR' ? t('calendarSolar') : t('calendarLunar')}
-              </AppText>
-            </Pressable>
-            <View style={[styles.pillSep, { backgroundColor: palette.border }]} />
-            <Pressable
-              onPress={() => setView(v => (v === 'MONTH' ? 'UPCOMING' : 'MONTH'))}
-              style={styles.pillBtn}
-              accessibilityLabel="Đổi chế độ xem"
-            >
-              {view === 'MONTH' ? (
-                <List size={18} color={palette.text} />
-              ) : (
-                <CalendarDays size={18} color={palette.text} />
-              )}
-            </Pressable>
+          <View style={styles.headerControls}>
+            <View style={[styles.glassPill, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+              <Pressable
+                onPress={() => shift(-1)}
+                disabled={!canPrev}
+                style={styles.pillBtn}
+                accessibilityLabel="Tháng trước"
+              >
+                <ChevronLeft size={17} color={canPrev ? palette.text : palette.placeholder} />
+              </Pressable>
+              <Pressable
+                onPress={() => shift(1)}
+                disabled={!canNext}
+                style={styles.pillBtn}
+                accessibilityLabel="Tháng sau"
+              >
+                <ChevronRight size={17} color={canNext ? palette.text : palette.placeholder} />
+              </Pressable>
+              <View style={[styles.pillSep, { backgroundColor: palette.border }]} />
+              <Pressable
+                onPress={() => setMode(m => (m === 'SOLAR' ? 'LUNAR' : 'SOLAR'))}
+                style={styles.pillModeBtn}
+                accessibilityLabel="Đổi dương lịch / âm lịch"
+              >
+                <AppText style={[styles.pillModeText, { color: palette.primary }]}>
+                  {mode === 'SOLAR' ? t('calendarSolar') : t('calendarLunar')}
+                </AppText>
+                <ChevronDown size={13} color={palette.primary} />
+              </Pressable>
+            </View>
+
+            {view !== 'HOLIDAYS' && (
+              <Pressable
+                onPress={() => {
+                  if (!activeFamily || !personalCalendar) return;
+                  playSound('tap');
+                  setScope(s => (s === 'FAMILY' ? 'PERSONAL' : 'FAMILY'));
+                }}
+                disabled={!activeFamily || !personalCalendar}
+                style={[
+                  styles.scopeChip,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Đổi lịch gia đình hoặc lịch cá nhân"
+              >
+                <AppText style={[styles.scopeChipText, { color: palette.primary }]}>
+                  {effectiveScope === 'FAMILY' ? 'Lịch gia đình' : 'Lịch cá nhân'}
+                </AppText>
+                {activeFamily && personalCalendar ? <ChevronDown size={13} color={palette.primary} /> : null}
+              </Pressable>
+            )}
           </View>
         </View>
 
-        <View style={[styles.viewBar, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
+        <View style={[styles.tabRow, { borderBottomColor: palette.border }]}>
           {(
             [
               { key: 'MONTH', label: 'Lịch tháng' },
@@ -235,12 +332,12 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
                   playSound('tap');
                   setView(item.key);
                 }}
-                style={[styles.viewBarBtn, active && { backgroundColor: palette.primary }]}
+                style={[styles.tabItem, active && { borderBottomColor: palette.primary }]}
               >
                 <AppText
                   style={[
-                    styles.viewBarLabel,
-                    { color: active ? palette.textOnPrimary : palette.textSecondary },
+                    styles.tabLabel,
+                    { color: active ? palette.primary : palette.textSecondary },
                   ]}
                 >
                   {item.label}
@@ -249,43 +346,6 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
             );
           })}
         </View>
-
-        {view !== 'HOLIDAYS' && (
-          <View style={[styles.viewBar, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
-            {(
-              [
-                { key: 'FAMILY', label: 'Lịch gia đình', disabled: !activeFamily },
-                { key: 'PERSONAL', label: 'Lịch cá nhân', disabled: !personalCalendar },
-              ] as const
-            ).map(item => {
-              const active = effectiveScope === item.key;
-              return (
-                <Pressable
-                  key={item.key}
-                  disabled={item.disabled}
-                  onPress={() => {
-                    playSound('tap');
-                    setScope(item.key);
-                  }}
-                  style={[
-                    styles.viewBarBtn,
-                    active && { backgroundColor: palette.primary },
-                    item.disabled && styles.scopeDisabled,
-                  ]}
-                >
-                  <AppText
-                    style={[
-                      styles.viewBarLabel,
-                      { color: active ? palette.textOnPrimary : palette.textSecondary },
-                    ]}
-                  >
-                    {item.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
 
         {view !== 'HOLIDAYS' && effectiveScope === 'PERSONAL' && (
           <View
@@ -318,117 +378,52 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
             {monthQuery.isLoading ? (
               <LoadingState />
             ) : (
-              <MonthGrid
-                cells={cells}
-                today={today}
-                selected={selected}
-                mode={mode}
-                events={monthEvents}
-                onSelect={onSelectDay}
-              />
+              <GestureDetector gesture={swipeMonth}>
+                <Animated.View style={gridStyle}>
+                  <MonthGrid
+                    cells={cells}
+                    today={today}
+                    selected={selected}
+                    mode={mode}
+                    events={monthEvents}
+                    onSelect={onSelectDay}
+                  />
+                </Animated.View>
+              </GestureDetector>
             )}
 
-            <View style={styles.summaryRow}>
-              <Pressable
-                onPress={() => setExpanded(e => !e)}
-                style={[styles.summaryBar, { backgroundColor: palette.surface, borderColor: palette.border }]}
-                accessibilityRole="button"
-                accessibilityLabel="Xem chi tiết ngày đã chọn"
-              >
-                <AppText style={[styles.summaryDate, { color: palette.text }]} numberOfLines={1}>
-                  {formatDayMonth(selected)}
-                  {selectedLunar ? ` · ${selectedLunar.day}/${selectedLunar.month} âm` : ''}
-                </AppText>
-                <View style={styles.summaryRight}>
-                  <AppText variant="caption" color={palette.textSecondary}>
-                    {totalCount} {t('calendarEventsCount')}
-                  </AppText>
-                  {expanded ? (
-                    <ChevronDown size={18} color={palette.textSecondary} />
-                  ) : (
-                    <ChevronUp size={18} color={palette.textSecondary} />
-                  )}
-                </View>
-              </Pressable>
-
-              <PressScale
-                onPress={createEvent}
-                depth={0.9}
-                accessibilityRole="button"
-                accessibilityLabel={t('calendarCreateEvent')}
-                style={[styles.fab, { backgroundColor: palette.surface, borderColor: palette.border }]}
-              >
-                <Plus size={26} color={palette.text} strokeWidth={2.2} />
-              </PressScale>
-            </View>
-
-            {expanded && (
-              <View style={[styles.dayCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-                <View style={[styles.dayTop, { backgroundColor: mood.band }]}>
-                  {effectsEnabled && mood.effect === 'petals' && (
-                    <FallingHearts color={mood.petal} height={86} count={5} />
-                  )}
-                  <View style={styles.flex}>
-                    {mood.label && (
-                      <View style={[styles.moodPill, { backgroundColor: mood.binding }]}>
-                        <AppText style={[styles.moodText, { color: mood.onBinding }]}>{mood.label}</AppText>
-                      </View>
-                    )}
-                    <AppText style={[styles.dayTitle, { color: mood.onBand }]} accessibilityRole="header">
-                      {formatLongDate(selected)}
-                    </AppText>
-                    {selectedLunar && (
-                      <AppText variant="caption" color={mood.onBandMuted}>
-                        {formatLunar(selectedLunar)} · {lunarMonthName(selectedLunar.month, selectedLunar.leap)}{' '}
-                        {canChiYear(selectedLunar.year)}
-                      </AppText>
-                    )}
-                  </View>
-                  {effectsEnabled && mood.effect === 'candle' && <Candle size={28} />}
-                </View>
-
-                <View style={styles.dayList}>
-                  {selectedHolidays.map(h => {
-                    const info = findHolidayInfo(h.name);
-                    return (
-                      <Pressable
-                        key={h.name}
-                        onPress={() => {
-                          if (!info) return;
-                          playSound('tap');
-                          navigation.navigate('HolidayDetail', {
-                            holidayKey: info.key,
-                            solarDate: selected,
-                            lunarLabel: selectedLunar
-                              ? `${formatLunar(selectedLunar)}, ${canChiYear(selectedLunar.year)}`
-                              : undefined,
-                          });
-                        }}
-                        style={styles.holidayRow}
-                      >
-                        <View style={[styles.holidayDot, { backgroundColor: palette.primary }]} />
-                        <AppText variant="bodyStrong" color={palette.primary} style={styles.flex}>
-                          {h.name}
-                        </AppText>
-                        {info ? <ChevronRight size={16} color={palette.primary} /> : null}
-                      </Pressable>
-                    );
-                  })}
-                  {dayEvents.length === 0 && selectedHolidays.length === 0 ? (
-                    <AppText variant="body" color={palette.textSecondary} style={styles.noEvents}>
-                      {t('calendarNoEvents')}
-                    </AppText>
-                  ) : (
-                    dayEvents.map((e, i) => (
-                      <View key={e.eventId}>
-                        {(i > 0 || selectedHolidays.length > 0) && <Divider />}
-                        <EventRow event={e} today={today} showDate={false} onPress={() => openEvent(e.eventId, e.date)} />
-                      </View>
-                    ))
-                  )}
-                </View>
+            <PressScale
+              onPress={() => setDayOpen(true)}
+              style={[
+                styles.daySummary,
+                shadow.card,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`${formatLongDate(selected)}. ${totalCount} mục. Chạm để xem chi tiết`}
+            >
+              <View style={[styles.summaryDay, { backgroundColor: palette.primarySoft }]}>
+                <AppText style={[styles.summaryDayNum, { color: palette.primary }]}>{parseIso(selected).d}</AppText>
               </View>
-            )}
+              <View style={styles.flex}>
+                <AppText style={[styles.summaryTitle, { color: palette.text }]} numberOfLines={1}>
+                  {formatLongDate(selected)}
+                </AppText>
+                <AppText variant="caption" color={palette.textSecondary} numberOfLines={1}>
+                  {selectedLunar ? `${selectedLunar.day} ${lunarMonthName(selectedLunar.month, selectedLunar.leap)} · ` : ''}
+                  {totalCount > 0 ? `${totalCount} ${t('calendarEventsCount')}` : 'Chưa có sự kiện'}
+                </AppText>
+              </View>
+              <View style={styles.summaryDots}>
+                {selectedHolidays.length > 0 ? (
+                  <View style={[styles.summaryDot, { backgroundColor: palette.primary }]} />
+                ) : null}
+                {[...new Set(dayEvents.map(e => e.type))].slice(0, 3).map(type => (
+                  <View key={type} style={[styles.summaryDot, { backgroundColor: eventTypeStyles[type].color }]} />
+                ))}
+              </View>
+              <ChevronUp size={18} color={palette.textSecondary} />
+            </PressScale>
           </>
         ) : view === 'HOLIDAYS' ? (
           <View style={styles.holidayExploreWrap}>
@@ -639,6 +634,39 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
           </Card>
         )}
       </ScrollView>
+
+      <DatePickerSheet
+        visible={pickerOpen}
+        value={selected}
+        today={today}
+        onClose={() => setPickerOpen(false)}
+        onConfirm={date => {
+          setPickerOpen(false);
+          const { y, m } = parseIso(date);
+          setView('MONTH');
+          goToMonth(y, m, date);
+        }}
+      />
+
+      <DayDetailSheet
+        visible={dayOpen && view === 'MONTH'}
+        date={selected}
+        today={today}
+        lunar={selectedLunar}
+        holidays={selectedHolidays}
+        events={dayEvents}
+        onClose={() => setDayOpen(false)}
+        onStep={stepDay}
+        onAdd={() => {
+          setDayOpen(false);
+          createEvent();
+        }}
+        onOpenEvent={e => {
+          setDayOpen(false);
+          openEvent(e.eventId, e.date);
+        }}
+        onOpenHoliday={openHoliday}
+      />
     </View>
   );
 }
@@ -647,68 +675,70 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingHorizontal: spacing.md, gap: spacing.md },
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xs },
-  title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm, paddingHorizontal: spacing.xs },
+  headerControls: { alignItems: 'flex-end', gap: 6 },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34 },
   glassPill: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: 6,
-    height: 42,
+    height: 36,
   },
-  pillBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  pillSep: { width: 1, height: 18, marginHorizontal: 2 },
-  pillModeBtn: { paddingHorizontal: 8, height: 34, justifyContent: 'center' },
+  pillBtn: { width: 28, height: 30, alignItems: 'center', justifyContent: 'center' },
+  pillSep: { width: 1, height: 16, marginHorizontal: 2 },
+  pillModeBtn: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, height: 30 },
   pillModeText: { fontFamily: fonts.sansSemiBold, fontSize: 12 },
-  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
-  summaryBar: {
-    flex: 1,
+  scopeChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 4,
     borderWidth: 1,
-    borderRadius: radius.lg,
-    paddingHorizontal: spacing.md,
-    height: 54,
+    borderRadius: radius.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
   },
-  summaryDate: { fontFamily: fonts.sansSemiBold, fontSize: 15, flex: 1 },
-  summaryRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  fab: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+  scopeChipText: { fontFamily: fonts.sansSemiBold, fontSize: 12 },
+  tabRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    marginTop: -2,
+  },
+  tabItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabLabel: { fontFamily: fonts.sansSemiBold, fontSize: 13.5 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  titleCaret: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 2,
   },
-  dayCard: {
+  pressedDim: { opacity: 0.7 },
+  daySummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     borderRadius: radius.xl,
     borderWidth: 1,
-    overflow: 'hidden',
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.sm + 2,
   },
-  dayTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, minHeight: 82 },
-  moodPill: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 2, marginBottom: 4 },
-  moodText: { fontFamily: fonts.sansSemiBold, fontSize: 11 },
-  dayTitle: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24 },
-  dayList: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  holidayRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  summaryDay: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  summaryDayNum: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26 },
+  summaryTitle: { fontFamily: fonts.heading, fontSize: 15, lineHeight: 20 },
+  summaryDots: { flexDirection: 'row', gap: 4 },
+  summaryDot: { width: 7, height: 7, borderRadius: 4 },
   holidayDot: { width: 8, height: 8, borderRadius: 4 },
-  noEvents: { paddingVertical: spacing.md },
-  viewBar: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
-  viewBarBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-  },
-  viewBarLabel: { fontFamily: fonts.sansSemiBold, fontSize: 13 },
-  scopeDisabled: { opacity: 0.45 },
   personalBanner: {
     flexDirection: 'row',
     alignItems: 'center',

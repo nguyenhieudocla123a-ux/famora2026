@@ -125,36 +125,47 @@ export function Icon3DRitualBook({ size = 34 }: CategoryIcon3DProps) {
   );
 }
 
-/** 3D festive lantern / celebration badge (Ngày lễ). */
+/** 3D festive gift box icon with golden ribbon (Ngày lễ). */
 export function Icon3DHolidays({ size = 34 }: CategoryIcon3DProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 48 48">
       <Defs>
-        <LinearGradient id="lanternRed" x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#FF7A6B" />
+        <LinearGradient id="giftBox" x1="0%" y1="0%" x2="100%" y2="100%">
+          <Stop offset="0%" stopColor="#FF7566" />
           <Stop offset="55%" stopColor="#E11D48" />
           <Stop offset="100%" stopColor="#9F1239" />
         </LinearGradient>
-        <LinearGradient id="lanternGold" x1="0%" y1="0%" x2="100%" y2="0%">
-          <Stop offset="0%" stopColor="#FDE047" />
+        <LinearGradient id="giftLid" x1="0%" y1="0%" x2="100%" y2="100%">
+          <Stop offset="0%" stopColor="#FF8A7A" />
+          <Stop offset="100%" stopColor="#BE123C" />
+        </LinearGradient>
+        <LinearGradient id="giftRibbon" x1="0%" y1="0%" x2="100%" y2="100%">
+          <Stop offset="0%" stopColor="#FFE57F" />
           <Stop offset="100%" stopColor="#D97706" />
         </LinearGradient>
       </Defs>
-      <Ellipse cx="24" cy="44" rx="11" ry="2.2" fill="#000000" opacity="0.24" />
-      {/* Hanging string */}
-      <Rect x="23" y="4" width="2" height="6" rx="1" fill="#FBBF24" />
-      {/* Top cap */}
-      <Rect x="17" y="9" width="14" height="3.5" rx="1.75" fill="url(#lanternGold)" />
-      {/* Lantern globe */}
-      <Ellipse cx="24" cy="23.5" rx="13" ry="12" fill="url(#lanternRed)" />
-      {/* Inner ribs / highlight */}
-      <Ellipse cx="20.5" cy="20" rx="5.5" ry="7.5" fill="#FF9E91" opacity="0.28" />
-      {/* Center gold medallion */}
-      <Circle cx="24" cy="23.5" r="4.8" fill="#9A3412" />
-      <Circle cx="24" cy="23" r="4.6" fill="url(#lanternGold)" />
-      {/* Bottom cap & tassel */}
-      <Rect x="18" y="34.5" width="12" height="3" rx="1.5" fill="url(#lanternGold)" />
-      <Rect x="22.8" y="37.5" width="2.4" height="6" rx="1.2" fill="#F59E0B" />
+      {/* Soft shadow */}
+      <Ellipse cx="24" cy="43.5" rx="14" ry="2.4" fill="#000000" opacity="0.24" />
+      {/* Box body */}
+      <Rect x="10" y="21" width="28" height="20" rx="5" fill="#881337" />
+      <Rect x="10" y="19.5" width="28" height="20" rx="5" fill="url(#giftBox)" />
+      {/* Lid */}
+      <Rect x="7.5" y="14.5" width="33" height="7.5" rx="3.2" fill="#9F1239" />
+      <Rect x="7.5" y="13.5" width="33" height="7" rx="3.2" fill="url(#giftLid)" />
+      {/* Specular shine on lid */}
+      <Path d="M11 15.5 L37 15.5" stroke="#FFD5CF" strokeWidth="1.2" strokeLinecap="round" opacity="0.55" />
+      {/* Vertical golden ribbon */}
+      <Rect x="21.2" y="13.5" width="5.6" height="26" rx="1" fill="url(#giftRibbon)" />
+      {/* Bow loops */}
+      <Path
+        d="M24 13.5 C20.5 7 14 7.5 14.5 11.5 C15 14 20 14 24 13.5 Z"
+        fill="url(#giftRibbon)"
+      />
+      <Path
+        d="M24 13.5 C27.5 7 34 7.5 33.5 11.5 C33 14 28 14 24 13.5 Z"
+        fill="url(#giftRibbon)"
+      />
+      <Circle cx="24" cy="13" r="2.6" fill="#FDE047" />
     </Svg>
   );
 }

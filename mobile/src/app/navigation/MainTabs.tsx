@@ -1,6 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -83,12 +92,116 @@ function FloatingTabItem({
   );
 }
 
+const FAB = 56;
+const FAB_EDGE = 14;
+/** Pill bar height (48 item + 2*5 padding + border). */
+const BAR_H = 60;
+
+/** Where the user last left the "+" button; kept for the whole app session. */
+let savedFab: { right: boolean; y: number } | null = null;
+
+/**
+ * Quick-add "+" floating above the tab bar. Drag it anywhere; on release it snaps to the
+ * nearest side. Tap opens the quick-add menu next to wherever it sits.
+ */
+function QuickAddFab({
+  open,
+  onToggle,
+  onMoved,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  onMoved: (pos: { right: boolean; y: number }) => void;
+}) {
+  const { palette } = usePreferences();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const bottomPad = Math.max(insets.bottom, spacing.sm);
+
+  const minY = insets.top + 80;
+  const maxY = height - bottomPad - BAR_H - 12 - FAB;
+  const rightX = width - FAB - FAB_EDGE;
+  const start = savedFab ?? { right: true, y: maxY };
+
+  const x = useSharedValue(start.right ? rightX : FAB_EDGE);
+  const y = useSharedValue(Math.min(Math.max(start.y, minY), maxY));
+  const sx = useSharedValue(0);
+  const sy = useSharedValue(0);
+  const scale = useSharedValue(1);
+
+  // stay on screen after rotation / size change
+  useEffect(() => {
+    const right = x.value > width / 2 - FAB / 2;
+    x.value = right ? rightX : FAB_EDGE;
+    y.value = Math.min(Math.max(y.value, minY), maxY);
+    const pos = { right, y: y.value };
+    savedFab = pos;
+    onMoved(pos);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [width, rightX, minY, maxY]);
+
+  const remember = (right: boolean, yy: number) => {
+    savedFab = { right, y: yy };
+    onMoved(savedFab);
+    playSound('tap', 0.4);
+  };
+
+  const pan = Gesture.Pan()
+    .minDistance(6)
+    .onStart(() => {
+      sx.value = x.value;
+      sy.value = y.value;
+      scale.value = withTiming(1.08, { duration: 160 });
+    })
+    .onUpdate(e => {
+      x.value = sx.value + e.translationX;
+      y.value = Math.min(Math.max(sy.value + e.translationY, minY), maxY);
+    })
+    .onEnd(e => {
+      const right = x.value + FAB / 2 + e.velocityX * 0.08 > width / 2;
+      x.value = withSpring(right ? rightX : FAB_EDGE, { damping: 26, stiffness: 160, overshootClamping: true });
+      scale.value = withTiming(1, { duration: 180 });
+      runOnJS(remember)(right, y.value);
+    });
+
+  const tap = Gesture.Tap().onEnd(() => {
+    scale.value = withSequence(withTiming(0.94, { duration: 90 }), withTiming(1, { duration: 160 }));
+    runOnJS(onToggle)();
+  });
+
+  const posStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }, { translateY: y.value }, { scale: scale.value }],
+  }));
+
+  return (
+    <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+      <Animated.View
+        style={[styles.fab, { backgroundColor: palette.primary, shadowColor: palette.primary }, posStyle]}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel="Thêm nhanh sự kiện gia đình hoặc cá nhân"
+        accessibilityHint="Kéo để đổi chỗ nút"
+        accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={onToggle}
+      >
+        {open ? (
+          <X size={25} color={palette.textOnPrimary} strokeWidth={2.5} />
+        ) : (
+          <Plus size={27} color={palette.textOnPrimary} strokeWidth={2.6} />
+        )}
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
 function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const { t, palette, themeMode, appTheme } = usePreferences();
   const { activeFamily, personalCalendar } = useSession();
   const [quickOpen, setQuickOpen] = useState(false);
+  const [fabPos, setFabPos] = useState(savedFab ?? { right: true, y: 0 });
+  const { height: screenH } = useWindowDimensions();
   const today = todayVn();
   const bottomPad = Math.max(insets.bottom, spacing.sm);
   const glassBg =
@@ -98,7 +211,6 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
         ? 'rgba(43, 22, 27, 0.96)'
         : 'rgba(255, 255, 255, 0.98)';
   const glassBorder = themeMode === 'dark' ? 'rgba(255, 235, 220, 0.14)' : palette.border;
-
   if (keyboardHeight > 0 && !quickOpen) {
     return null;
   }
@@ -156,28 +268,24 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
           })}
         </View>
 
-        <Pressable
-          onPress={() => {
-            playSound('tap', 0.8);
-            setQuickOpen(open => !open);
-          }}
-          style={({ pressed }) => [
-            styles.plusCircle,
-            { backgroundColor: palette.primary },
-            pressed && styles.plusPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Thêm nhanh sự kiện gia đình hoặc cá nhân"
-        >
-          {quickOpen ? (
-            <X size={25} color={palette.textOnPrimary} strokeWidth={2.5} />
-          ) : (
-            <Plus size={27} color={palette.textOnPrimary} strokeWidth={2.6} />
-          )}
-        </Pressable>
       </View>
 
-      <Modal visible={quickOpen} transparent animationType="fade" onRequestClose={() => setQuickOpen(false)}>
+      <QuickAddFab
+        open={quickOpen}
+        onMoved={setFabPos}
+        onToggle={() => {
+          playSound('tap', 0.8);
+          setQuickOpen(o => !o);
+        }}
+      />
+
+      <Modal
+        visible={quickOpen}
+        transparent
+        statusBarTranslucent
+        animationType="fade"
+        onRequestClose={() => setQuickOpen(false)}
+      >
         <View style={[styles.quickScrim, { backgroundColor: palette.scrim }]}>
           <Pressable
             style={StyleSheet.absoluteFill}
@@ -186,7 +294,15 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
             accessibilityLabel="Đóng menu thêm nhanh"
           />
 
-          <View style={[styles.quickMenu, { bottom: bottomPad + 70 }]}>
+          <View
+            style={[
+              styles.quickMenu,
+              fabPos.right ? { right: spacing.md } : { left: spacing.md },
+              fabPos.y > screenH / 2
+                ? { bottom: screenH - fabPos.y + 10 }
+                : { top: fabPos.y + FAB + 10 },
+            ]}
+          >
             <Pressable
               onPress={addFamilyEvent}
               style={({ pressed }) => [
@@ -241,7 +357,13 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
             }}
             style={[
               styles.plusCloseFloating,
-              { bottom: bottomPad, right: spacing.md, backgroundColor: palette.surface, borderColor: palette.border },
+              {
+                top: fabPos.y,
+                left: fabPos.right ? undefined : FAB_EDGE,
+                right: fabPos.right ? FAB_EDGE : undefined,
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+              },
             ]}
             accessibilityRole="button"
             accessibilityLabel="Đóng"
@@ -256,7 +378,7 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
 
 const renderFloatingTabBar = (props: BottomTabBarProps) => <FloatingTabBar {...props} />;
 
-/** Floating glass pill bar + quick-add (+) button on the right. */
+/** Floating glass pill bar + a draggable quick-add (+) button above it. */
 export function MainTabs() {
   return (
     <Tab.Navigator
@@ -312,15 +434,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 14,
   },
-  plusCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  fab: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: FAB,
+    height: FAB,
+    borderRadius: FAB / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.28,
+    elevation: 12,
+    shadowOpacity: 0.45,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
   },

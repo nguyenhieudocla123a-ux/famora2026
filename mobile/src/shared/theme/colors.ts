@@ -4,24 +4,24 @@
  * Text pairs are checked by __tests__/contrast.test.ts.
  */
 export const darkColors = {
-  background: '#170C0F', // deep calm burgundy lacquer
-  surface: '#241418', // warm dark glass surface
-  surfaceSunken: '#1E1014',
-  border: '#3D2429',
+  background: '#120809', // deep calm burgundy lacquer (darker, so cards stand off it)
+  surface: '#2B171C', // warm dark glass surface, a clear step above the background
+  surfaceSunken: '#1C0E11', // recessed wells, darker than surface
+  border: '#563A3F', // hairlines visible on surface (~1.7:1)
   /** Input and control outlines: at least 3:1 against surface, so a field is visible before you tap it. */
   borderStrong: '#86686A',
 
   text: '#F7EFE6', // warm ivory
-  textSecondary: '#C5B2A8',
+  textSecondary: '#CDBBB1',
   /** Placeholder: clearly lighter than background yet softer than typed text. */
   placeholder: '#A28C81',
-  textOnPrimary: '#170C0F',
-  textInverse: '#170C0F',
+  textOnPrimary: '#120809',
+  textInverse: '#120809',
 
-  primary: '#C99D54', // soft champagne-bronze gold
+  primary: '#D4A85E', // soft champagne-bronze gold
   primaryDeep: '#DFBA78',
   primaryPressed: '#A8803F',
-  primarySoft: '#2E2216',
+  primarySoft: '#4A3519', // gold wash that reads against surface and sunken wells
   sky: '#2D171C',
   roof: '#D97268',
 
@@ -30,16 +30,16 @@ export const darkColors = {
   accentSoft: '#342214',
   accentText: '#D4A85C',
 
-  gold: '#C99D54',
+  gold: '#D4A85E',
   goldBright: '#DFBA78',
-  goldSoft: '#2E2216',
+  goldSoft: '#4A3519',
   goldText: '#DEC084',
 
   coral: '#E58A80',
   leaf: '#6BC482',
 
   highlight: '#E58A80',
-  highlightSoft: '#2E2216',
+  highlightSoft: '#4A3519',
   highlightText: '#DEC084',
 
   ink: '#FAF2E8',
