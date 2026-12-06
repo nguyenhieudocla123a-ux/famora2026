@@ -19,6 +19,7 @@ import javax.net.ssl.SSLSocketFactory;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -28,8 +29,8 @@ import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
 
 /**
- * Delivers 6-digit password recovery OTPs over Gmail SMTP (TLS/STARTTLS) or an SMS HTTP webhook configured in
- * {@code .env}. The code proves the person owns the email or phone, so it must reach them and nobody else:
+ * Delivers 6-digit password recovery OTPs by email (Resend's HTTPS API when {@code RESEND_API_KEY} is set,
+ * otherwise Gmail SMTP) or an SMS HTTP webhook, all configured in {@code .env}. The code proves the person owns the email or phone, so it must reach them and nobody else:
  * <ul>
  * <li>a configured channel that fails to send is an error (OTP_DELIVERY_FAILED), never a fallback;</li>
  * <li>only with {@code EXPOSE_DEV_OTP=true} (a developer machine) and no channel configured is the code logged
@@ -41,6 +42,8 @@ import com.famora.common.exception.ErrorCode;
 public class OtpDeliveryService {
 
     private static final Logger log = LoggerFactory.getLogger(OtpDeliveryService.class);
+
+    private static final String DEFAULT_RESEND_URL = "https://api.resend.com/emails";
 
     public record DeliveryResult(String deliveryMode, String devOtp) {
         static DeliveryResult sent() {
@@ -59,8 +62,19 @@ public class OtpDeliveryService {
     private final String smsWebhookUrl;
     private final String smsApiKey;
     private final boolean exposeDevOtp;
+    private final String resendApiKey;
+    private final String mailFrom;
+    private final String resendApiUrl;
     private final HttpClient httpClient;
 
+    /** Without Resend settings (SMTP and SMS only). */
+    public OtpDeliveryService(String smtpHost, int smtpPort, String smtpUsername, String smtpPassword,
+            String smsWebhookUrl, String smsApiKey, boolean exposeDevOtp) {
+        this(smtpHost, smtpPort, smtpUsername, smtpPassword, smsWebhookUrl, smsApiKey, exposeDevOtp,
+                "", "", DEFAULT_RESEND_URL);
+    }
+
+    @Autowired
     public OtpDeliveryService(
             @Value("${famora.mail.host:smtp.gmail.com}") String smtpHost,
             @Value("${famora.mail.port:465}") int smtpPort,
@@ -68,7 +82,13 @@ public class OtpDeliveryService {
             @Value("${famora.mail.password:}") String smtpPassword,
             @Value("${famora.sms.webhook-url:}") String smsWebhookUrl,
             @Value("${famora.sms.api-key:}") String smsApiKey,
-            @Value("${famora.auth.expose-dev-otp:false}") boolean exposeDevOtp) {
+            @Value("${famora.auth.expose-dev-otp:false}") boolean exposeDevOtp,
+            @Value("${famora.mail.resend-api-key:}") String resendApiKey,
+            @Value("${famora.mail.from:}") String mailFrom,
+            @Value("${famora.mail.resend-api-url:" + DEFAULT_RESEND_URL + "}") String resendApiUrl) {
+        this.resendApiKey = resendApiKey == null ? "" : resendApiKey.trim();
+        this.mailFrom = mailFrom == null ? "" : mailFrom.trim();
+        this.resendApiUrl = resendApiUrl == null || resendApiUrl.isBlank() ? DEFAULT_RESEND_URL : resendApiUrl.trim();
         this.smtpHost = smtpHost;
         this.smtpPort = smtpPort;
         this.smtpUsername = smtpUsername == null ? "" : smtpUsername.trim();
@@ -81,6 +101,17 @@ public class OtpDeliveryService {
 
     public DeliveryResult deliver(Channel channel, String destination, String fullName, String otpCode) {
         if (channel == Channel.EMAIL) {
+            // Hosts such as Render block outgoing SMTP, so an HTTPS mail API comes first when it is configured.
+            if (!resendApiKey.isEmpty()) {
+                try {
+                    sendResendEmail(destination, fullName, otpCode);
+                    log.info("Sent password reset OTP email via Resend to {}", destination);
+                    return DeliveryResult.sent();
+                } catch (Exception ex) {
+                    log.warn("Resend delivery of a password reset code failed: {}", ex.getMessage());
+                    throw new BusinessException(ErrorCode.OTP_DELIVERY_FAILED);
+                }
+            }
             if (!smtpUsername.isEmpty() && !smtpPassword.isEmpty()) {
                 try {
                     sendSmtpEmail(destination, fullName, otpCode);
@@ -115,6 +146,59 @@ public class OtpDeliveryService {
         }
         log.info("[FAMORA OTP - {} - DEV] Ma khoi phuc cho {} ({}): {}", channel, fullName, destination, otpCode);
         return DeliveryResult.simulated(otpCode);
+    }
+
+    /** Sends the code through Resend's HTTPS API (port 443, which hosting providers do not block). */
+    private void sendResendEmail(String recipient, String fullName, String otpCode) throws Exception {
+        if (mailFrom.isEmpty()) {
+            throw new IllegalStateException("MAIL_FROM is not set");
+        }
+        String text = "Xin chào " + fullName + ",\n\n"
+                + "Mã xác thực (OTP) để đặt lại mật khẩu tài khoản Famora của bạn là:\n\n"
+                + "    " + otpCode + "\n\n"
+                + "Mã có hiệu lực trong 10 phút. Tuyệt đối không chia sẻ mã này cho người khác.\n\n"
+                + "Thân mến,\nFamora - Lịch Gia Đình Việt";
+        String payload = "{\"from\":" + jsonString(mailFrom)
+                + ",\"to\":[" + jsonString(recipient) + "]"
+                + ",\"subject\":" + jsonString("Famora - Mã xác thực đặt lại mật khẩu: " + otpCode)
+                + ",\"text\":" + jsonString(text) + "}";
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(resendApiUrl))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + resendApiKey)
+                .header("User-Agent", "famora-backend")
+                .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<String> res = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        if (res.statusCode() < 200 || res.statusCode() >= 300) {
+            String body = res.body() == null ? "" : res.body();
+            throw new IllegalStateException("Resend answered HTTP " + res.statusCode() + ": "
+                    + (body.length() > 200 ? body.substring(0, 200) : body));
+        }
+    }
+
+    /** A JSON string literal: quotes, backslashes and control characters escaped. */
+    private static String jsonString(String value) {
+        StringBuilder sb = new StringBuilder("\"");
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        sb.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        return sb.append('"').toString();
     }
 
     private void sendSmtpEmail(String recipient, String fullName, String otpCode) throws Exception {

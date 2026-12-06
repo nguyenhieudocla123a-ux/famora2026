@@ -108,4 +108,58 @@ class OtpDeliveryServiceTest {
             server.stop(0);
         }
     }
+
+    @Test
+    @DisplayName("Resend trả 200: báo SENT, ẩn devOtp, gửi đúng khóa, người nhận và người gửi; trả 500 hoặc thiếu MAIL_FROM: báo lỗi")
+    void resendEmailSuccessAndFailures() throws Exception {
+        AtomicReference<String> authHeader = new AtomicReference<>();
+        AtomicReference<String> requestBody = new AtomicReference<>();
+
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        try {
+            server.createContext("/ok", exchange -> {
+                authHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
+                requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                byte[] resp = "{\"id\":\"abc\"}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, resp.length);
+                try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(resp);
+                }
+            });
+            server.createContext("/fail", exchange -> {
+                byte[] resp = "{\"message\":\"domain not verified\"}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(403, resp.length);
+                try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(resp);
+                }
+            });
+            server.start();
+            int port = server.getAddress().getPort();
+            String from = "Famora <no-reply@mail.example.com>";
+
+            // dev flag on, and still the code is hidden once the mail was really sent
+            OtpDeliveryService ok = new OtpDeliveryService("127.0.0.1", 1, "", "", "", "", true,
+                    "re_test_key", from, "http://127.0.0.1:" + port + "/ok");
+            OtpDeliveryService.DeliveryResult res = ok.deliver(Channel.EMAIL, "mẹ@example.com", "Bà \"An\"", "123456");
+            assertThat(res.deliveryMode()).isEqualTo("SENT");
+            assertThat(res.devOtp()).isNull();
+            assertThat(authHeader.get()).isEqualTo("Bearer re_test_key");
+            assertThat(requestBody.get()).contains("\"from\":\"Famora <no-reply@mail.example.com>\"")
+                    .contains("\"to\":[\"mẹ@example.com\"]").contains("123456").contains("Bà \\\"An\\\"");
+
+            OtpDeliveryService failing = new OtpDeliveryService("127.0.0.1", 1, "", "", "", "", true,
+                    "re_test_key", from, "http://127.0.0.1:" + port + "/fail");
+            assertThatThrownBy(() -> failing.deliver(Channel.EMAIL, "a@example.com", "An", "123456"))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.code()).isEqualTo(ErrorCode.OTP_DELIVERY_FAILED));
+
+            OtpDeliveryService noFrom = new OtpDeliveryService("127.0.0.1", 1, "", "", "", "", true,
+                    "re_test_key", "", "http://127.0.0.1:" + port + "/ok");
+            assertThatThrownBy(() -> noFrom.deliver(Channel.EMAIL, "a@example.com", "An", "123456"))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.code()).isEqualTo(ErrorCode.OTP_DELIVERY_FAILED));
+        } finally {
+            server.stop(0);
+        }
+    }
 }

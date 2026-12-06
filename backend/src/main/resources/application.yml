@@ -43,6 +43,9 @@ famora:
     port: ${SMTP_PORT:465}
     username: ${SMTP_USERNAME:}
     password: ${SMTP_PASSWORD:}
+    # Resend (HTTPS API): needed where outgoing SMTP is blocked, e.g. Render. Blank = fall back to SMTP above.
+    resend-api-key: ${RESEND_API_KEY:}
+    from: ${MAIL_FROM:} # e.g. Famora <no-reply@mail.example.com>; the domain must be verified in Resend
   sms:
     webhook-url: ${SMS_WEBHOOK_URL:}
     api-key: ${SMS_API_KEY:}
