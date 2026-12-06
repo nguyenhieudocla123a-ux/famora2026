@@ -203,7 +203,7 @@ function AnimatedForecastRow({
 }
 
 export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities'>) {
-  const { palette, weatherCity: city, setWeatherCity: setCity } = usePreferences();
+  const { palette, weatherCity: city, setWeatherCity: setCity, t } = usePreferences();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const reduceMotion = useReducedMotion();
@@ -372,8 +372,8 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
         {/* Famora Editorial Header */}
         <View style={styles.headerRow}>
           <View style={styles.flex}>
-            <AppText style={[styles.eyebrow, { color: palette.primary }]}>CẨM NANG SƠN MÀI</AppText>
-            <AppText variant="display">Tiện ích & Văn khấn</AppText>
+            <AppText style={[styles.eyebrow, { color: palette.primary }]}>{t('utilitiesEyebrow')}</AppText>
+            <AppText variant="display">{t('utilitiesTitle')}</AppText>
           </View>
           <PressScale
             onPress={() => {
@@ -383,7 +383,7 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
           >
             <View style={[styles.exploreBtn, { backgroundColor: palette.primarySoft, borderColor: palette.borderStrong }]}>
               <Sparkles color={palette.primary} size={15} />
-              <AppText style={[styles.exploreText, { color: palette.primary }]}>Ngày lễ</AppText>
+              <AppText style={[styles.exploreText, { color: palette.primary }]}>{t('utilitiesHolidaysBtn')}</AppText>
             </View>
           </PressScale>
         </View>
@@ -401,8 +401,8 @@ export function UtilitiesScreen({ navigation, route }: TabScreenProps<'Utilities
           ) : null}
           {(
             [
-              { key: 'WEATHER', label: 'Thời tiết & Canh giờ' },
-              { key: 'RITUALS', label: 'Sổ Văn khấn & Lễ vật' },
+              { key: 'WEATHER', label: t('utilitiesWeatherTab') },
+              { key: 'RITUALS', label: t('utilitiesRitualsTab') },
             ] as const
           ).map(tab => {
             const selected = activeTab === tab.key;

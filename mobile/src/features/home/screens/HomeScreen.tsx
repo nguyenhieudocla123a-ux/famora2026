@@ -63,44 +63,42 @@ function hourVn(): number {
   return new Date(Date.now() + 7 * 3600 * 1000).getUTCHours();
 }
 
-function greeting(h: number): string {
-  if (h < 11) {
-    return 'Chào buổi sáng';
-  }
-  if (h < 14) {
-    return 'Chào buổi trưa';
+function greeting(h: number, t: (k: import('../../../shared/theme').TranslationKey) => string): string {
+  if (h < 12) {
+    return t('homeGreetingMorning');
   }
   if (h < 18) {
-    return 'Chào buổi chiều';
+    return t('homeGreetingAfternoon');
   }
-  return 'Chào buổi tối';
+  return t('homeGreetingEvening');
 }
 
 function moodBadgeFor(
   mood: DayMood,
   h: number,
   palette: ThemeColors,
+  t: (k: import('../../../shared/theme').TranslationKey) => string,
 ): { icon: LucideIcon; label: string; tint: string } {
   switch (mood) {
     case 'memorial':
-      return { icon: Flame, label: 'Tưởng nhớ', tint: palette.goldText };
+      return { icon: Flame, label: t('homeMoodMemorial'), tint: palette.goldText };
     case 'birthday':
-      return { icon: Sparkles, label: 'Sinh nhật', tint: palette.goldText };
+      return { icon: Sparkles, label: t('homeMoodBirthday'), tint: palette.goldText };
     case 'wedding':
-      return { icon: Heart, label: 'Kỷ niệm', tint: palette.primary };
+      return { icon: Heart, label: t('homeMoodWedding'), tint: palette.primary };
     case 'holiday':
-      return { icon: Sparkles, label: 'Ngày lễ', tint: palette.primary };
+      return { icon: Sparkles, label: t('homeMoodHoliday'), tint: palette.primary };
     default:
       if (h >= 20 || h < 5) {
-        return { icon: Moon, label: 'Bình an', tint: palette.goldText };
+        return { icon: Moon, label: t('homeMoodOrdinary'), tint: palette.goldText };
       }
-      return { icon: Sun, label: 'Ấm áp', tint: palette.goldText };
+      return { icon: Sun, label: t('homeMoodOrdinary'), tint: palette.goldText };
   }
 }
 
 export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   const insets = useSafeAreaInsets();
-  const { effectsEnabled, palette, weatherCity } = usePreferences();
+  const { effectsEnabled, palette, weatherCity, t } = usePreferences();
   const {
     user,
     activeFamily,
@@ -174,7 +172,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     ...personalScoped.filter(e => e.date === today).map(e => e.type),
   ];
   const mood = moodOf(todayMoodTypes);
-  const moodBadge = moodBadgeFor(mood, h, palette);
+  const moodBadge = moodBadgeFor(mood, h, palette, t);
   const nextMemorial = familyScoped.find(e => e.type === 'DEATH_ANNIVERSARY');
 
   const in30 = addDays(today, 30);
@@ -225,7 +223,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
           {
             icon: CalendarDays,
             graphic: <Icon3DFamilyCalendar size={34} />,
-            label: 'Lịch\ncả nhà',
+            label: t('homeQuickFamilyCal'),
             tint: palette.primary,
             soft: palette.primarySoft,
             onPress: () => navigation.navigate('Calendar', { tab: 'MONTH', scope: 'FAMILY' }),
@@ -234,7 +232,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     {
       icon: Lock,
       graphic: <Icon3DPersonalLock size={34} />,
-      label: 'Lịch\ncá nhân',
+      label: t('homeQuickPersonalCal'),
       tint: palette.goldText,
       soft: palette.goldSoft,
       onPress: () => navigation.navigate('Calendar', { tab: 'MONTH', scope: 'PERSONAL' }),
@@ -242,7 +240,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     {
       icon: BookOpenText,
       graphic: <Icon3DRitualBook size={34} />,
-      label: 'Văn\nkhấn',
+      label: t('homeQuickRituals'),
       tint: palette.leaf,
       soft: palette.successSoft,
       onPress: () => navigation.navigate('Utilities', { section: 'RITUALS' }),
@@ -250,7 +248,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     {
       icon: Sparkles,
       graphic: <Icon3DHolidays size={34} />,
-      label: 'Ngày\nlễ',
+      label: t('homeQuickHolidays'),
       tint: palette.danger,
       soft: palette.dangerSoft,
       onPress: () => navigation.navigate('Calendar', { tab: 'HOLIDAYS' }),
@@ -267,10 +265,10 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
 
   const emptyMessage =
     effectiveScope === 'PERSONAL'
-      ? 'Chưa có việc cá nhân nào trong 30 ngày tới.'
+      ? t('homeEmptyPersonal')
       : effectiveScope === 'FAMILY'
-        ? 'Chưa có sự kiện cả nhà trong 30 ngày tới.'
-        : 'Không có sự kiện nào trong 30 ngày tới.';
+        ? t('homeEmptyFamily')
+        : t('homeEmptyAll');
 
   const scopeTabs: Array<{
     key: UpcomingScope;
@@ -278,9 +276,9 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
     count: number;
     icon?: LucideIcon;
   }> = [
-    { key: 'ALL', label: 'Tất cả', count: allUpcoming.length },
-    { key: 'FAMILY', label: 'Cả nhà', count: familyUpcoming.length, icon: Users },
-    { key: 'PERSONAL', label: 'Cá nhân', count: personalUpcoming.length, icon: Lock },
+    { key: 'ALL', label: t('homeScopeAll'), count: allUpcoming.length },
+    { key: 'FAMILY', label: t('homeScopeFamily'), count: familyUpcoming.length, icon: Users },
+    { key: 'PERSONAL', label: t('homeScopePersonal'), count: personalUpcoming.length, icon: Lock },
   ];
 
   return (
@@ -302,7 +300,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
           <Avatar name={user?.fullName ?? ''} face="bo" size={52} ring />
           <View style={styles.flex}>
             <AppText variant="caption" color={palette.textSecondary}>
-              {greeting(h)},
+              {greeting(h, t)},
             </AppText>
             <AppText
               color={palette.text}
@@ -353,10 +351,10 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
         <Appear index={1} style={styles.sectionHead}>
           <View style={styles.flex}>
             <AppText variant="title" accessibilityRole="header">
-              Tờ lịch hôm nay
+              {t('homeTodaySheet')}
             </AppText>
             <AppText variant="caption" color={palette.textSecondary}>
-              Giữ một chút rồi vuốt lên để xé
+              {t('homeTearHint')}
             </AppText>
           </View>
           {effectsEnabled && (
@@ -418,7 +416,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
               accessibilityRole="header"
               style={styles.flex}
             >
-              Sự kiện sắp tới
+              {t('homeUpcoming')}
             </AppText>
             <PressScale
               onPress={() =>
@@ -432,7 +430,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
               style={styles.link}
             >
               <AppText variant="label" color={palette.primary}>
-                Mở lịch
+                {t('homeSeeAll')}
               </AppText>
               <ChevronRight size={iconSize.sm} color={palette.primary} />
             </PressScale>
@@ -635,12 +633,13 @@ function MemorialCard({
   today: IsoDate;
   onPress: () => void;
 }) {
+  const { t } = usePreferences();
   const days = diffDays(today, event.date);
   return (
     <PressScale
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Ngày giỗ sắp tới: ${event.title}, còn ${days} ngày`}
+      accessibilityLabel={`${t('homeMemorialNext')}: ${event.title}, ${days} ${t('homeDaysLeft')}`}
       style={styles.memorial}
     >
       <View style={styles.candle}>
@@ -648,7 +647,7 @@ function MemorialCard({
       </View>
       <View style={styles.flex}>
         <AppText variant="caption" color={moods.memorial.onBandMuted}>
-          Ngày giỗ sắp tới
+          {t('homeMemorialNext')}
         </AppText>
         <AppText style={styles.memorialTitle}>{event.title}</AppText>
         <AppText variant="caption" color={moods.memorial.onBandMuted}>
@@ -659,7 +658,7 @@ function MemorialCard({
       </View>
       <View style={styles.countdown}>
         <AppText style={styles.countNum}>{days}</AppText>
-        <AppText style={styles.countLbl}>ngày</AppText>
+        <AppText style={styles.countLbl}>{t('homeDaysLeft')}</AppText>
       </View>
     </PressScale>
   );

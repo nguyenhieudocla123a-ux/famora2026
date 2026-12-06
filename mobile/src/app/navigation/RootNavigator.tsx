@@ -32,7 +32,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const SPLASH_MS = 1200;
 
 export function RootNavigator() {
-  const { palette } = usePreferences();
+  const { palette, t } = usePreferences();
   const status = useAppSelector(s => s.auth.status);
   const [minSplash, setMinSplash] = useState(true);
 
@@ -67,23 +67,23 @@ export function RootNavigator() {
       ) : (
         <>
           <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
-          <Stack.Screen name="FamilyDetail" component={FamilyDetailScreen} options={{ title: 'Gia đình' }} />
-          <Stack.Screen name="FamilyMembers" component={FamilyMembersScreen} options={{ title: 'Thành viên' }} />
-          <Stack.Screen name="FamilyTree" component={FamilyTreeScreen} options={{ title: 'Cây gia phả' }} />
-          <Stack.Screen name="CreateFamily" component={CreateFamilyScreen} options={{ title: 'Tạo gia đình' }} />
-          <Stack.Screen name="InviteMember" component={InviteMemberScreen} options={{ title: 'Mời người thân' }} />
-          <Stack.Screen name="AddPerson" component={AddPersonScreen} options={{ title: 'Thêm người thân' }} />
-          <Stack.Screen name="EventDetail" component={EventDetailScreen} options={{ title: 'Chi tiết sự kiện' }} />
-          <Stack.Screen name="CreateEvent" component={CreateEventScreen} options={{ title: 'Thêm sự kiện' }} />
+          <Stack.Screen name="FamilyDetail" component={FamilyDetailScreen} options={{ title: t('navFamilyDetail') }} />
+          <Stack.Screen name="FamilyMembers" component={FamilyMembersScreen} options={{ title: t('navFamilyMembers') }} />
+          <Stack.Screen name="FamilyTree" component={FamilyTreeScreen} options={{ title: t('navFamilyTree') }} />
+          <Stack.Screen name="CreateFamily" component={CreateFamilyScreen} options={{ title: t('navCreateFamily') }} />
+          <Stack.Screen name="InviteMember" component={InviteMemberScreen} options={{ title: t('navInviteMember') }} />
+          <Stack.Screen name="AddPerson" component={AddPersonScreen} options={{ title: t('navAddPerson') }} />
+          <Stack.Screen name="EventDetail" component={EventDetailScreen} options={{ title: t('navEventDetail') }} />
+          <Stack.Screen name="CreateEvent" component={CreateEventScreen} options={{ title: t('navCreateEvent') }} />
           <Stack.Screen name="RitualDetail" component={RitualDetailScreen} options={{ headerShown: false }} />
           <Stack.Screen name="HolidayDetail" component={HolidayDetailScreen} options={{ headerShown: false }} />
-          <Stack.Screen name="Notifications" component={NotificationCenterScreen} options={{ title: 'Thông báo', headerRight: renderMarkAllRead }} />
-          <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: 'Trợ lý Famora' }} />
-          <Stack.Screen name="RitualGuide" component={RitualGuideScreen} options={{ title: 'Văn khấn & mâm cúng' }} />
-          <Stack.Screen name="Kinship" component={KinshipScreen} options={{ title: 'Tra cứu xưng hô' }} />
-          <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Cài đặt' }} />
-          <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Thông tin cá nhân' }} />
-          <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: 'Đổi mật khẩu' }} />
+          <Stack.Screen name="Notifications" component={NotificationCenterScreen} options={{ title: t('navNotifications'), headerRight: renderMarkAllRead }} />
+          <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: t('navAssistant') }} />
+          <Stack.Screen name="RitualGuide" component={RitualGuideScreen} options={{ title: t('navRitualGuide') }} />
+          <Stack.Screen name="Kinship" component={KinshipScreen} options={{ title: t('navKinship') }} />
+          <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t('navSettings') }} />
+          <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: t('navEditProfile') }} />
+          <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: t('navChangePassword') }} />
         </>
       )}
     </Stack.Navigator>

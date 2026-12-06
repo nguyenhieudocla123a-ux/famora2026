@@ -308,7 +308,7 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
                 accessibilityLabel="Đổi lịch gia đình hoặc lịch cá nhân"
               >
                 <AppText style={[styles.scopeChipText, { color: palette.primary }]}>
-                  {effectiveScope === 'FAMILY' ? 'Lịch gia đình' : 'Lịch cá nhân'}
+                  {effectiveScope === 'FAMILY' ? t('calendarScopeFamily') : t('calendarScopePersonal')}
                 </AppText>
                 {activeFamily && personalCalendar ? <ChevronDown size={13} color={palette.primary} /> : null}
               </Pressable>
@@ -319,9 +319,9 @@ export function CalendarScreen({ navigation, route }: TabScreenProps<'Calendar'>
         <View style={[styles.tabRow, { borderBottomColor: palette.border }]}>
           {(
             [
-              { key: 'MONTH', label: 'Lịch tháng' },
-              { key: 'UPCOMING', label: 'Sắp tới' },
-              { key: 'HOLIDAYS', label: 'Ngày lễ' },
+              { key: 'MONTH', label: t('calendarTabMonth') },
+              { key: 'UPCOMING', label: t('calendarTabUpcoming') },
+              { key: 'HOLIDAYS', label: t('calendarTabHolidays') },
             ] as const
           ).map(item => {
             const active = view === item.key;

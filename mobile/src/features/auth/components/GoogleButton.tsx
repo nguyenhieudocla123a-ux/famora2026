@@ -37,7 +37,7 @@ interface GoogleButtonProps {
 
 /** "Tiếp tục với Google": outlined, the G mark on the left, same height as the app's buttons. */
 export function GoogleButton({ onPress, loading = false, disabled = false, compact = false }: GoogleButtonProps) {
-  const { palette } = usePreferences();
+  const { palette, t } = usePreferences();
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -60,7 +60,7 @@ export function GoogleButton({ onPress, loading = false, disabled = false, compa
       <View style={styles.row}>
         {loading ? <ActivityIndicator color={palette.text} /> : <GoogleMark />}
         <AppText variant="bodyStrong" color={palette.text}>
-          Tiếp tục với Google
+          {t('authGoogleBtn')}
         </AppText>
       </View>
     </Pressable>
@@ -69,12 +69,12 @@ export function GoogleButton({ onPress, loading = false, disabled = false, compa
 
 /** A thin line with "hoặc" between the password form and the Google button. */
 export function OrDivider() {
-  const { palette } = usePreferences();
+  const { palette, t } = usePreferences();
   return (
     <View style={styles.divider} accessible={false} importantForAccessibility="no-hide-descendants">
       <View style={[styles.line, { backgroundColor: palette.borderStrong }]} />
       <AppText variant="caption" color={palette.textSecondary}>
-        hoặc
+        {t('authOr')}
       </AppText>
       <View style={[styles.line, { backgroundColor: palette.borderStrong }]} />
     </View>

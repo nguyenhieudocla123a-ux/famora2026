@@ -14,7 +14,7 @@ import type { TabScreenProps } from '../../../app/navigation/types';
 import { JoinForm, joinSchema } from '../schemas';
 
 export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
-  const { palette } = usePreferences();
+  const { palette, t } = usePreferences();
   const keyboardHeight = useKeyboardHeight();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const { families, familiesLoading, activeFamily, setActiveFamily } = useSession();
@@ -60,7 +60,7 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
         automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
         <AppText variant="display" color={palette.primary} accessibilityRole="header">
-          Gia đình của bạn
+          {t('familyMyFamilies')}
         </AppText>
 
         {familiesLoading ? (
@@ -68,9 +68,9 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
         ) : families.length === 0 ? (
           <EmptyState
             icon={Users}
-            title="Bạn chưa ở gia đình nào"
-            body="Tạo gia đình mới rồi mời người thân, hoặc nhập mã mời bên dưới."
-            actionLabel="Tạo gia đình"
+            title={t('familyEmptyTitle')}
+            body={t('familyEmptyBody')}
+            actionLabel={t('navCreateFamily')}
             onAction={() => navigation.navigate('CreateFamily')}
           />
         ) : (
@@ -81,7 +81,7 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
                 <Card
                   key={f.id}
                   onPress={() => navigation.navigate('FamilyDetail', { familyId: f.id })}
-                  accessibilityLabel={`${f.name}, ${f.memberCount} thành viên${active ? ', đang xem' : ''}`}
+                  accessibilityLabel={`${f.name}, ${f.memberCount} ${t('homeMembersCount')}${active ? `, ${t('familyActiveTag')}` : ''}`}
                   style={active ? { ...styles.activeCard, borderColor: palette.primary } : undefined}
                 >
                   <View style={styles.cardTop}>
@@ -98,17 +98,17 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
                   )}
                   <View style={styles.cardBottom}>
                     <AppText variant="caption" color={palette.textSecondary}>
-                      {f.memberCount} thành viên
+                      {f.memberCount} {t('homeMembersCount')}
                     </AppText>
                     {active ? (
                       <View style={styles.activeTag}>
                         <CheckCircle2 size={iconSize.sm} color={palette.success} />
                         <AppText variant="label" color={palette.success}>
-                          Đang xem
+                          {t('familyActiveTag')}
                         </AppText>
                       </View>
                     ) : (
-                      <Button label="Xem lịch nhà này" variant="ghost" onPress={() => setActiveFamily(f.id)} />
+                      <Button label={t('familySetActive')} variant="ghost" onPress={() => setActiveFamily(f.id)} />
                     )}
                   </View>
                 </Card>
@@ -117,17 +117,17 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
           </View>
         )}
 
-        <Button label="Tạo gia đình mới" icon={Plus} onPress={() => navigation.navigate('CreateFamily')} fullWidth />
+        <Button label={t('familyCreateBtn')} icon={Plus} onPress={() => navigation.navigate('CreateFamily')} fullWidth />
 
         <View style={styles.section}>
-          <SectionHeader title="Có mã mời?" icon={KeyRound} />
+          <SectionHeader title={t('familyHaveCode')} icon={KeyRound} />
           <Card style={styles.joinCard}>
             <Controller
               control={control}
               name="code"
               render={({ field }) => (
                 <TextField
-                  label="Mã mời từ người thân"
+                  label={t('familyInviteCodeLabel')}
                   placeholder="K7MQ2XHP"
                   autoCapitalize="characters"
                   autoCorrect={false}
@@ -136,13 +136,13 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
                   onFocus={() => {
                     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
                   }}
-                  onChangeText={t => field.onChange(t.toUpperCase())}
+                  onChangeText={val => field.onChange(val.toUpperCase())}
                   onBlur={field.onBlur}
                   error={formState.errors.code?.message}
                 />
               )}
             />
-            <Button label="Tham gia gia đình" variant="secondary" onPress={onJoin} loading={joining} />
+            <Button label={t('familyJoinBtn')} variant="secondary" onPress={onJoin} loading={joining} />
           </Card>
         </View>
       </ScrollView>

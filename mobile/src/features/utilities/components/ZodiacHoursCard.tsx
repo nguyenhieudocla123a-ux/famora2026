@@ -161,8 +161,8 @@ export function ZodiacHoursCard({ today, lunar }: { today: IsoDate; lunar: Lunar
                 style={[
                   styles.cell,
                   item.auspicious
-                    ? { backgroundColor: palette.primarySoft, borderColor: palette.border }
-                    : [styles.cellPlain, { borderColor: palette.border }],
+                    ? { backgroundColor: palette.primarySoft, borderColor: palette.gold, borderWidth: 1.25 }
+                    : [styles.cellPlain, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }],
                   isNow && [styles.cellNow, { borderColor: palette.primary }],
                 ]}
                 accessibilityLabel={`Giờ ${item.chi}, ${item.range} giờ, ${item.auspicious ? 'giờ hoàng đạo' : 'giờ thường'}${isNow ? ', hiện tại' : ''}`}
@@ -173,8 +173,8 @@ export function ZodiacHoursCard({ today, lunar }: { today: IsoDate; lunar: Lunar
                   </View>
                 ) : null}
                 {item.auspicious ? (
-                  <View style={styles.goodBadge}>
-                    <Star size={12} color={palette.primary} fill={palette.primary} />
+                  <View style={[styles.goodBadge, { backgroundColor: palette.surface, borderColor: palette.gold }]}>
+                    <Star size={11} color={palette.primary} fill={palette.primary} />
                   </View>
                 ) : null}
                 {icon ? (
@@ -202,14 +202,14 @@ export function ZodiacHoursCard({ today, lunar }: { today: IsoDate; lunar: Lunar
         </View>
 
         <View style={styles.legend}>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: palette.primarySoft, borderColor: palette.border }]}>
-              <Star size={9} color={palette.primary} fill={palette.primary} />
+          <View style={[styles.legendChip, { backgroundColor: palette.primarySoft, borderColor: palette.gold }]}>
+            <View style={[styles.legendIconWrap, { backgroundColor: palette.surface, borderColor: palette.gold }]}>
+              <Star size={10} color={palette.primary} fill={palette.primary} />
             </View>
-            <AppText style={[styles.legendText, { color: palette.textSecondary }]}>Giờ hoàng đạo (tốt)</AppText>
+            <AppText style={[styles.legendText, { color: palette.goldBright }]}>Giờ hoàng đạo (Tốt)</AppText>
           </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { borderColor: palette.border }]} />
+          <View style={[styles.legendChip, { backgroundColor: palette.surfaceSunken, borderColor: palette.border }]}>
+            <View style={[styles.legendDot, { borderColor: palette.border, backgroundColor: palette.surface }]} />
             <AppText style={[styles.legendText, { color: palette.textSecondary }]}>Giờ thường</AppText>
           </View>
         </View>
@@ -248,8 +248,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 8,
+    paddingTop: 15,
+    paddingBottom: 9,
     gap: 2,
   },
   nowTag: {
@@ -262,20 +262,44 @@ const styles = StyleSheet.create({
   },
   nowText: { fontFamily: fonts.sansSemiBold, fontSize: 9, letterSpacing: 0.5 },
   icon: { width: 30, height: 30, marginBottom: 2 },
-  iconDim: { opacity: 0.35 },
+  iconDim: { opacity: 0.72 },
   chi: { fontFamily: fonts.heading, fontSize: 15, lineHeight: 20 },
   range: { fontFamily: fonts.sansMedium, fontSize: 11, lineHeight: 14 },
   cellPlain: { backgroundColor: 'transparent' },
-  goodBadge: { position: 'absolute', top: 7, right: 7 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: 6 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendSwatch: {
-    width: 18,
-    height: 18,
-    borderRadius: 5,
+  goodBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 19,
+    height: 19,
+    borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  legendText: { fontFamily: fonts.sansMedium, fontSize: 12 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  legendChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  legendIconWrap: {
+    width: 17,
+    height: 17,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  legendDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 4,
+    borderWidth: 1,
+  },
+  legendText: { fontFamily: fonts.sansSemiBold, fontSize: 12 },
 });

@@ -76,7 +76,7 @@ export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
 
   return (
     <Screen
-      footer={dirty ? <Button label="Lưu cài đặt" icon={Check} onPress={onSave} loading={saving} fullWidth /> : undefined}
+      footer={dirty ? <Button label={t('settingsSave')} icon={Check} onPress={onSave} loading={saving} fullWidth /> : undefined}
     >
       <View style={styles.section}>
         <SectionHeader title={t('settingsAppearance')} />
@@ -201,27 +201,27 @@ export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
               options={times.map(tm => ({ value: tm, label: tm.replace(/^0/, '') }))}
             />
             <AppText variant="caption" color={palette.textSecondary}>
-              Tính theo giờ Việt Nam, kể cả khi bạn đang ở nước ngoài.
+              {t('settingsRemindTimeSub')}
             </AppText>
           </View>
           <Divider />
           <SwitchRow
             label={t('settingsDeathExtra')}
-            description="Nhắc thêm trước 7 ngày và 3 ngày cho mọi ngày giỗ"
+            description={t('settingsDeathExtraSub')}
             value={draft.deathAnniversaryExtra}
             onChange={set('deathAnniversaryExtra')}
           />
           <Divider />
           <SwitchRow
             label={t('settingsNewEvents')}
-            description="Báo khi người thân thêm sự kiện vào lịch gia đình"
+            description={t('settingsNewEventsSub')}
             value={draft.notifyNewEvents}
             onChange={set('notifyNewEvents')}
           />
           <Divider />
           <SwitchRow
-            label="Âm thanh trong ứng dụng"
-            description="Tiếng chạm nút, chuyển tab, tiếng chuông và xé lịch"
+            label={t('settingsSound')}
+            description={t('settingsSoundSub')}
             value={soundOn}
             onChange={toggleSound}
           />

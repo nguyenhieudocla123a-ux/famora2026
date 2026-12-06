@@ -4,7 +4,7 @@ import { AppText } from '../../../shared/ui';
 import { eventTypeStyles, fonts, radius, usePreferences } from '../../../shared/theme';
 import { playSound } from '../../../shared/sound/soundEngine';
 import { CalendarCell, EventOccurrence, EventType, IsoDate, LunarDate } from '../../../shared/types/domain';
-import { WEEKDAY_SHORT, formatLongDate, weekdayMon0 } from '../../../shared/utils/date';
+import { WEEKDAY_SHORT, WEEKDAY_SHORT_EN, formatLongDate, weekdayMon0 } from '../../../shared/utils/date';
 
 export type CalendarMode = 'SOLAR' | 'LUNAR';
 
@@ -27,13 +27,21 @@ interface Cell {
   holiday: { name: string; lunar: boolean; publicHoliday: boolean } | null;
 }
 
-const WEEKDAY_SUN_FIRST = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
+const WEEKDAY_SUN_FIRST_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
+const WEEKDAY_SUN_FIRST_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 /** Structured, high-clarity month grid inside a clean card: solar on top, lunar below, clear event badge. */
 export const MonthGrid = memo(function MonthGridInner({ cells, today, selected, mode, events, onSelect }: MonthGridProps) {
-  const { weekStartsOn, palette } = usePreferences();
+  const { weekStartsOn, palette, language } = usePreferences();
 
-  const headers = weekStartsOn === 'SUN' ? WEEKDAY_SUN_FIRST : WEEKDAY_SHORT;
+  const headers =
+    language === 'en'
+      ? weekStartsOn === 'SUN'
+        ? WEEKDAY_SUN_FIRST_EN
+        : WEEKDAY_SHORT_EN
+      : weekStartsOn === 'SUN'
+        ? WEEKDAY_SUN_FIRST_VI
+        : WEEKDAY_SHORT;
 
   const weeks = useMemo(() => {
     const inMonthCells = cells.filter(c => c.inMonth);

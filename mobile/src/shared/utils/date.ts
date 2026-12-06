@@ -1,4 +1,5 @@
 import { IsoDate } from '../types/domain';
+import type { AppLanguage } from '../theme/i18n';
 
 /**
  * Calendar-date helpers. Dates are plain Y-M-D values in Vietnam time (UTC+7, no DST),
@@ -49,11 +50,14 @@ export function diffDays(from: IsoDate, to: IsoDate): number {
   return Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86400000);
 }
 
-const WEEKDAYS = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật'];
+const WEEKDAYS_VI = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật'];
+const WEEKDAYS_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const WEEKDAY_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+export const WEEKDAY_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-export function weekdayName(iso: IsoDate): string {
-  return WEEKDAYS[weekdayMon0(iso)];
+export function weekdayName(iso: IsoDate, lang: AppLanguage = 'vi'): string {
+  const list = lang === 'en' ? WEEKDAYS_EN : WEEKDAYS_VI;
+  return list[weekdayMon0(iso)];
 }
 
 /** "29/11/2026" */
@@ -68,14 +72,20 @@ export function formatDayMonth(iso: IsoDate): string {
   return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
 }
 
-/** "Chủ nhật, 29/11/2026" */
-export function formatLongDate(iso: IsoDate): string {
-  return `${weekdayName(iso)}, ${formatDate(iso)}`;
+/** "Chủ nhật, 29/11/2026" or "Sunday, 29/11/2026" */
+export function formatLongDate(iso: IsoDate, lang: AppLanguage = 'vi'): string {
+  return `${weekdayName(iso, lang)}, ${formatDate(iso)}`;
 }
 
 /** "Hôm nay", "Ngày mai", "Còn 3 ngày", "2 ngày trước" */
-export function relativeDays(from: IsoDate, to: IsoDate): string {
+export function relativeDays(from: IsoDate, to: IsoDate, lang: AppLanguage = 'vi'): string {
   const n = diffDays(from, to);
+  if (lang === 'en') {
+    if (n === 0) return 'Today';
+    if (n === 1) return 'Tomorrow';
+    if (n > 1) return `In ${n} days`;
+    return `${-n} days ago`;
+  }
   if (n === 0) {
     return 'Hôm nay';
   }

@@ -18,7 +18,7 @@ import type { RootScreenProps } from '../../../app/navigation/types';
 import { LoginForm, loginSchema } from '../schemas';
 
 export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
-  const { palette } = usePreferences();
+  const { palette, t } = usePreferences();
   const dispatch = useAppDispatch();
   const [serverError, setServerError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
@@ -59,42 +59,42 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
       <Appear style={styles.header}>
         <BrandLogo width={210} />
         <AppText variant="body" color={palette.textSecondary} align="center">
-          Đăng nhập để xem lịch chung và nhận nhắc nhở của cả nhà
+          {t('authLoginSubtitle')}
         </AppText>
       </Appear>
 
       <Appear index={1}>
-      <Card style={styles.form}>
+        <Card style={styles.form}>
 
-      <Controller
-        control={control}
-        name="email"
-        render={({ field }) => (
-          <TextField
-            compact
-            label="Email"
-            placeholder="ten@gmail.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            textContentType="emailAddress"
-            returnKeyType="next"
-            onSubmitEditing={() => passwordRef.current?.focus()}
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={formState.errors.email?.message}
+          <Controller
+            control={control}
+            name="email"
+            render={({ field }) => (
+              <TextField
+                compact
+                label={t('authEmailLabel')}
+                placeholder="ten@gmail.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                onSubmitEditing={() => passwordRef.current?.focus()}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={formState.errors.email?.message}
+              />
+            )}
           />
-        )}
-      />
-      <Controller
-        control={control}
-        name="password"
-        render={({ field }) => (
+          <Controller
+            control={control}
+            name="password"
+            render={({ field }) => (
           <TextField
             compact
             ref={passwordRef}
-            label="Mật khẩu"
+            label={t('authPasswordLabel')}
             secureTextEntry
             autoComplete="password"
             textContentType="password"
@@ -115,13 +115,13 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
         style={styles.forgotLink}
       >
         <AppText variant="label" color={palette.primary}>
-          Quên mật khẩu?
+          {t('authForgotPassword')}
         </AppText>
       </Pressable>
 
       <FormError message={serverError} />
       <Button
-        label="Đăng nhập"
+        label={t('authLoginBtn')}
         icon={LogIn}
         onPress={onSubmit}
         loading={submitting}
@@ -136,11 +136,11 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
 
       <Appear index={2} style={styles.footer}>
         <AppText variant="caption" color={palette.textSecondary}>
-          Chưa có tài khoản?
+          {t('authNoAccount')}
         </AppText>
         <Pressable onPress={() => navigation.navigate('Register')} accessibilityRole="link" hitSlop={8}>
           <AppText variant="label" color={palette.primary}>
-            Tạo tài khoản
+            {t('authCreateAccount')}
           </AppText>
         </Pressable>
       </Appear>

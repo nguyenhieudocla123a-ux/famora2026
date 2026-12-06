@@ -30,13 +30,13 @@ const SKY_LIGHT: Record<DayMood, [string, string]> = {
   memorial: ['#F3EFEA', '#F8F5F0'],
 };
 
-const MOOD_LINE: Record<DayMood, string> = {
-  ordinary: 'Một ngày bình yên bên nhau',
-  birthday: 'Hôm nay có sinh nhật trong nhà',
-  wedding: 'Hôm nay là ngày cưới của nhà mình',
-  holiday: 'Hôm nay là ngày lễ',
-  memorial: 'Hôm nay là ngày giỗ, cả nhà cùng nhớ',
-};
+const MOOD_KEYS = {
+  ordinary: 'homeHeroOrdinary',
+  birthday: 'homeHeroBirthday',
+  wedding: 'homeHeroWedding',
+  holiday: 'homeHeroHoliday',
+  memorial: 'homeHeroMemorial',
+} as const;
 
 interface Props {
   mood: DayMood;
@@ -58,7 +58,7 @@ const STRIP = 58;
  * and warm sunlit morning veranda art in Sắc Lam Ban Mai.
  */
 export function FamilyHero({ mood, familyName, familyAvatarUrl, memberCount, members, onSwitchFamily, onOpenMembers }: Props) {
-  const { effectsEnabled, palette, themeMode, appTheme } = usePreferences();
+  const { effectsEnabled, palette, themeMode, appTheme, t } = usePreferences();
   const [w, setW] = useState(360);
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
   const isLight = themeMode === 'light';
@@ -160,7 +160,7 @@ export function FamilyHero({ mood, familyName, familyAvatarUrl, memberCount, mem
           <ChevronDown size={iconSize.sm} color={muted} />
         </Pressable>
         <AppText variant="caption" color={muted} numberOfLines={2}>
-          {MOOD_LINE[mood]}
+          {t(MOOD_KEYS[mood])}
         </AppText>
       </View>
 
@@ -183,7 +183,7 @@ export function FamilyHero({ mood, familyName, familyAvatarUrl, memberCount, mem
           ))}
         </View>
         <AppText variant="label" color={isLight ? '#1F2937' : '#FAF2E8'} style={styles.flex}>
-          {memberCount} thành viên
+          {memberCount} {t('homeMembersCount')}
         </AppText>
         <ChevronRight size={iconSize.sm} color={isLight ? '#64594F' : '#E6D5C8'} />
       </Pressable>

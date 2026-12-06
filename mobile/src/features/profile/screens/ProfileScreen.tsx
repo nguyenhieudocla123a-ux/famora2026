@@ -25,7 +25,7 @@ const AVATAR_PRESETS: Array<{ key: AvatarArt; label: string }> = [
 
 export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
   const { user, families, signOut } = useSession();
-  const { palette } = usePreferences();
+  const { palette, t } = usePreferences();
   const keyboardHeight = useKeyboardHeight();
   const androidKbPad = Platform.OS === 'android' ? keyboardHeight : 0;
   const [updateProfile, { isLoading: savingAvatar }] = useUpdateProfileMutation();
@@ -89,16 +89,16 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
   const choosePhoto = async () => applyPicked(await launchImageLibrary({ ...PHOTO_OPTIONS, selectionLimit: 1 }));
 
   const confirmSignOut = () =>
-    Alert.alert('Đăng xuất?', 'Bạn sẽ không nhận được nhắc nhở trên máy này cho đến khi đăng nhập lại.', [
-      { text: 'Ở lại', style: 'cancel' },
-      { text: 'Đăng xuất', style: 'destructive', onPress: signOut },
+    Alert.alert(t('profileSignOutTitle'), t('profileSignOutBody'), [
+      { text: t('profileSignOutStay'), style: 'cancel' },
+      { text: t('profileSignOut'), style: 'destructive', onPress: signOut },
     ]);
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: palette.background }]} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.content}>
         <AppText variant="display" color={palette.primary} accessibilityRole="header">
-          Cá nhân
+          {t('profileTitle')}
         </AppText>
 
         <Card style={styles.profile}>
@@ -124,14 +124,14 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
           </AppText>
           {user.dateOfBirth && (
             <AppText variant="caption" color={palette.textSecondary}>
-              Sinh ngày {formatDate(user.dateOfBirth)} · {families.length} gia đình
+              {t('profileBornOn')} {formatDate(user.dateOfBirth)} · {families.length} {t('profileFamiliesCount')}
             </AppText>
           )}
         </Card>
 
         <Card style={styles.menu}>
           <ListRow
-            title="Sửa thông tin cá nhân"
+            title={t('profileEditInfo')}
             leading={<Pencil size={iconSize.md} color={palette.primary} />}
             onPress={() => navigation.navigate('EditProfile')}
           />
@@ -140,7 +140,7 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
             <>
               <Divider />
               <ListRow
-                title="Đổi mật khẩu"
+                title={t('profileChangePassword')}
                 leading={<KeyRound size={iconSize.md} color={palette.primary} />}
                 onPress={() => navigation.navigate('ChangePassword')}
               />
@@ -148,8 +148,8 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
           )}
           <Divider />
           <ListRow
-            title="Cài đặt"
-            subtitle="Nhắc nhở, lịch, thông báo"
+            title={t('profileSettings')}
+            subtitle={t('profileSettingsSub')}
             leading={<Settings size={iconSize.md} color={palette.primary} />}
             onPress={() => navigation.navigate('Settings')}
           />
@@ -157,7 +157,7 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
 
         <Card style={styles.menu}>
           <ListRow
-            title="Đăng xuất"
+            title={t('profileSignOut')}
             danger
             showChevron={false}
             leading={<LogOut size={iconSize.md} color={palette.danger} />}
