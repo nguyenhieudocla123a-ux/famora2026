@@ -56,6 +56,9 @@ export type RootStackParamList = {
   Settings: undefined;
   EditProfile: undefined;
   ChangePassword: undefined;
+  LegalDocument: { doc: 'privacy' | 'terms' };
+  Feedback: undefined;
+  DeleteAccount: undefined;
 };
 
 export type RootScreenProps<T extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, T>;

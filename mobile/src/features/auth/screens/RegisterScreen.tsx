@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { StyleSheet, TextInputInstance } from 'react-native';
+import { Pressable, StyleSheet, TextInputInstance, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,7 +27,7 @@ const fields: { name: Field; label: string; hint?: string; secure?: boolean; ema
 ];
 
 export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
-  const { palette } = usePreferences();
+  const { palette, t } = usePreferences();
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
   const [submitting, setSubmitting] = useState(false);
@@ -129,6 +129,27 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
           />
           <OrDivider />
           <GoogleButton onPress={signInWithGoogle} loading={googleLoading} disabled={submitting} />
+          <View style={styles.legalWrap}>
+            <AppText variant="caption" color={palette.textSecondary} align="center">
+              {t('registerLegalPrefix')}{' '}
+            </AppText>
+            <View style={styles.legalLinks}>
+              <Pressable onPress={() => navigation.navigate('LegalDocument', { doc: 'terms' })} hitSlop={6}>
+                <AppText variant="caption" color={palette.primary}>
+                  {t('profileTerms')}
+                </AppText>
+              </Pressable>
+              <AppText variant="caption" color={palette.textSecondary}>
+                {' '}
+                {t('registerLegalAnd')}{' '}
+              </AppText>
+              <Pressable onPress={() => navigation.navigate('LegalDocument', { doc: 'privacy' })} hitSlop={6}>
+                <AppText variant="caption" color={palette.primary}>
+                  {t('profilePrivacy')}
+                </AppText>
+              </Pressable>
+            </View>
+          </View>
         </Card>
       </Appear>
     </Screen>
@@ -139,4 +160,6 @@ const styles = StyleSheet.create({
   content: { gap: spacing.lg, paddingHorizontal: spacing.xl },
   header: { gap: spacing.sm },
   form: { gap: spacing.lg, padding: spacing.xl },
+  legalWrap: { alignItems: 'center', gap: 2 },
+  legalLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
 });

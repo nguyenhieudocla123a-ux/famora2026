@@ -5,6 +5,20 @@ import { toUser, userUpdated, UserDto } from '../../auth/authSlice';
 /* ---------- settings ---------- */
 
 export type CalendarView = 'SOLAR' | 'LUNAR';
+export type FeedbackCategory = 'BUG' | 'FEATURE' | 'CONTENT' | 'OTHER';
+
+export interface FeedbackRequest {
+  category: FeedbackCategory;
+  message: string;
+  appVersion?: string;
+  platform?: string;
+}
+
+export interface FeedbackResponse {
+  id: number;
+  category: FeedbackCategory;
+  createdAt: string;
+}
 
 /** The person's own settings (PUT /api/users/me/settings always sends the whole set). */
 export interface MySettings {
@@ -74,6 +88,16 @@ export const profileApi = baseApi.injectEndpoints({
       // the reminder time shown on each event follows the new usual time
       invalidatesTags: ['Settings', 'Reminders'],
     }),
+    submitFeedback: build.mutation<FeedbackResponse, FeedbackRequest>({
+      query: body => ({ url: '/api/feedback', method: 'POST', body }),
+    }),
+    deleteAccount: build.mutation<void, { password?: string } | void>({
+      query: body => ({
+        url: '/api/users/me',
+        method: 'DELETE',
+        ...(body ? { body } : {}),
+      }),
+    }),
   }),
 });
 
@@ -83,4 +107,6 @@ export const {
   useChangePasswordMutation,
   useGetMySettingsQuery,
   useUpdateMySettingsMutation,
+  useSubmitFeedbackMutation,
+  useDeleteAccountMutation,
 } = profileApi;

@@ -46,7 +46,6 @@ export function GoogleButton({ onPress, loading = false, disabled = false, compa
       accessibilityRole="button"
       accessibilityLabel="Tiếp tục với Google"
       accessibilityState={{ disabled: inactive, busy: loading }}
-      android_ripple={{ color: palette.surfaceSunken }}
       style={({ pressed }) => [
         styles.base,
         compact && styles.baseCompact,
@@ -54,6 +53,7 @@ export function GoogleButton({ onPress, loading = false, disabled = false, compa
           borderColor: palette.borderStrong,
           backgroundColor: pressed ? palette.surfaceSunken : palette.surface,
         },
+        pressed && !inactive && styles.pressed,
         inactive && styles.inactive,
       ]}
     >
@@ -90,11 +90,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'stretch',
+    overflow: 'hidden',
   },
   baseCompact: {
     minHeight: 42,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  pressed: { transform: [{ scale: 0.985 }] },
   inactive: { opacity: 0.6 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   line: { flex: 1, height: StyleSheet.hairlineWidth },

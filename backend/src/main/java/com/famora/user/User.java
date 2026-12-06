@@ -103,6 +103,17 @@ public class User {
         this.passwordHash = passwordHash;
     }
 
+    /** Anonymises personal identifiers while keeping the row so shared family history foreign keys stay valid. */
+    public void markDeleted() {
+        this.status = UserStatus.DELETED;
+        this.email = "deleted-" + this.id + "@deleted.famora.invalid";
+        this.phone = null;
+        this.passwordHash = null;
+        this.fullName = "Tài khoản đã xoá";
+        this.dateOfBirth = null;
+        this.avatarUrl = null;
+    }
+
     public Long getId() {
         return id;
     }

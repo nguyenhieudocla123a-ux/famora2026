@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,15 +26,18 @@ public class UserService {
     private final FamilyAccessService access;
     private final ApplicationEventPublisher publisher;
     private final UserPhotoService photos;
+    private final JdbcTemplate jdbc;
 
     public UserService(UserRepository users, PasswordEncoder passwords, RefreshTokenService refreshTokens,
-            FamilyAccessService access, ApplicationEventPublisher publisher, UserPhotoService photos) {
+            FamilyAccessService access, ApplicationEventPublisher publisher, UserPhotoService photos,
+            JdbcTemplate jdbc) {
         this.photos = photos;
         this.users = users;
         this.passwords = passwords;
         this.refreshTokens = refreshTokens;
         this.access = access;
         this.publisher = publisher;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -85,6 +89,72 @@ public class UserService {
         }
         user.changePasswordHash(passwords.encode(req.newPassword()));
         refreshTokens.revokeAll(userId);
+    }
+
+    /**
+     * Permanently deletes/anonymises the caller's account. Owners of shared families with other active members
+     * must transfer ownership (or dissolve the family) first so the family is never left without an owner.
+     */
+    @Transactional
+    public void deleteAccount(long userId, String password) {
+        User user = activeUser(userId);
+        if (user.hasPassword()) {
+            if (password == null || password.isBlank() || !passwords.matches(password, user.getPasswordHash())) {
+                throw new BusinessException(ErrorCode.WRONG_PASSWORD);
+            }
+        }
+
+        Integer blockingFamilies = jdbc.queryForObject("""
+                SELECT COUNT(*)
+                FROM family_members mine
+                JOIN families f ON f.id = mine.family_id
+                WHERE mine.user_id = ?
+                  AND mine.status = 'ACTIVE'
+                  AND mine.role = 'OWNER'
+                  AND f.personal = false
+                  AND f.deleted_at IS NULL
+                  AND EXISTS (
+                      SELECT 1 FROM family_members other
+                      WHERE other.family_id = mine.family_id
+                        AND other.status = 'ACTIVE'
+                        AND other.user_id <> ?
+                  )""", Integer.class, userId, userId);
+        if (blockingFamilies != null && blockingFamilies > 0) {
+            throw new BusinessException(ErrorCode.OWNER_MUST_TRANSFER);
+        }
+
+        Set<Long> affectedUsers = new LinkedHashSet<>();
+        for (Long familyId : access.activeFamilyIds(userId)) {
+            affectedUsers.addAll(access.activeUserIds(familyId));
+        }
+        affectedUsers.remove(userId);
+
+        jdbc.update("""
+                UPDATE family_persons SET member_id = NULL
+                WHERE member_id IN (SELECT id FROM family_members WHERE user_id = ?)""", userId);
+        jdbc.update("""
+                UPDATE families SET deleted_at = now()
+                WHERE deleted_at IS NULL
+                  AND id IN (
+                      SELECT family_id FROM family_members
+                      WHERE user_id = ? AND status = 'ACTIVE' AND role = 'OWNER'
+                  )""", userId);
+        jdbc.update("UPDATE family_members SET status = 'REMOVED', left_at = now() WHERE status = 'ACTIVE' AND user_id = ?",
+                userId);
+        jdbc.update("UPDATE reminder_schedules SET status = 'CANCELLED' WHERE status = 'PENDING' AND user_id = ?",
+                userId);
+        jdbc.update("DELETE FROM user_identities WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM user_photos WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM password_reset_otps WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM notifications WHERE user_id = ?", userId);
+
+        refreshTokens.revokeAll(userId);
+        user.markDeleted();
+        users.saveAndFlush(user);
+
+        if (!affectedUsers.isEmpty()) {
+            publisher.publishEvent(new RealtimeSyncRequested(affectedUsers, List.of("Families", "Family", "Members")));
+        }
     }
 
     /** A token for a deleted or locked account is treated as no longer valid. */

@@ -23,6 +23,9 @@ import { KinshipScreen } from '../../features/assistant/screens/KinshipScreen';
 import { SettingsScreen } from '../../features/profile/screens/SettingsScreen';
 import { EditProfileScreen } from '../../features/profile/screens/EditProfileScreen';
 import { ChangePasswordScreen } from '../../features/profile/screens/ChangePasswordScreen';
+import { LegalDocumentScreen } from '../../features/profile/screens/LegalDocumentScreen';
+import { FeedbackScreen } from '../../features/profile/screens/FeedbackScreen';
+import { DeleteAccountScreen } from '../../features/profile/screens/DeleteAccountScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -84,7 +87,18 @@ export function RootNavigator() {
           <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t('navSettings') }} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: t('navEditProfile') }} />
           <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: t('navChangePassword') }} />
+          <Stack.Screen name="Feedback" component={FeedbackScreen} options={{ title: t('navFeedback') }} />
+          <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: t('navDeleteAccount') }} />
         </>
+      )}
+      {!booting && (
+        <Stack.Screen
+          name="LegalDocument"
+          component={LegalDocumentScreen}
+          options={({ route }) => ({
+            title: route.params.doc === 'privacy' ? t('navPrivacyPolicy') : t('navTerms'),
+          })}
+        />
       )}
     </Stack.Navigator>
   );

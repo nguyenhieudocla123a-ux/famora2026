@@ -52,12 +52,12 @@ export function Button({
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
-      android_ripple={{ color: p.pressed }}
       style={({ pressed }) => [
         styles.base,
         { backgroundColor: pressed ? p.pressed : p.bg },
         p.border && { borderColor: p.border, borderWidth: 1 },
         fullWidth && styles.fullWidth,
+        pressed && !inactive && styles.pressed,
         inactive && styles.inactive,
         style,
       ]}
@@ -97,5 +97,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs + 2, flexShrink: 1 },
   label: { flexShrink: 1, textAlign: 'center' },
   fullWidth: { alignSelf: 'stretch' },
+  pressed: { transform: [{ scale: 0.985 }] },
   inactive: { opacity: 0.55 },
 });

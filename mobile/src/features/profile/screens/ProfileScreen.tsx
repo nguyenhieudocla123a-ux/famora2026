@@ -1,9 +1,22 @@
 import React, { useState } from 'react';
 import { Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, Images, KeyRound, LogOut, Pencil, Settings, X } from 'lucide-react-native';
+import {
+  Camera,
+  FileText,
+  Images,
+  KeyRound,
+  LogOut,
+  MessageSquareHeart,
+  Pencil,
+  Settings,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react-native';
 import { launchCamera, launchImageLibrary, type ImagePickerResponse } from 'react-native-image-picker';
 import { AppText, Avatar, Button, Card, Divider, ListRow } from '../../../shared/ui';
+import { APP_VERSION } from '../../../shared/config/appInfo';
 import { useKeyboardHeight } from '../../../shared/ui/useKeyboardHeight';
 import { iconSize, radius, spacing, usePreferences } from '../../../shared/theme';
 import { avatarArt, type AvatarArt } from '../../../shared/ui/soft/art';
@@ -157,13 +170,45 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
 
         <Card style={styles.menu}>
           <ListRow
+            title={t('profileFeedback')}
+            subtitle={t('profileFeedbackSub')}
+            leading={<MessageSquareHeart size={iconSize.md} color={palette.primary} />}
+            onPress={() => navigation.navigate('Feedback')}
+          />
+          <Divider />
+          <ListRow
+            title={t('profilePrivacy')}
+            leading={<ShieldCheck size={iconSize.md} color={palette.primary} />}
+            onPress={() => navigation.navigate('LegalDocument', { doc: 'privacy' })}
+          />
+          <Divider />
+          <ListRow
+            title={t('profileTerms')}
+            leading={<FileText size={iconSize.md} color={palette.primary} />}
+            onPress={() => navigation.navigate('LegalDocument', { doc: 'terms' })}
+          />
+        </Card>
+
+        <Card style={styles.menu}>
+          <ListRow
             title={t('profileSignOut')}
             danger
             showChevron={false}
             leading={<LogOut size={iconSize.md} color={palette.danger} />}
             onPress={confirmSignOut}
           />
+          <Divider />
+          <ListRow
+            title={t('profileDeleteAccount')}
+            danger
+            leading={<Trash2 size={iconSize.md} color={palette.danger} />}
+            onPress={() => navigation.navigate('DeleteAccount')}
+          />
         </Card>
+
+        <AppText variant="caption" color={palette.textSecondary} align="center">
+          {t('profileVersionLabel')} {APP_VERSION}
+        </AppText>
       </ScrollView>
 
       <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
