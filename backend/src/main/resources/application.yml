@@ -62,6 +62,9 @@ famora:
 
 server:
   port: ${PORT:8080}
+  tomcat:
+    max-http-form-post-size: 2MB
+    max-swallow-size: 2MB
   error:
     include-stacktrace: never
 

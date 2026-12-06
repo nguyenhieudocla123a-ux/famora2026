@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -22,6 +23,7 @@ import com.famora.calendar.event.EventDtos.EventRequest;
 import com.famora.calendar.event.EventDtos.EventResponse;
 import com.famora.calendar.event.EventDtos.OccurrenceResponse;
 import com.famora.calendar.event.EventEnums.EventType;
+import com.famora.common.idempotency.IdempotencyService;
 import com.famora.common.security.CurrentUser;
 
 import jakarta.validation.Valid;
@@ -31,16 +33,21 @@ import jakarta.validation.Valid;
 public class EventController {
 
     private final EventService events;
+    private final IdempotencyService idempotency;
 
-    public EventController(EventService events) {
+    public EventController(EventService events, IdempotencyService idempotency) {
         this.events = events;
+        this.idempotency = idempotency;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public EventResponse create(@AuthenticationPrincipal Jwt jwt, @PathVariable long familyId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody EventRequest req) {
-        return events.create(familyId, CurrentUser.id(jwt), req);
+        long userId = CurrentUser.id(jwt);
+        return idempotency.execute("event-create:" + familyId, userId, idempotencyKey, EventResponse.class,
+                () -> events.create(familyId, userId, req));
     }
 
     /** GET /api/families/1/events?from=2026-11-01&amp;to=2026-11-30[&amp;type=BIRTHDAY]: occurrences, not rules. */

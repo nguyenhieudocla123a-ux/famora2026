@@ -12,7 +12,10 @@ RUN mvn -B -q package -DskipTests
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 
+RUN addgroup -S famora && adduser -S famora -G famora
 COPY --from=build /workspace/target/famora-backend-*.jar app.jar
+RUN chown famora:famora /app/app.jar
+USER famora:famora
 
 EXPOSE 8080
 ENV JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -Xms128m -Xmx320m -XX:MaxMetaspaceSize=128m"

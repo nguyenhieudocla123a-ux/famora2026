@@ -16,10 +16,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.famora.common.idempotency.IdempotencyService;
 import com.famora.common.photo.PhotoBytes;
 import com.famora.common.security.CurrentUser;
 import com.famora.family.dto.FamilyRequests;
@@ -41,28 +43,34 @@ public class FamilyController {
     private final InvitationService invitations;
     private final FamilySampleSeeder sampleSeeder;
     private final FamilyPhotoService photos;
+    private final IdempotencyService idempotency;
 
     public FamilyController(FamilyService families, MemberService members, InvitationService invitations,
-            FamilySampleSeeder sampleSeeder, FamilyPhotoService photos) {
+            FamilySampleSeeder sampleSeeder, FamilyPhotoService photos, IdempotencyService idempotency) {
         this.families = families;
         this.photos = photos;
         this.members = members;
         this.invitations = invitations;
         this.sampleSeeder = sampleSeeder;
+        this.idempotency = idempotency;
     }
 
     // ---- families
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public FamilySummary create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody FamilyRequests.CreateFamily req) {
+    public FamilySummary create(@AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody FamilyRequests.CreateFamily req) {
         long userId = CurrentUser.id(jwt);
-        FamilySummary created = families.create(userId, req);
-        if (Boolean.TRUE.equals(req.seedSample())) {
-            sampleSeeder.seedFamily(created.id(), userId);
-            return families.get(created.id(), userId);
-        }
-        return created;
+        return idempotency.execute("family-create", userId, idempotencyKey, FamilySummary.class, () -> {
+            FamilySummary created = families.create(userId, req);
+            if (Boolean.TRUE.equals(req.seedSample())) {
+                sampleSeeder.seedFamily(created.id(), userId);
+                return families.get(created.id(), userId);
+            }
+            return created;
+        });
     }
 
     @GetMapping

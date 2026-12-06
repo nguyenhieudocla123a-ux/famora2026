@@ -6,9 +6,9 @@ services:
     container_name: famora-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: famora
-      POSTGRES_USER: famora
-      POSTGRES_PASSWORD: KSkzidTk4iYToimIrIZUL4qX
+      POSTGRES_DB: ${POSTGRES_DB:-famora}
+      POSTGRES_USER: ${POSTGRES_USER:-famora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-doi_mat_khau_nay}
       TZ: UTC
     ports:
       # host port 5434: 5432 is taken by a PostgreSQL 18 Windows service, 5433 by another project
