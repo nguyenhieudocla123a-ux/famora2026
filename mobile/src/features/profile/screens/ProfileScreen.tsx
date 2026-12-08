@@ -113,7 +113,7 @@ export function ProfileScreen() {
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: palette.background }]} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <AppText variant="display" color={palette.primary} accessibilityRole="header">
+        <AppText variant="display" color={palette.text} accessibilityRole="header">
           {t('profileTitle')}
         </AppText>
 

@@ -148,7 +148,7 @@ export function FamilyDetailScreen({ route, navigation }: RootScreenProps<'Famil
           ) : (
             <FamilyAvatar name={family.name} avatarUrl={family.avatarUrl} size={64} />
           )}
-          <AppText variant="display" color={palette.primary} style={styles.flex} accessibilityRole="header">
+          <AppText variant="display" color={palette.text} style={styles.flex} accessibilityRole="header">
             {family.name}
           </AppText>
           <RoleBadge role={role} />

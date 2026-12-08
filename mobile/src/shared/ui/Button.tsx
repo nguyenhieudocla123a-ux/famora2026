@@ -35,10 +35,10 @@ export function Button({
     variant === 'primary'
       ? { bg: palette.primary, pressed: palette.primaryPressed, fg: palette.textOnPrimary }
       : variant === 'secondary'
-        ? { bg: palette.surface, pressed: palette.surfaceSunken, fg: palette.primary, border: palette.borderStrong }
+        ? { bg: palette.surface, pressed: palette.surfaceSunken, fg: palette.text, border: palette.borderStrong }
         : variant === 'danger'
           ? { bg: palette.surface, pressed: palette.dangerSoft, fg: palette.danger, border: palette.danger }
-          : { bg: 'transparent', pressed: palette.surfaceSunken, fg: palette.primary };
+          : { bg: 'transparent', pressed: palette.surfaceSunken, fg: palette.text };
   const inactive = disabled || loading;
   const handlePress = () => {
     playSound('tap', 0.8);

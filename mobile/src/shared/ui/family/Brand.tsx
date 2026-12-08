@@ -8,13 +8,14 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
 import { fonts, usePreferences } from '../../theme';
 import { AppText } from '../AppText';
 
-const LOGO_DARK = require('../../../assets/brand/famora-logo-dark.jpg');
+const LOGO_LANTERN = require('../../../assets/brand/famora-logo-lantern.png');
+const LANTERN_GLOW = require('../../../assets/brand/lantern-glow.png');
+const LOGO_ASPECT = 546 / 495;
 
-/** Generated Dark Lacquer & Gold Leaf Famora emblem. */
+/** Traditional Vietnamese curved-roof & golden family lantern emblem. */
 export function BrandEmblem({
   height = 56,
   glow = false,
@@ -24,56 +25,76 @@ export function BrandEmblem({
   glow?: boolean;
   style?: ViewStyle;
 }) {
-  const { palette, themeMode } = usePreferences();
-  const r = Math.round(height * 0.28);
-  const borderColor = glow && themeMode === 'dark' ? palette.goldBright : palette.borderStrong;
+  const { themeMode } = usePreferences();
+  const width = Math.round(height * LOGO_ASPECT);
+  const glowSize = Math.round(Math.max(width, height) * 1.9);
+
   return (
-    <View
-      style={[
-        styles.emblemWrap,
-        { width: height, height, borderRadius: r, borderColor },
-        glow && themeMode === 'dark' && styles.emblemGlowShadow,
-        style,
-      ]}
-      accessibilityLabel="Biểu tượng Famora"
-    >
-      <Image source={LOGO_DARK} style={{ width: height, height }} resizeMode="cover" />
+    <View style={[styles.emblemWrap, { width, height }, style]} accessibilityLabel="Biểu tượng Famora">
+      {glow && (
+        <Image
+          source={LANTERN_GLOW}
+          style={[
+            styles.glowImg,
+            {
+              width: glowSize,
+              height: glowSize,
+              left: (width - glowSize) / 2,
+              top: (height - glowSize) / 2 + Math.round(height * 0.04),
+              opacity: themeMode === 'dark' ? 0.92 : 0.45,
+            },
+          ]}
+          resizeMode="contain"
+        />
+      )}
+      <Image source={LOGO_LANTERN} style={{ width, height }} resizeMode="contain" />
     </View>
   );
 }
 
-/** Full Famora brand lockup with warm breathing golden aura & glowing wordmark. */
+const LOGO_FIREFLIES = [
+  { dx: -0.58, dy: 0.16, size: 2.4, color: '#FFD166', phase: 0 },
+  { dx: 0.56, dy: 0.24, size: 2.0, color: '#FFF3C4', phase: 0.4 },
+  { dx: -0.48, dy: 0.78, size: 1.8, color: '#F5B951', phase: 0.75 },
+  { dx: 0.52, dy: 0.74, size: 2.2, color: '#FFD166', phase: 0.2 },
+] as const;
+
+/** Full Famora brand lockup with warm luminous lantern glow & crisp wordmark. */
 export function BrandLogo({ width = 210, style }: { width?: number; style?: ViewStyle }) {
   const { palette, effectsEnabled, themeMode } = usePreferences();
   const reduced = useReducedMotion();
-  const emblemSize = Math.round(width * 0.44);
-  const auraSize = Math.round(emblemSize * 1.85);
-  const orbitRadius = Math.round(emblemSize * 0.66);
+  const emblemSize = Math.round(width * 0.56);
+  const emblemW = Math.round(emblemSize * LOGO_ASPECT);
+  const glowSize = Math.round(Math.max(emblemW, emblemSize) * 1.95);
+  const isDark = themeMode === 'dark';
 
   const breathe = useSharedValue(0);
-  const spin = useSharedValue(0);
-
   const animate = effectsEnabled && !reduced;
-  const isDark = themeMode === 'dark';
 
   useEffect(() => {
     if (!animate) {
       return;
     }
     breathe.value = withRepeat(
-      withTiming(1, { duration: 3200, easing: Easing.inOut(Easing.sin) }),
+      withTiming(1, { duration: 3000, easing: Easing.inOut(Easing.sin) }),
       -1,
       true,
     );
-    spin.value = withRepeat(
-      withTiming(1, { duration: 22000, easing: Easing.linear }),
-      -1,
-      false,
-    );
-  }, [animate, breathe, spin]);
+  }, [animate, breathe]);
 
-  const orbitStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${spin.value * 360}deg` }],
+  const glowAnimStyle = useAnimatedStyle(() => ({
+    opacity: (isDark ? 0.78 : 0.4) + breathe.value * (isDark ? 0.22 : 0.12),
+    transform: [{ scale: 0.95 + breathe.value * 0.08 }],
+  }));
+
+  const sparkEvenStyle = useAnimatedStyle(() => ({
+    opacity: 0.3 + breathe.value * 0.65,
+    transform: [{ translateY: -breathe.value * 4 }],
+  }));
+
+  const sparkOddStyle = useAnimatedStyle(() => ({
+    opacity: 0.95 - breathe.value * 0.65,
+    transform: [{ translateY: -(1 - breathe.value) * 4 }],
   }));
 
   const lineGlowStyle = useAnimatedStyle(() => ({
@@ -83,40 +104,44 @@ export function BrandLogo({ width = 210, style }: { width?: number; style?: View
 
   return (
     <View style={[styles.logoWrap, { width }, style]} accessibilityLabel="Famora">
-      <View style={[styles.emblemStage, { width: emblemSize, height: emblemSize }]}>
-        {isDark && effectsEnabled && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.auraLayer,
-              {
-                width: auraSize,
-                height: auraSize,
-                left: (emblemSize - auraSize) / 2,
-                top: (emblemSize - auraSize) / 2,
-              },
-              orbitStyle,
-            ]}
-          >
-            <Svg width={auraSize} height={auraSize} viewBox={`0 0 ${auraSize} ${auraSize}`}>
-              <Circle
-                cx={auraSize / 2}
-                cy={auraSize / 2}
-                r={orbitRadius}
-                stroke={palette.goldBright}
-                strokeWidth={0.8}
-                strokeOpacity={0.28}
-                strokeDasharray="3 7"
-                fill="none"
-              />
-              <Circle cx={auraSize / 2} cy={auraSize / 2 - orbitRadius} r={2.2} fill="#FFE6B3" />
-              <Circle cx={auraSize / 2 + orbitRadius} cy={auraSize / 2} r={1.6} fill={palette.goldBright} opacity={0.8} />
-              <Circle cx={auraSize / 2 - orbitRadius} cy={auraSize / 2} r={1.4} fill={palette.coral} opacity={0.75} />
-            </Svg>
-          </Animated.View>
-        )}
+      <View style={[styles.emblemStage, { width: emblemW, height: emblemSize }]}>
+        <Animated.Image
+          source={LANTERN_GLOW}
+          pointerEvents="none"
+          resizeMode="contain"
+          style={[
+            styles.glowImg,
+            {
+              width: glowSize,
+              height: glowSize,
+              left: (emblemW - glowSize) / 2,
+              top: (emblemSize - glowSize) / 2 + Math.round(emblemSize * 0.04),
+            },
+            glowAnimStyle,
+          ]}
+        />
 
-        <BrandEmblem height={emblemSize} glow />
+        {animate &&
+          LOGO_FIREFLIES.map((f, idx) => (
+            <Animated.View
+              key={`lf-${idx}`}
+              pointerEvents="none"
+              style={[
+                styles.sparkDot,
+                {
+                  left: Math.round(emblemW / 2 + f.dx * emblemW),
+                  top: Math.round(f.dy * emblemSize),
+                  width: f.size,
+                  height: f.size,
+                  borderRadius: f.size / 2,
+                  backgroundColor: f.color,
+                },
+                idx % 2 === 0 ? sparkEvenStyle : sparkOddStyle,
+              ]}
+            />
+          ))}
+
+        <BrandEmblem height={emblemSize} />
       </View>
 
       <AppText
@@ -125,7 +150,6 @@ export function BrandLogo({ width = 210, style }: { width?: number; style?: View
         style={[
           styles.wordmark,
           { fontSize: Math.round(width * 0.16), lineHeight: Math.round(width * 0.2) },
-          isDark && styles.wordmarkGlow,
         ]}
       >
         Famora
@@ -134,8 +158,7 @@ export function BrandLogo({ width = 210, style }: { width?: number; style?: View
       <Animated.View
         style={[
           styles.smileLine,
-          { backgroundColor: isDark ? palette.goldBright : palette.gold },
-          isDark && styles.smileGlow,
+          { backgroundColor: palette.gold || '#F5B951' },
           lineGlowStyle,
         ]}
       />
@@ -145,10 +168,10 @@ export function BrandLogo({ width = 210, style }: { width?: number; style?: View
 
 const styles = StyleSheet.create({
   emblemStage: { alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
-  auraLayer: { position: 'absolute' },
-  emblemWrap: { overflow: 'hidden', borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  emblemWrap: { overflow: 'visible', alignItems: 'center', justifyContent: 'center' },
+  glowImg: { position: 'absolute' },
+  sparkDot: { position: 'absolute' },
   emblemGlowShadow: {
-    shadowColor: '#F3C979',
     shadowOpacity: 0.55,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 0 },
@@ -157,13 +180,11 @@ const styles = StyleSheet.create({
   logoWrap: { alignItems: 'center', gap: 10 },
   wordmark: { fontFamily: fonts.display, letterSpacing: 1.2 },
   wordmarkGlow: {
-    textShadowColor: 'rgba(235, 193, 118, 0.58)',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 14,
   },
   smileLine: { width: 44, height: 3.5, borderRadius: 2 },
   smileGlow: {
-    shadowColor: '#F3C979',
     shadowOpacity: 0.7,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 0 },

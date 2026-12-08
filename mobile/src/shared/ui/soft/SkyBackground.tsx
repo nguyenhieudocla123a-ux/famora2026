@@ -210,23 +210,23 @@ function StarryNightEffect({ width, height, reduced, amber }: EffectProps & { re
 }
 
 /* ============================================================================
- * 2. SƠN MÀI ĐÊM (son_mai) — Rising Warm Gold Dust & Fireflies
+ * 2. ÁNH TÍM ĐÊM (son_mai) — Đom Đóm Ấm (Warm Lantern Fireflies)
  * ========================================================================== */
 
-const GOLD_DUST_PALETTE = ['#FFE5B4', '#DFBA78', '#E0A458', '#F7D288'] as const;
+const FIREFLY_PALETTE = ['#FFD166', '#F5B951', '#FFF3C4', '#D4A3FF', '#FCD377'] as const;
 
-function RisingGoldEmber({ index, color, height }: { index: number; color: string; height: number }) {
+function WarmFirefly({ index, color, height }: { index: number; color: string; height: number }) {
   const progress = useSharedValue(0);
   const seed = useMemo(() => {
-    const leftPct = 6 + ((index * 37 + 13) % 88);
-    const core = 2 + ((index * 5) % 4) * 0.55; // 2.0 .. 3.65px
-    const halo = core * 3.4;
-    const sway = 8 + ((index * 7) % 14);
-    const dur = 6800 + ((index * 977) % 4200);
-    const delay = (index * 520) % 5200;
-    const riseSpan = height * (0.48 + (index % 3) * 0.14);
-    const startY = Math.round(height * (0.62 + ((index * 19) % 28) / 100));
-    return { leftPct, core, halo, sway, dur, delay, riseSpan, startY };
+    const leftPct = 5 + ((index * 37 + 13) % 90);
+    const size = 1.6 + ((index * 3) % 3) * 0.45;
+    const sway = 6 + ((index * 7) % 12);
+    const dur = 6800 + ((index * 977) % 4400);
+    const delay = (index * 480) % 5200;
+    const riseSpan = height * (0.38 + (index % 3) * 0.14);
+    const startY = Math.round(height * (0.48 + ((index * 19) % 44) / 100));
+    const peakOpacity = 0.65 + (index % 3) * 0.12;
+    return { leftPct, size, sway, dur, delay, riseSpan, startY, peakOpacity };
   }, [index, height]);
 
   useEffect(() => {
@@ -238,10 +238,11 @@ function RisingGoldEmber({ index, color, height }: { index: number; color: strin
 
   const anim = useAnimatedStyle(() => {
     const p = progress.value;
-    const fade = p < 0.15 ? p / 0.15 : p > 0.72 ? (1 - p) / 0.28 : 1;
-    const flicker = 0.72 + 0.28 * Math.sin(p * Math.PI * 5);
+    const fade = p < 0.16 ? p / 0.16 : p > 0.72 ? (1 - p) / 0.28 : 1;
+    // Organic firefly glow pulse (double-blink curve)
+    const blink = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(p * Math.PI * 6), 1.6);
     return {
-      opacity: fade * flicker * 0.78,
+      opacity: fade * blink * seed.peakOpacity,
       transform: [
         { translateY: -p * seed.riseSpan },
         { translateX: Math.sin(p * Math.PI * 2.2) * seed.sway },
@@ -252,34 +253,33 @@ function RisingGoldEmber({ index, color, height }: { index: number; color: strin
   return (
     <Animated.View
       style={[
-        styles.starCenter,
-        { left: `${seed.leftPct}%`, top: seed.startY, width: seed.halo, height: seed.halo },
+        styles.abs,
+        {
+          left: `${seed.leftPct}%`,
+          top: seed.startY,
+          width: seed.size,
+          height: seed.size,
+          borderRadius: seed.size / 2,
+          backgroundColor: color,
+        },
         anim,
       ]}
-    >
-      <View
-        style={{
-          position: 'absolute',
-          width: seed.halo,
-          height: seed.halo,
-          borderRadius: seed.halo / 2,
-          backgroundColor: color,
-          opacity: 0.2,
-        }}
-      />
-      <View style={{ width: seed.core, height: seed.core, borderRadius: seed.core / 2, backgroundColor: color }} />
-    </Animated.View>
+    />
   );
 }
 
-function LacquerGoldEffect({ height }: { height: number }) {
+function WarmFirefliesEffect({ height, reduced }: { height: number; reduced: boolean }) {
+  if (reduced) {
+    return null;
+  }
+
   return (
     <>
-      {Array.from({ length: 18 }, (_, i) => (
-        <RisingGoldEmber
-          key={`ember-${i}`}
+      {Array.from({ length: 20 }, (_, i) => (
+        <WarmFirefly
+          key={`firefly-${i}`}
           index={i}
-          color={GOLD_DUST_PALETTE[i % GOLD_DUST_PALETTE.length]}
+          color={FIREFLY_PALETTE[i % FIREFLY_PALETTE.length]}
           height={height}
         />
       ))}
@@ -429,7 +429,7 @@ export function SkyBackground({ height = 520 }: { height?: number }) {
       {appTheme === 'dem_huyen' && (
         <StarryNightEffect width={width} height={height} reduced={reduced} amber={palette.goldBright} />
       )}
-      {appTheme === 'son_mai' && !reduced && <LacquerGoldEffect height={height} />}
+      {appTheme === 'son_mai' && <WarmFirefliesEffect height={height} reduced={reduced} />}
       {appTheme === 'ngoc_bich' && !reduced && <JadeBambooEffect height={height} />}
       {appTheme === 'giay_do' && !reduced && (
         <PaperBlossomEffect height={height} gold={palette.goldBright} coral={palette.coral} />

@@ -4,60 +4,60 @@
  * Text pairs are checked by __tests__/contrast.test.ts.
  */
 export const darkColors = {
-  background: '#120809', // deep calm burgundy lacquer (darker, so cards stand off it)
-  surface: '#2B171C', // warm dark glass surface, a clear step above the background
-  surfaceSunken: '#1C0E11', // recessed wells, darker than surface
-  border: '#563A3F', // hairlines visible on surface (~1.7:1)
+  background: '#131420', // deep obsidian-indigo
+  surface: '#1D1E2E', // elevated midnight slate card
+  surfaceSunken: '#161724', // recessed wells
+  border: '#2E3047', // crisp indigo hairline
   /** Input and control outlines: at least 3:1 against surface, so a field is visible before you tap it. */
-  borderStrong: '#86686A',
+  borderStrong: '#6D7094',
 
-  text: '#F7EFE6', // warm ivory
-  textSecondary: '#CDBBB1',
+  text: '#F5F6FC', // crisp ivory-white
+  textSecondary: '#B2B5D0',
   /** Placeholder: clearly lighter than background yet softer than typed text. */
-  placeholder: '#A28C81',
-  textOnPrimary: '#120809',
-  textInverse: '#120809',
+  placeholder: '#878AA8',
+  textOnPrimary: '#0F101A',
+  textInverse: '#0F101A',
 
-  primary: '#D4A85E', // soft champagne-bronze gold
-  primaryDeep: '#DFBA78',
-  primaryPressed: '#A8803F',
-  primarySoft: '#4A3519', // gold wash that reads against surface and sunken wells
-  sky: '#2D171C',
-  roof: '#D97268',
+  primary: '#C07DFF', // luminous orchid-violet
+  primaryDeep: '#D4A3FF',
+  primaryPressed: '#9E57EB',
+  primarySoft: '#2A2142',
+  sky: '#1F2033',
+  roof: '#F472B6',
 
-  accent: '#E0A458', // warm amber lantern (badges carry dark text)
-  accentPressed: '#C98C40',
-  accentSoft: '#342214',
-  accentText: '#D4A85C',
+  accent: '#44D4F7', // electric sky-cyan
+  accentPressed: '#25B9DE',
+  accentSoft: '#152D3B',
+  accentText: '#5EE0FF',
 
-  gold: '#D4A85E',
-  goldBright: '#DFBA78',
-  goldSoft: '#4A3519',
-  goldText: '#DEC084',
+  gold: '#F5B951',
+  goldBright: '#FFD166',
+  goldSoft: '#2D2418',
+  goldText: '#FCD377',
 
-  coral: '#E58A80',
-  leaf: '#6BC482',
+  coral: '#F472B6',
+  leaf: '#4ADE80',
 
-  highlight: '#E58A80',
-  highlightSoft: '#4A3519',
-  highlightText: '#DEC084',
+  highlight: '#44D4F7',
+  highlightSoft: '#152D3B',
+  highlightText: '#6CE3FF',
 
-  ink: '#FAF2E8',
-  inkRed: '#F08A80',
+  ink: '#F5F6FC',
+  inkRed: '#FB7185',
 
-  success: '#6FD188',
-  successSoft: '#1B3624',
-  danger: '#F08A80',
-  dangerSoft: '#471D20',
-  dangerText: '#F7A69E',
+  success: '#4ADE80',
+  successSoft: '#142D24',
+  danger: '#FB7185',
+  dangerSoft: '#381B27',
+  dangerText: '#FDA4AF',
 
-  sunday: '#F08A80',
-  /** Warm burgundy-amber ambient gradient behind main screens. */
-  skyTop: '#38171D',
-  skyBottom: '#1A0D10',
-  cloud: '#F29F3D',
-  scrim: 'rgba(12, 5, 7, 0.72)',
-  shadow: '#090305',
+  sunday: '#FB7185',
+  /** Soft violet-indigo ambient gradient behind main screens. */
+  skyTop: '#231F3D',
+  skyBottom: '#131420',
+  cloud: '#C07DFF',
+  scrim: 'rgba(10, 11, 20, 0.76)',
+  shadow: '#07080F',
 } as const;
 
 export const lightColors = {
@@ -238,7 +238,7 @@ export interface AppThemeOption {
 }
 
 export const APP_THEMES: AppThemeOption[] = [
-  { id: 'son_mai', name: 'Sơn Mài Đêm', subtitle: 'Tối · Đỏ trầm & nhũ vàng', mode: 'dark', colors: darkColors },
+  { id: 'son_mai', name: 'Ánh Tím Đêm', subtitle: 'Tối · Tím neon & lam ngọc', mode: 'dark', colors: darkColors },
   { id: 'dem_huyen', name: 'Đêm Xanh', subtitle: 'Tối · Xanh than & hổ phách', mode: 'dark', colors: slateAmberColors },
   { id: 'ngoc_bich', name: 'Thanh Ngọc', subtitle: 'Sáng · Men ngọc & trắng sứ', mode: 'light', colors: emeraldJadeColors },
   { id: 'giay_do', name: 'Giấy Dó', subtitle: 'Sáng · Giấy dó & son đỏ', mode: 'light', colors: lightColors },

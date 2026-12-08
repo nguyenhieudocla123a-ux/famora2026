@@ -77,7 +77,7 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
       <SkyBackground height={360} />
       <IconButton icon={ChevronLeft} label="Quay lại đăng nhập" onPress={() => navigation.goBack()} />
       <Appear style={styles.header}>
-        <AppText variant="display" color={palette.primaryDeep} accessibilityRole="header">
+        <AppText variant="display" color={palette.text} accessibilityRole="header">
           Tạo tài khoản
         </AppText>
         <AppText variant="body" color={palette.textSecondary}>

@@ -123,14 +123,16 @@ export function CurvedTabBar({ items, activeIndex, bottomInset, onSelect }: Curv
       : appTheme === 'ngoc_bich'
         ? '#172A24'
         : themeMode === 'dark'
-          ? '#2B161B'
+          ? '#1E1F2E'
           : '#FFFFFF';
 
-  // Luminous 3D orb gradient colors
+  // Luminous 3D orb gradient colors (Violet-to-Cyan glow on dark obsidian, crisp primary on light)
   const orbTopLeft =
-    themeMode === 'dark' ? palette.goldBright : palette.primary;
+    appTheme === 'son_mai' ? palette.primary : themeMode === 'dark' ? palette.goldBright : palette.primary;
+  const orbMid =
+    appTheme === 'son_mai' ? '#8E9BFF' : palette.primary;
   const orbBottomRight =
-    themeMode === 'dark' ? palette.primaryPressed : palette.primaryDeep;
+    appTheme === 'son_mai' ? palette.accent : themeMode === 'dark' ? palette.primaryPressed : palette.primaryDeep;
 
   const stripAnimStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: activeX.value - cx }],
@@ -253,7 +255,7 @@ export function CurvedTabBar({ items, activeIndex, bottomInset, onSelect }: Curv
               <Defs>
                 <LinearGradient id="orbGrad" x1="15%" y1="10%" x2="85%" y2="92%">
                   <Stop offset="0%" stopColor={orbTopLeft} />
-                  <Stop offset="52%" stopColor={palette.primary} />
+                  <Stop offset="52%" stopColor={orbMid} />
                   <Stop offset="100%" stopColor={orbBottomRight} />
                 </LinearGradient>
               </Defs>

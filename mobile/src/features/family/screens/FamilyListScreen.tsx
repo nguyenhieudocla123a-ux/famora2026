@@ -59,7 +59,7 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
-        <AppText variant="display" color={palette.primary} accessibilityRole="header">
+        <AppText variant="display" color={palette.text} accessibilityRole="header">
           {t('familyMyFamilies')}
         </AppText>
 
@@ -82,7 +82,7 @@ export function FamilyListScreen({ navigation }: TabScreenProps<'Families'>) {
                   key={f.id}
                   onPress={() => navigation.navigate('FamilyDetail', { familyId: f.id })}
                   accessibilityLabel={`${f.name}, ${f.memberCount} ${t('homeMembersCount')}${active ? `, ${t('familyActiveTag')}` : ''}`}
-                  style={active ? { ...styles.activeCard, borderColor: palette.primary } : undefined}
+                  style={active ? { ...styles.activeCard, borderColor: palette.leaf } : undefined}
                 >
                   <View style={styles.cardTop}>
                     <FamilyAvatar name={f.name} avatarUrl={f.avatarUrl} size={40} />
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 120 },
   contentKeyboardOpen: { paddingBottom: 40 },
   list: { gap: spacing.md },
-  activeCard: { borderWidth: 2 },
+  activeCard: { borderWidth: 1.5 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   cardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm, minHeight: 48 },
   activeTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

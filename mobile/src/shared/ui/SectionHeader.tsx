@@ -17,7 +17,7 @@ export function SectionHeader({ title, icon: Icon, iconColor, actionLabel, onAct
   return (
     <View style={styles.row}>
       <View style={styles.title}>
-        {Icon && <Icon size={iconSize.md} color={iconColor ?? palette.primary} strokeWidth={2} />}
+        {Icon && <Icon size={iconSize.md} color={iconColor ?? palette.gold} strokeWidth={2} />}
         <AppText variant="title" accessibilityRole="header" style={styles.titleText}>
           {title}
         </AppText>

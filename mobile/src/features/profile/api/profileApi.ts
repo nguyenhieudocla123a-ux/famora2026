@@ -59,8 +59,12 @@ export const profileApi = baseApi.injectEndpoints({
       transformResponse: (u: UserDto) => toUser(u),
       providesTags: ['Me'],
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
-        const { data } = await queryFulfilled;
-        dispatch(userUpdated(data));
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(userUpdated(data));
+        } catch {
+          // Query error state is already surfaced via RTK Query / auth interceptor.
+        }
       },
     }),
     /** A photo from the camera or the gallery (base64 of a shrunk JPEG); becomes the avatar for the family. */
@@ -68,9 +72,13 @@ export const profileApi = baseApi.injectEndpoints({
       query: body => ({ url: '/api/users/me/photo', method: 'PUT', body }),
       transformResponse: (u: UserDto) => toUser(u),
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
-        const { data } = await queryFulfilled;
-        dispatch(userUpdated(data));
-        dispatch(baseApi.util.invalidateTags(['Members', 'Families']));
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(userUpdated(data));
+          dispatch(baseApi.util.invalidateTags(['Members', 'Families']));
+        } catch {
+          // Mutation error is handled by caller via unwrap/runAction.
+        }
       },
     }),
     updateProfile: build.mutation<
@@ -80,9 +88,13 @@ export const profileApi = baseApi.injectEndpoints({
       query: body => ({ url: '/api/users/me', method: 'PUT', body }),
       transformResponse: (u: UserDto) => toUser(u),
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
-        const { data } = await queryFulfilled;
-        dispatch(userUpdated(data)); // the greeting, the profile card and member lists use the new name
-        dispatch(baseApi.util.invalidateTags(['Members', 'Families']));
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(userUpdated(data)); // the greeting, the profile card and member lists use the new name
+          dispatch(baseApi.util.invalidateTags(['Members', 'Families']));
+        } catch {
+          // Mutation error is handled by caller via unwrap/runAction.
+        }
       },
     }),
     /** Every session is signed out by the server afterwards, this one too: the caller signs in again. */

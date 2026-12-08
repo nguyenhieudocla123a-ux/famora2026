@@ -173,7 +173,7 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
       <IconButton icon={ChevronLeft} label="Quay lại" onPress={handleBack} />
 
       <Appear style={styles.header}>
-        <AppText variant="display" color={palette.primaryDeep} accessibilityRole="header">
+        <AppText variant="display" color={palette.text} accessibilityRole="header">
           Quên mật khẩu
         </AppText>
         <AppText variant="body" color={palette.textSecondary}>

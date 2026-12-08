@@ -363,7 +363,7 @@ export function AdminDashboardScreen({ fixedTab, onOpenFeedback }: AdminDashboar
               <RefreshCw size={15} color={palette.primary} />
             </Pressable>
           </View>
-          <AppText variant="display" color={palette.primary} accessibilityRole="header">
+          <AppText variant="display" color={palette.text} accessibilityRole="header">
             {tabHeading}
           </AppText>
         </View>
