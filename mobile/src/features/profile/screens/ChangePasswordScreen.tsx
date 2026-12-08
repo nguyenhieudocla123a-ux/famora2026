@@ -3,7 +3,7 @@ import { Alert, StyleSheet, TextInputInstance } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { KeyRound } from 'lucide-react-native';
-import { AppText, Button, Card, Screen, TextField } from '../../../shared/ui';
+import { ActionHud, AppText, Button, Card, Screen, TextField, useActionHud } from '../../../shared/ui';
 import { spacing, usePreferences } from '../../../shared/theme';
 import { isApiError } from '../../../shared/api/apiError';
 import { useAppDispatch } from '../../../app/store';
@@ -33,6 +33,7 @@ export function ChangePasswordScreen({ navigation }: RootScreenProps<'ChangePass
   const [changePassword] = useChangePasswordMutation();
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const { hudState, hudLabel, hudSubLabel, startLoading, showSuccess, showError } = useActionHud();
   const inputs = useRef<(TextInputInstance | null)[]>([]);
   const { control, handleSubmit, formState, setError } = useForm<ChangePasswordForm>({
     resolver: zodResolver(changePasswordSchema),
@@ -42,10 +43,13 @@ export function ChangePasswordScreen({ navigation }: RootScreenProps<'ChangePass
   const onSubmit = handleSubmit(async v => {
     setServerError(null);
     setSaving(true);
+    startLoading('Đang đổi mật khẩu...');
     try {
       await changePassword({ currentPassword: v.currentPassword, newPassword: v.newPassword }).unwrap();
     } catch (e) {
       setSaving(false);
+      const msg = isApiError(e) ? e.message : 'Không đổi được mật khẩu. Vui lòng thử lại.';
+      await showError('Đổi mật khẩu thất bại', 1050, msg);
       if (isApiError(e) && e.code === 'WRONG_PASSWORD') {
         setError('currentPassword', { message: e.message });
         return;
@@ -54,12 +58,13 @@ export function ChangePasswordScreen({ navigation }: RootScreenProps<'ChangePass
         setError('newPassword', { message: e.fieldErrors.newPassword });
         return;
       }
-      setServerError(isApiError(e) ? e.message : 'Không đổi được mật khẩu. Vui lòng thử lại.');
+      setServerError(msg);
       return;
     }
     // the old session was revoked with the old password: open a new one with the new password
     await dispatch(login({ email: user?.email ?? '', password: v.newPassword }));
     setSaving(false);
+    await showSuccess('Đổi mật khẩu thành công!', 800);
     Alert.alert('Đã đổi mật khẩu', 'Các thiết bị khác đã được đăng xuất. Lần sau hãy đăng nhập bằng mật khẩu mới.');
     navigation.goBack();
   });
@@ -97,6 +102,7 @@ export function ChangePasswordScreen({ navigation }: RootScreenProps<'ChangePass
         ))}
         <FormError message={serverError} />
       </Card>
+      <ActionHud state={hudState} label={hudLabel} subLabel={hudSubLabel} />
     </Screen>
   );
 }

@@ -2,6 +2,7 @@ package com.famora.auth.google;
 
 import java.util.Locale;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,11 +65,20 @@ public class GoogleAuthService {
         String email = google.email().trim().toLowerCase(Locale.ROOT);
         User user = users.findByEmail(email)
                 .orElseGet(() -> {
-                    User created = users.saveAndFlush(new User(email, null, displayName(google, email)));
-                    adminSync.notifyAdmins();
-                    return created;
+                    try {
+                        User created = users.saveAndFlush(new User(email, null, displayName(google, email)));
+                        adminSync.notifyAdmins();
+                        return created;
+                    } catch (DataIntegrityViolationException raced) {
+                        return users.findByEmail(email).orElseThrow(() -> raced);
+                    }
                 });
-        identities.save(new UserIdentity(user.getId(), UserIdentity.GOOGLE, google.subject(), email));
+        try {
+            identities.saveAndFlush(new UserIdentity(user.getId(), UserIdentity.GOOGLE, google.subject(), email));
+        } catch (DataIntegrityViolationException raced) {
+            identities.findByProviderAndProviderUserId(UserIdentity.GOOGLE, google.subject())
+                    .orElseThrow(() -> raced);
+        }
         return user;
     }
 

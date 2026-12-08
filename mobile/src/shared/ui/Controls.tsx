@@ -38,7 +38,7 @@ export function Segmented<T extends string | number>({ options, value, onChange,
             accessibilityRole="radio"
             accessibilityState={{ selected }}
             accessibilityLabel={o.label}
-            style={[styles.segmentItem, selected && { backgroundColor: palette.primary }]}
+            style={[styles.segmentItem, selected && { backgroundColor: palette.gold }]}
           >
             <AppText variant="label" color={selected ? palette.textOnPrimary : palette.textSecondary}>
               {o.label}
@@ -72,7 +72,7 @@ export function Chip({ label, selected, onPress, icon }: ChipProps) {
       style={({ pressed }) => [
         styles.chip,
         { borderColor: palette.borderStrong, backgroundColor: palette.surface },
-        selected && { backgroundColor: palette.primary, borderColor: palette.primary },
+        selected && { backgroundColor: palette.gold, borderColor: palette.gold },
         pressed && !selected && { backgroundColor: palette.surfaceSunken },
       ]}
     >

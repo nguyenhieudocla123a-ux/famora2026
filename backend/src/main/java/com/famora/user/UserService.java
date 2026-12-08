@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -66,7 +67,11 @@ public class UserService {
             photos.forget(userId);
         }
         user.updateProfile(req.fullName().trim(), req.dateOfBirth(), req.avatarUrl());
-        users.saveAndFlush(user);
+        try {
+            users.saveAndFlush(user);
+        } catch (DataIntegrityViolationException raced) {
+            throw new BusinessException(ErrorCode.PHONE_TAKEN);
+        }
 
         Set<Long> affectedUsers = new LinkedHashSet<>();
         affectedUsers.add(userId);

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, TextInputInstance } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LogIn } from 'lucide-react-native';
+import { Lock, LogIn, Mail } from 'lucide-react-native';
 import { AppText, Button, Card, Screen, TextField } from '../../../shared/ui';
 import { BrandLogo } from '../../../shared/ui/family/Brand';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
@@ -22,6 +22,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
   const dispatch = useAppDispatch();
   const [serverError, setServerError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
+  const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const [submitting, setSubmitting] = useState(false);
   const { googleLoading, signInWithGoogle } = useGoogleSignIn(setServerError);
@@ -46,6 +47,16 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
       setServerError(err.message);
     }
   });
+
+  const handleForgotPassword = () => {
+    const email = getValues('email').trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('email', { message: 'Vui lòng nhập email của bạn trước khi khôi phục mật khẩu' });
+      emailRef.current?.focus();
+      return;
+    }
+    navigation.navigate('ForgotPassword', { initialEmail: email });
+  };
 
   return (
     <Screen
@@ -72,8 +83,10 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
             render={({ field }) => (
               <TextField
                 compact
+                ref={emailRef}
+                icon={Mail}
                 label={t('authEmailLabel')}
-                placeholder="ten@gmail.com"
+                placeholder="Nhập email của bạn"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoComplete="email"
@@ -94,7 +107,9 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
           <TextField
             compact
             ref={passwordRef}
+            icon={Lock}
             label={t('authPasswordLabel')}
+            placeholder="Nhập mật khẩu"
             secureTextEntry
             autoComplete="password"
             textContentType="password"
@@ -109,7 +124,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
       />
 
       <Pressable
-        onPress={() => navigation.navigate('ForgotPassword', { initialEmail: getValues('email') })}
+        onPress={handleForgotPassword}
         accessibilityRole="link"
         hitSlop={8}
         style={styles.forgotLink}
@@ -122,6 +137,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
       <FormError message={serverError} />
       <Button
         label={t('authLoginBtn')}
+        variant="gold"
         icon={LogIn}
         onPress={onSubmit}
         loading={submitting}

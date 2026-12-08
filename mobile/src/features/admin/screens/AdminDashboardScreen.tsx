@@ -1,7 +1,14 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import {
-  Activity,
   BookOpen,
   Bug,
   CalendarDays,
@@ -11,6 +18,7 @@ import {
   Lock,
   MessageSquare,
   MessageSquareWarning,
+  Radio,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -32,6 +40,7 @@ import {
   Segmented,
   TextField,
 } from '../../../shared/ui';
+import { Appear } from '../../../shared/ui/soft/Appear';
 import { useKeyboardHeight } from '../../../shared/ui/useKeyboardHeight';
 import { fonts, iconSize, radius, spacing, usePreferences } from '../../../shared/theme';
 import { runAction } from '../../../shared/api/runAction';
@@ -86,13 +95,29 @@ function buildLast7Days(baseIso: string): string[] {
 interface AdminDashboardProps {
   fixedTab?: AdminTab;
   onOpenFeedback?: () => void;
+  onOpenUsers?: () => void;
 }
 
-export function AdminDashboardScreen({ fixedTab, onOpenFeedback }: AdminDashboardProps = {}) {
+export function AdminDashboardScreen({ fixedTab, onOpenFeedback, onOpenUsers }: AdminDashboardProps = {}) {
   const { user } = useSession();
-  const { palette, t } = usePreferences();
+  const { palette, themeMode, t } = usePreferences();
+  const isDark = themeMode === 'dark';
+  const reduced = useReducedMotion();
   const keyboardHeight = useKeyboardHeight();
   const androidKbPad = Platform.OS === 'android' ? keyboardHeight : 0;
+
+  const livePulse = useSharedValue(0);
+  useEffect(() => {
+    if (reduced) {
+      return;
+    }
+    livePulse.value = withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.sin) }), -1, true);
+  }, [livePulse, reduced]);
+
+  const livePulseStyle = useAnimatedStyle(() => ({
+    opacity: reduced ? 1 : 0.45 + livePulse.value * 0.55,
+    transform: [{ scale: reduced ? 1 : 0.92 + livePulse.value * 0.14 }],
+  }));
 
   const [innerTab, setInnerTab] = useState<AdminTab>('OVERVIEW');
   const tab = fixedTab ?? innerTab;
@@ -343,10 +368,21 @@ export function AdminDashboardScreen({ fixedTab, onOpenFeedback }: AdminDashboar
       {fixedTab ? (
         <View style={styles.headerBlock}>
           <View style={styles.headerTopRow}>
-            <View style={[styles.livePill, { backgroundColor: palette.successSoft, borderColor: palette.border }]}>
-              <View style={[styles.liveDot, { backgroundColor: palette.success }]} />
-              <AppText variant="caption" color={palette.success}>
-                {t('adminLiveBadge')}
+            <View style={styles.headerSpacer} />
+            <View
+              style={[
+                styles.livePill,
+                {
+                  backgroundColor: isDark ? 'rgba(20, 45, 36, 0.72)' : palette.successSoft,
+                  borderColor: isDark ? 'rgba(74, 222, 128, 0.42)' : palette.success,
+                },
+              ]}
+            >
+              <Animated.View style={livePulseStyle}>
+                <Radio size={12} color={palette.success} />
+              </Animated.View>
+              <AppText variant="caption" color={palette.success} style={styles.livePillText}>
+                {t('adminLiveBadge').toUpperCase()}
               </AppText>
             </View>
             <Pressable
@@ -360,12 +396,17 @@ export function AdminDashboardScreen({ fixedTab, onOpenFeedback }: AdminDashboar
                 pressed && styles.pressed,
               ]}
             >
-              <RefreshCw size={15} color={palette.primary} />
+              <RefreshCw size={15} color={palette.textSecondary} />
             </Pressable>
           </View>
-          <AppText variant="display" color={palette.text} accessibilityRole="header">
-            {tabHeading}
+          <AppText variant="display" color={palette.text} accessibilityRole="header" style={styles.upperTitle}>
+            {tabHeading.toUpperCase()}
           </AppText>
+          {tab === 'USERS' && (
+            <AppText variant="caption" color={palette.textSecondary}>
+              {t('adminSearchUsersLabel')} · {rawUsers.length} {t('adminUsersCountSuffix')}
+            </AppText>
+          )}
         </View>
       ) : (
         <Segmented<AdminTab>
@@ -388,133 +429,314 @@ export function AdminDashboardScreen({ fixedTab, onOpenFeedback }: AdminDashboar
             <ErrorState onRetry={overview.refetch} />
           ) : (
             <View style={styles.overviewWrap}>
-              <Pressable
-                onPress={() => {
-                  playSound('tap', 0.7);
-                  setFeedbackFilter(overview.data!.newFeedbackCount > 0 ? 'NEW' : 'ALL');
-                  if (onOpenFeedback) {
-                    onOpenFeedback();
-                  } else {
-                    setInnerTab('FEEDBACK');
-                  }
-                }}
-                style={({ pressed }) => [
-                  styles.heroBanner,
-                  {
-                    backgroundColor: pendingCount > 0 ? palette.primarySoft : palette.successSoft,
-                    borderColor: pendingCount > 0 ? palette.gold : palette.success,
-                  },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <View style={styles.heroLeft}>
-                  <View
-                    style={[
-                      styles.heroIconWrap,
-                      { backgroundColor: palette.surface, borderColor: palette.borderStrong },
-                    ]}
-                  >
-                    {pendingCount > 0 ? (
-                      <MessageSquareWarning size={22} color={palette.primary} />
-                    ) : (
-                      <CheckCircle2 size={22} color={palette.success} />
-                    )}
+              <Appear index={0}>
+                <Pressable
+                  onPress={() => {
+                    playSound('tap', 0.7);
+                    setFeedbackFilter(overview.data!.newFeedbackCount > 0 ? 'NEW' : 'ALL');
+                    if (onOpenFeedback) {
+                      onOpenFeedback();
+                    } else {
+                      setInnerTab('FEEDBACK');
+                    }
+                  }}
+                  style={({ pressed }) => [
+                    styles.heroBanner,
+                    {
+                      backgroundColor:
+                        pendingCount > 0
+                          ? isDark
+                            ? 'rgba(45, 36, 24, 0.72)'
+                            : palette.goldSoft
+                          : isDark
+                            ? 'rgba(20, 45, 36, 0.65)'
+                            : palette.successSoft,
+                      borderColor:
+                        pendingCount > 0
+                          ? isDark
+                            ? 'rgba(245, 185, 81, 0.5)'
+                            : palette.gold
+                          : isDark
+                            ? 'rgba(74, 222, 128, 0.45)'
+                            : palette.success,
+                    },
+                    pressed && styles.cardPressed,
+                  ]}
+                >
+                  <View style={styles.heroLeft}>
+                    <View
+                      style={[
+                        styles.heroIconWrap,
+                        {
+                          backgroundColor: pendingCount > 0 ? palette.goldSoft : palette.successSoft,
+                          borderColor:
+                            pendingCount > 0
+                              ? isDark
+                                ? 'rgba(245, 185, 81, 0.45)'
+                                : palette.gold
+                              : isDark
+                                ? 'rgba(74, 222, 128, 0.45)'
+                                : palette.success,
+                        },
+                      ]}
+                    >
+                      {pendingCount > 0 ? (
+                        <MessageSquareWarning size={20} color={palette.goldText} />
+                      ) : (
+                        <CheckCircle2 size={20} color={palette.success} />
+                      )}
+                    </View>
+                    <View style={styles.flexBox}>
+                      <AppText variant="title" color={palette.text}>
+                        {pendingCount > 0 ? `${pendingCount} ${t('adminHeroPending')}` : t('adminHeroAllClear')}
+                      </AppText>
+                      <AppText variant="caption" color={palette.textSecondary}>
+                        {t('adminHeroSub')}
+                      </AppText>
+                    </View>
                   </View>
-                  <View style={styles.flexBox}>
-                    <AppText variant="title" color={pendingCount > 0 ? palette.primary : palette.success}>
-                      {pendingCount > 0 ? `${pendingCount} ${t('adminHeroPending')}` : t('adminHeroAllClear')}
-                    </AppText>
-                    <AppText variant="caption" color={palette.textSecondary}>
-                      {t('adminHeroSub')}
-                    </AppText>
-                  </View>
-                </View>
-                <ChevronRight
-                  size={20}
-                  color={pendingCount > 0 ? palette.primary : palette.success}
-                  style={styles.noShrink}
-                />
-              </Pressable>
+                  <ChevronRight
+                    size={20}
+                    color={pendingCount > 0 ? palette.goldText : palette.success}
+                    style={styles.noShrink}
+                  />
+                </Pressable>
+              </Appear>
 
               <View style={styles.statGrid}>
-                <Card style={styles.statCard}>
-                  <View style={styles.statHead}>
-                    <View style={[styles.statIcon, { backgroundColor: palette.primarySoft }]}>
-                      <Users size={iconSize.sm + 2} color={palette.primary} />
-                    </View>
-                    <View style={[styles.miniPctPill, { backgroundColor: palette.surfaceSunken }]}>
-                      <AppText variant="caption" color={palette.primary}>
-                        {activeRate}%
+                <Appear index={1} style={styles.statGridItem}>
+                  <Pressable
+                    onPress={() => {
+                      playSound('tap', 0.65);
+                      setUserFilter('ALL');
+                      if (onOpenUsers) {
+                        onOpenUsers();
+                      } else {
+                        setInnerTab('USERS');
+                      }
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.glassStatCard,
+                      {
+                        backgroundColor: isDark ? 'rgba(192, 125, 255, 0.11)' : palette.surface,
+                        borderColor: isDark ? 'rgba(192, 125, 255, 0.34)' : palette.borderStrong,
+                      },
+                      pressed && styles.cardPressed,
+                    ]}
+                  >
+                    <View style={styles.statTitleRow}>
+                      <Users size={15} color={palette.primary} />
+                      <AppText variant="bodyStrong" numberOfLines={1} style={styles.statTitleTxt}>
+                        {t('adminStatUsers')}
                       </AppText>
+                      <ChevronRight size={14} color={palette.primary} />
                     </View>
-                  </View>
-                  <AppText style={[styles.statValue, { color: palette.primary }]}>
-                    {overview.data.totalUsers}
-                  </AppText>
-                  <AppText variant="bodyStrong" numberOfLines={1}>
-                    {t('adminStatUsers')}
-                  </AppText>
-                  <AppText variant="caption" color={palette.textSecondary} numberOfLines={1}>
-                    {overview.data.activeUsers} {t('adminStatActive')} · {overview.data.lockedUsers} {t('adminStatLocked')}
-                  </AppText>
-                </Card>
-
-                <Card style={styles.statCard}>
-                  <View style={styles.statHead}>
-                    <View style={[styles.statIcon, { backgroundColor: palette.accentSoft }]}>
-                      <MessageSquareWarning size={iconSize.sm + 2} color={palette.accentText} />
-                    </View>
-                    <View style={[styles.miniPctPill, { backgroundColor: palette.surfaceSunken }]}>
-                      <AppText variant="caption" color={palette.accentText}>
-                        {overview.data.totalFeedbackCount} {t('adminStatTotal')}
+                    <View style={styles.statValueRow}>
+                      <AppText style={[styles.statValue, { color: palette.primary }]}>
+                        {String(overview.data.totalUsers).padStart(2, '0')}
                       </AppText>
+                      <View style={[styles.miniPctPill, { backgroundColor: palette.primarySoft }]}>
+                        <AppText variant="caption" color={palette.primary} style={styles.miniPillTxt}>
+                          {activeRate}% ACTIVE
+                        </AppText>
+                      </View>
                     </View>
-                  </View>
-                  <AppText style={[styles.statValue, { color: palette.accentText }]}>
-                    {overview.data.newFeedbackCount}
-                  </AppText>
-                  <AppText variant="bodyStrong" numberOfLines={1}>
-                    {t('adminStatNewFeedback')}
-                  </AppText>
-                  <AppText variant="caption" color={palette.textSecondary} numberOfLines={1}>
-                    {overview.data.inProgressFeedbackCount} {t('adminStatusInProgress').toLowerCase()}
-                  </AppText>
-                </Card>
+                    <AppText variant="caption" color={palette.textSecondary} numberOfLines={2}>
+                      {overview.data.activeUsers} {t('adminUsersCountSuffix')}
+                    </AppText>
+                  </Pressable>
+                </Appear>
 
-                <Card style={styles.statCard}>
-                  <View style={styles.statHead}>
-                    <View style={[styles.statIcon, { backgroundColor: palette.goldSoft }]}>
-                      <ShieldCheck size={iconSize.sm + 2} color={palette.goldText} />
+                <Appear index={2} style={styles.statGridItem}>
+                  <Pressable
+                    onPress={() => {
+                      playSound('tap', 0.65);
+                      setFeedbackFilter(overview.data!.newFeedbackCount > 0 ? 'NEW' : 'ALL');
+                      if (onOpenFeedback) {
+                        onOpenFeedback();
+                      } else {
+                        setInnerTab('FEEDBACK');
+                      }
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.glassStatCard,
+                      {
+                        backgroundColor: isDark ? 'rgba(68, 212, 247, 0.10)' : palette.surface,
+                        borderColor: isDark ? 'rgba(68, 212, 247, 0.32)' : palette.borderStrong,
+                      },
+                      pressed && styles.cardPressed,
+                    ]}
+                  >
+                    <View style={styles.statTitleRow}>
+                      <MessageSquareWarning size={15} color={palette.accentText} />
+                      <AppText variant="bodyStrong" numberOfLines={1} style={styles.statTitleTxt}>
+                        {t('adminStatNewFeedback')}
+                      </AppText>
+                      <ChevronRight size={14} color={palette.accentText} />
                     </View>
-                  </View>
-                  <AppText style={[styles.statValue, { color: palette.goldText }]}>
-                    {overview.data.totalFamilies}
-                  </AppText>
-                  <AppText variant="bodyStrong" numberOfLines={1}>
-                    {t('adminStatFamilies')}
-                  </AppText>
-                  <AppText variant="caption" color={palette.textSecondary} numberOfLines={1}>
-                    {t('adminStatSharedGroups')}
-                  </AppText>
-                </Card>
+                    <View style={styles.statValueRow}>
+                      <AppText style={[styles.statValue, { color: palette.accentText }]}>
+                        {String(overview.data.newFeedbackCount).padStart(2, '0')}
+                      </AppText>
+                      <View style={[styles.miniPctPill, { backgroundColor: palette.accentSoft }]}>
+                        <AppText variant="caption" color={palette.accentText} style={styles.miniPillTxt}>
+                          CHỜ XỬ LÝ
+                        </AppText>
+                      </View>
+                    </View>
+                    <AppText variant="caption" color={palette.textSecondary} numberOfLines={2}>
+                      {overview.data.totalFeedbackCount} {t('adminStatTotal')}
+                    </AppText>
+                  </Pressable>
+                </Appear>
 
-                <Card style={styles.statCard}>
-                  <View style={styles.statHead}>
-                    <View style={[styles.statIcon, { backgroundColor: palette.successSoft }]}>
-                      <CalendarDays size={iconSize.sm + 2} color={palette.success} />
+                <Appear index={3} style={styles.statGridItem}>
+                  <Pressable
+                    onPress={() => {
+                      playSound('tap', 0.65);
+                      setUserFilter('ACTIVE');
+                      if (onOpenUsers) {
+                        onOpenUsers();
+                      } else {
+                        setInnerTab('USERS');
+                      }
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.glassStatCard,
+                      {
+                        backgroundColor: isDark ? 'rgba(245, 185, 81, 0.10)' : palette.surface,
+                        borderColor: isDark ? 'rgba(245, 185, 81, 0.32)' : palette.borderStrong,
+                      },
+                      pressed && styles.cardPressed,
+                    ]}
+                  >
+                    <View style={styles.statTitleRow}>
+                      <ShieldCheck size={15} color={palette.goldText} />
+                      <AppText variant="bodyStrong" numberOfLines={1} style={styles.statTitleTxt}>
+                        {t('adminStatFamilies')}
+                      </AppText>
+                      <ChevronRight size={14} color={palette.goldText} />
                     </View>
-                  </View>
-                  <AppText style={[styles.statValue, { color: palette.success }]}>
-                    {overview.data.totalEvents}
-                  </AppText>
-                  <AppText variant="bodyStrong" numberOfLines={1}>
-                    {t('adminStatEvents')}
-                  </AppText>
-                  <AppText variant="caption" color={palette.textSecondary} numberOfLines={1}>
-                    {t('adminStatSavedEvents')}
-                  </AppText>
-                </Card>
+                    <View style={styles.statValueRow}>
+                      <AppText style={[styles.statValue, { color: palette.goldText }]}>
+                        {String(overview.data.totalFamilies).padStart(2, '0')}
+                      </AppText>
+                      <View style={[styles.miniPctPill, { backgroundColor: palette.goldSoft }]}>
+                        <AppText variant="caption" color={palette.goldText} style={styles.miniPillTxt}>
+                          HOẠT ĐỘNG
+                        </AppText>
+                      </View>
+                    </View>
+                    <AppText variant="caption" color={palette.textSecondary} numberOfLines={2}>
+                      {t('adminStatSharedGroups')}
+                    </AppText>
+                  </Pressable>
+                </Appear>
+
+                <Appear index={4} style={styles.statGridItem}>
+                  <Pressable
+                    onPress={() => {
+                      playSound('tap', 0.65);
+                      setFeedbackFilter('ALL');
+                      if (onOpenFeedback) {
+                        onOpenFeedback();
+                      } else {
+                        setInnerTab('FEEDBACK');
+                      }
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.glassStatCard,
+                      {
+                        backgroundColor: isDark ? 'rgba(74, 222, 128, 0.10)' : palette.surface,
+                        borderColor: isDark ? 'rgba(74, 222, 128, 0.32)' : palette.borderStrong,
+                      },
+                      pressed && styles.cardPressed,
+                    ]}
+                  >
+                    <View style={styles.statTitleRow}>
+                      <CalendarDays size={15} color={palette.success} />
+                      <AppText variant="bodyStrong" numberOfLines={1} style={styles.statTitleTxt}>
+                        {t('adminStatEvents')}
+                      </AppText>
+                      <ChevronRight size={14} color={palette.success} />
+                    </View>
+                    <View style={styles.statValueRow}>
+                      <AppText style={[styles.statValue, { color: palette.success }]}>
+                        {String(overview.data.totalEvents).padStart(2, '0')}
+                      </AppText>
+                      <View style={[styles.miniPctPill, { backgroundColor: palette.successSoft }]}>
+                        <AppText variant="caption" color={palette.success} style={styles.miniPillTxt}>
+                          HỆ THỐNG
+                        </AppText>
+                      </View>
+                    </View>
+                    <AppText variant="caption" color={palette.textSecondary} numberOfLines={2}>
+                      {t('adminStatSavedEvents')}
+                    </AppText>
+                  </Pressable>
+                </Appear>
               </View>
+
+              <Appear index={5} style={styles.sectionBlock}>
+                <SectionHeader title={t('adminHealthTitle')} />
+                <Card style={styles.healthCard}>
+                  <View style={styles.metricBlock}>
+                    <View style={styles.metricTop}>
+                      <AppText variant="body" color={palette.text}>
+                        {t('adminHealthActiveRate')} →
+                      </AppText>
+                      <AppText variant="bodyStrong" color={palette.success}>
+                        {overview.data.activeUsers}/{overview.data.totalUsers} ({activeRate}%)
+                      </AppText>
+                    </View>
+                    <View style={styles.segTrackRow}>
+                      {Array.from({ length: 10 }, (_, idx) => {
+                        const filled = idx < Math.round(activeRate / 10);
+                        return (
+                          <View
+                            key={`act-seg-${idx}`}
+                            style={[
+                              styles.segPill,
+                              { backgroundColor: filled ? palette.success : palette.surfaceSunken },
+                            ]}
+                          />
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  <Divider />
+
+                  <View style={styles.metricBlock}>
+                    <View style={styles.metricTop}>
+                      <AppText variant="body" color={palette.text}>
+                        {t('adminHealthResolveRate')} →
+                      </AppText>
+                      <AppText variant="bodyStrong" color={palette.accentText}>
+                        {resolvedCount}/{totalFeedback} ({resolveRate}%)
+                      </AppText>
+                    </View>
+                    <View style={styles.segTrackRow}>
+                      {Array.from({ length: 10 }, (_, idx) => {
+                        const filled = idx < Math.round(resolveRate / 10);
+                        return (
+                          <View
+                            key={`res-seg-${idx}`}
+                            style={[
+                              styles.segPill,
+                              { backgroundColor: filled ? palette.accentText : palette.surfaceSunken },
+                            ]}
+                          />
+                        );
+                      })}
+                    </View>
+                  </View>
+                </Card>
+              </Appear>
 
               <View style={styles.sectionBlock}>
                 <SectionHeader title={t('adminChartTrendTitle')} />
@@ -541,42 +763,7 @@ export function AdminDashboardScreen({ fixedTab, onOpenFeedback }: AdminDashboar
                 <CategoryBreakdownChart byCategory={categoryCounts} />
               </View>
 
-              <View style={styles.sectionBlock}>
-                <SectionHeader title={t('adminHealthTitle')} />
-                <Card style={styles.healthCard}>
-                  <View style={styles.healthRow}>
-                    <View style={styles.healthLabelWrap}>
-                      <Activity size={16} color={palette.success} style={styles.noShrink} />
-                      <AppText variant="body" style={styles.healthLabelText} numberOfLines={2}>
-                        {t('adminHealthRealtime')}
-                      </AppText>
-                    </View>
-                    <View style={[styles.pillTag, styles.noShrink, { backgroundColor: palette.successSoft }]}>
-                      <AppText variant="caption" color={palette.success} numberOfLines={1}>
-                        {t('adminHealthConnected')}
-                      </AppText>
-                    </View>
-                  </View>
-                  <Divider />
-                  <View style={styles.healthRow}>
-                    <AppText variant="body" style={styles.healthLabelText} numberOfLines={2}>
-                      {t('adminHealthActiveRate')}
-                    </AppText>
-                    <AppText variant="bodyStrong" color={palette.primary} style={styles.noShrink}>
-                      {overview.data.activeUsers}/{overview.data.totalUsers} ({activeRate}%)
-                    </AppText>
-                  </View>
-                  <Divider />
-                  <View style={styles.healthRow}>
-                    <AppText variant="body" style={styles.healthLabelText} numberOfLines={2}>
-                      {t('adminHealthResolveRate')}
-                    </AppText>
-                    <AppText variant="bodyStrong" color={palette.goldText} style={styles.noShrink}>
-                      {resolvedCount}/{totalFeedback} ({resolveRate}%)
-                    </AppText>
-                  </View>
-                </Card>
-              </View>
+              {/* Charts section */}
             </View>
           )}
         </>
@@ -895,16 +1082,18 @@ const styles = StyleSheet.create({
   tabContent: { paddingBottom: 112 },
   headerBlock: { gap: spacing.xs },
   headerTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  headerSpacer: { width: 36 },
   livePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
-  liveDot: { width: 7, height: 7, borderRadius: 4 },
+  livePillText: { fontSize: 11, fontFamily: fonts.sansSemiBold, letterSpacing: 0.6 },
+  upperTitle: { letterSpacing: 0.6, marginTop: 2 },
   refreshBtn: {
     width: 36,
     height: 36,
@@ -914,6 +1103,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: { opacity: 0.78 },
+  cardPressed: { opacity: 0.86, transform: [{ scale: 0.97 }] },
   noShrink: { flexShrink: 0 },
   flexBox: { flex: 1, minWidth: 0, gap: 2 },
   overviewWrap: { gap: spacing.md },
@@ -928,36 +1118,35 @@ const styles = StyleSheet.create({
   },
   heroLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
-  statCard: { width: '48.5%', padding: spacing.md, gap: 3 },
-  statHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 },
-  statIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  miniPctPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
+  statGridItem: { width: '48.5%' },
+  glassStatCard: {
+    width: '100%',
+    padding: spacing.md,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    gap: 6,
+  },
+  statTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statTitleTxt: { flex: 1 },
+  statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  miniPctPill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill },
+  miniPillTxt: { fontSize: 10, fontFamily: fonts.sansSemiBold, letterSpacing: 0.3 },
   statValue: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34 },
   sectionBlock: { gap: spacing.sm, marginTop: spacing.xs },
   healthCard: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  healthRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    gap: spacing.sm,
-  },
-  healthLabelWrap: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs + 2,
-  },
+  metricBlock: { paddingVertical: spacing.sm, gap: spacing.xs + 2 },
+  metricTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  segTrackRow: { flexDirection: 'row', gap: 5 },
+  segPill: { flex: 1, height: 6, borderRadius: 3 },
   healthLabelText: { flex: 1, flexShrink: 1 },
   pillTag: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
   listWrap: { gap: spacing.sm },

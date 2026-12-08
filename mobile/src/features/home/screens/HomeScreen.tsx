@@ -429,10 +429,10 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
               hitSlop={10}
               style={styles.link}
             >
-              <AppText variant="label" color={palette.primary}>
+              <AppText variant="label" color={palette.goldText}>
                 {t('homeSeeAll')}
               </AppText>
-              <ChevronRight size={iconSize.sm} color={palette.primary} />
+              <ChevronRight size={iconSize.sm} color={palette.goldText} />
             </PressScale>
           </View>
 
@@ -459,7 +459,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
                     accessibilityState={{ selected: active }}
                     style={[
                       styles.scopePill,
-                      active && { backgroundColor: palette.primary },
+                      active && { backgroundColor: palette.gold },
                     ]}
                   >
                     {TabIcon && <TabIcon size={12} color={fg} />}

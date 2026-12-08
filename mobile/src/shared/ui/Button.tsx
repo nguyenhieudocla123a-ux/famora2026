@@ -5,7 +5,7 @@ import { iconSize, radius, spacing, touch, usePreferences } from '../theme';
 import { playSound } from '../sound/soundEngine';
 import { AppText } from './AppText';
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'gold';
 
 interface ButtonProps {
   label: string;
@@ -34,7 +34,9 @@ export function Button({
   const p =
     variant === 'primary'
       ? { bg: palette.primary, pressed: palette.primaryPressed, fg: palette.textOnPrimary }
-      : variant === 'secondary'
+      : variant === 'gold'
+        ? { bg: palette.gold, pressed: palette.goldBright, fg: palette.textOnPrimary }
+        : variant === 'secondary'
         ? { bg: palette.surface, pressed: palette.surfaceSunken, fg: palette.text, border: palette.borderStrong }
         : variant === 'danger'
           ? { bg: palette.surface, pressed: palette.dangerSoft, fg: palette.danger, border: palette.danger }

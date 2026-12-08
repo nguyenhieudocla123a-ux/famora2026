@@ -75,7 +75,13 @@ function AdminTabBar({ state, navigation }: BottomTabBarProps) {
 const renderAdminTabBar = (props: BottomTabBarProps) => <AdminTabBar {...props} />;
 
 function OverviewTab({ navigation }: { navigation: { navigate: (name: keyof AdminTabParamList) => void } }) {
-  return <AdminDashboardScreen fixedTab="OVERVIEW" onOpenFeedback={() => navigation.navigate('AdminFeedback')} />;
+  return (
+    <AdminDashboardScreen
+      fixedTab="OVERVIEW"
+      onOpenFeedback={() => navigation.navigate('AdminFeedback')}
+      onOpenUsers={() => navigation.navigate('AdminUsers')}
+    />
+  );
 }
 
 function FeedbackTab() {

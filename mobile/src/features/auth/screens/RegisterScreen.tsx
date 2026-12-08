@@ -4,7 +4,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, UserPlus } from 'lucide-react-native';
-import { AppText, Button, Card, IconButton, Screen, TextField } from '../../../shared/ui';
+import { ActionHud, AppText, Button, Card, IconButton, Screen, TextField, useActionHud } from '../../../shared/ui';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { Appear } from '../../../shared/ui/soft/Appear';
 import { spacing, usePreferences } from '../../../shared/theme';
@@ -32,6 +32,7 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
   const insets = useSafeAreaInsets();
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const { hudState, hudLabel, hudSubLabel, startLoading, showError, resetHud } = useActionHud();
   const { googleLoading, signInWithGoogle } = useGoogleSignIn(setServerError);
   // "Next" on the keyboard moves to the following field; "Go" on the last one submits
   const inputs = useRef<(TextInputInstance | null)[]>([]);
@@ -44,6 +45,7 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
   const onSubmit = handleSubmit(async values => {
     setServerError(null);
     setSubmitting(true);
+    startLoading('Đang tạo tài khoản...');
     const result = await dispatch(
       register({
         fullName: values.fullName.trim(),
@@ -55,6 +57,7 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
     setSubmitting(false);
     if (register.rejected.match(result) && result.payload) {
       const err = result.payload;
+      await showError('Tạo tài khoản thất bại', 1050, err.message);
       if (err.code === 'EMAIL_TAKEN') {
         setError('email', { message: err.message });
         return;
@@ -69,7 +72,9 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
         }
       }
       setServerError(err.message);
+      return;
     }
+    resetHud();
   });
 
   return (
@@ -152,6 +157,7 @@ export function RegisterScreen({ navigation }: RootScreenProps<'Register'>) {
           </View>
         </Card>
       </Appear>
+      <ActionHud state={hudState} label={hudLabel} subLabel={hudSubLabel} />
     </Screen>
   );
 }

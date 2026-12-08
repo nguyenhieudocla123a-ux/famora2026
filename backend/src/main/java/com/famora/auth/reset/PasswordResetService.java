@@ -138,11 +138,17 @@ public class PasswordResetService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_OR_EXPIRED_OTP));
 
         if (!otp.isUsableAt(now, MAX_OTP_ATTEMPTS)) {
+            if (otp.getAttempts() >= MAX_OTP_ATTEMPTS) {
+                throw new BusinessException(ErrorCode.OTP_MAX_ATTEMPTS);
+            }
             throw new BusinessException(ErrorCode.INVALID_OR_EXPIRED_OTP);
         }
         if (!passwords.matches(rawOtp, otp.getCodeHash())) {
             otp.recordFailedAttempt(MAX_OTP_ATTEMPTS, now);
             otps.saveAndFlush(otp);
+            if (otp.getAttempts() >= MAX_OTP_ATTEMPTS) {
+                throw new BusinessException(ErrorCode.OTP_MAX_ATTEMPTS);
+            }
             throw new BusinessException(ErrorCode.INVALID_OR_EXPIRED_OTP);
         }
         return otp;

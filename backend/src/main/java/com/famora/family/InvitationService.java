@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -110,8 +111,15 @@ public class InvitationService {
         }
         rateLimiter.reset("join", rateKey);
         List<Long> existingMemberIds = access.activeUserIds(family.getId());
-        members.saveAndFlush(new FamilyMember(family.getId(), userId, inv.getDefaultRole(),
-                FamilyService.blankToNull(req.nickname()), now));
+        try {
+            members.saveAndFlush(new FamilyMember(family.getId(), userId, inv.getDefaultRole(),
+                    FamilyService.blankToNull(req.nickname()), now));
+        } catch (DataIntegrityViolationException raced) {
+            if (members.findActive(family.getId(), userId).isPresent()) {
+                throw new BusinessException(ErrorCode.ALREADY_MEMBER);
+            }
+            throw raced;
+        }
 
         List<MemberResponse> allMembers = access.activeMembers(family.getId());
         String joinerName = allMembers.stream()

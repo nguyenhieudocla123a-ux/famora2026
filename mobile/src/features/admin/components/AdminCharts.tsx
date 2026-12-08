@@ -460,12 +460,14 @@ interface CategoryProps {
 export function CategoryBreakdownChart({ byCategory }: CategoryProps) {
   const { palette, themeMode, t } = usePreferences();
   const skyColor = themeMode === 'dark' ? '#38BDF8' : '#0284C7';
+  const isDark = themeMode === 'dark';
   const rows: Array<{
     key: FeedbackCategory;
     label: string;
     count: number;
     color: string;
     softBg: string;
+    borderTint: string;
     Icon: typeof Bug;
   }> = [
     {
@@ -473,7 +475,8 @@ export function CategoryBreakdownChart({ byCategory }: CategoryProps) {
       label: t('feedbackCatBug'),
       count: byCategory.BUG,
       color: palette.danger,
-      softBg: palette.dangerSoft,
+      softBg: isDark ? 'rgba(251, 113, 133, 0.12)' : palette.dangerSoft,
+      borderTint: isDark ? 'rgba(251, 113, 133, 0.34)' : palette.border,
       Icon: Bug,
     },
     {
@@ -481,7 +484,8 @@ export function CategoryBreakdownChart({ byCategory }: CategoryProps) {
       label: t('feedbackCatFeature'),
       count: byCategory.FEATURE,
       color: palette.primary,
-      softBg: palette.primarySoft,
+      softBg: isDark ? 'rgba(192, 125, 255, 0.12)' : palette.primarySoft,
+      borderTint: isDark ? 'rgba(192, 125, 255, 0.34)' : palette.border,
       Icon: Sparkles,
     },
     {
@@ -489,7 +493,8 @@ export function CategoryBreakdownChart({ byCategory }: CategoryProps) {
       label: t('feedbackCatContent'),
       count: byCategory.CONTENT,
       color: skyColor,
-      softBg: themeMode === 'dark' ? 'rgba(56, 189, 248, 0.15)' : 'rgba(2, 132, 199, 0.11)',
+      softBg: isDark ? 'rgba(56, 189, 248, 0.11)' : 'rgba(2, 132, 199, 0.11)',
+      borderTint: isDark ? 'rgba(56, 189, 248, 0.32)' : palette.border,
       Icon: BookOpen,
     },
     {
@@ -497,7 +502,8 @@ export function CategoryBreakdownChart({ byCategory }: CategoryProps) {
       label: t('feedbackCatOther'),
       count: byCategory.OTHER,
       color: palette.success,
-      softBg: palette.successSoft,
+      softBg: isDark ? 'rgba(74, 222, 128, 0.11)' : palette.successSoft,
+      borderTint: isDark ? 'rgba(74, 222, 128, 0.32)' : palette.border,
       Icon: MessageSquare,
     },
   ];
@@ -511,13 +517,19 @@ export function CategoryBreakdownChart({ byCategory }: CategoryProps) {
         const pct = rawSum > 0 ? Math.round((row.count / total) * 100) : 0;
         const widthPct = rawSum > 0 ? Math.max(row.count > 0 ? 7 : 0, pct) : 0;
         return (
-          <View key={row.key} style={styles.catRow}>
+          <View
+            key={row.key}
+            style={[
+              styles.catGlassRow,
+              { backgroundColor: row.softBg, borderColor: row.borderTint },
+            ]}
+          >
             <View style={styles.catTop}>
               <View style={styles.catLabelWrap}>
-                <View style={[styles.catIconTile, { backgroundColor: row.softBg }]}>
-                  <row.Icon size={14} color={row.color} />
+                <View style={[styles.catIconTile, { backgroundColor: palette.surfaceSunken }]}>
+                  <row.Icon size={15} color={row.color} />
                 </View>
-                <AppText variant="body" numberOfLines={1} style={styles.flexShrink}>
+                <AppText variant="bodyStrong" numberOfLines={1} style={styles.flexShrink}>
                   {row.label}
                 </AppText>
               </View>
@@ -528,9 +540,11 @@ export function CategoryBreakdownChart({ byCategory }: CategoryProps) {
                 </AppText>
               </AppText>
             </View>
-            <View style={[styles.barTrack, { backgroundColor: palette.surfaceSunken }]}>
-              <View style={[styles.barFill, { width: `${widthPct}%`, backgroundColor: row.color }]} />
-            </View>
+            {widthPct > 0 && (
+              <View style={[styles.barTrack, { backgroundColor: palette.surfaceSunken }]}>
+                <View style={[styles.barFill, { width: `${widthPct}%`, backgroundColor: row.color }]} />
+              </View>
+            )}
           </View>
         );
       })}
@@ -597,7 +611,13 @@ const styles = StyleSheet.create({
   donutRowLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDotLarge: { width: 9, height: 9, borderRadius: 5, flexShrink: 0 },
   pressed: { opacity: 0.75 },
-  catRow: { gap: 6 },
+  catGlassRow: {
+    gap: 8,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
   catTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   catLabelWrap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   catIconTile: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },

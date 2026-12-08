@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCircle2, ChevronLeft, KeyRound, Mail, RefreshCw, ShieldCheck, Smartphone, Sparkles } from 'lucide-react-native';
-import { AppText, Button, Card, IconButton, Screen, TextField } from '../../../shared/ui';
+import { ActionHud, AppText, Button, Card, IconButton, Screen, TextField, useActionHud } from '../../../shared/ui';
 import { SkyBackground } from '../../../shared/ui/soft/SkyBackground';
 import { Appear } from '../../../shared/ui/soft/Appear';
 import { fonts, radius, spacing, usePreferences } from '../../../shared/theme';
@@ -38,6 +38,7 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const [loading, setLoading] = useState(false);
+  const { hudState, hudLabel, hudSubLabel, startLoading, showSuccess, showError } = useActionHud();
   const [cooldown, setCooldown] = useState(0);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -82,11 +83,13 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
     if (!validateDestination()) return;
 
     setLoading(true);
+    startLoading('Đang gửi mã OTP...');
     try {
       const res = await apiClient.http.post<ForgotResponseDto>('/api/auth/forgot-password', {
         channel,
         destination: destination.trim(),
       });
+      await showSuccess('Đã gửi mã OTP!', 650);
       setMaskedDest(res.data.maskedDestination);
       setDevOtp(res.data.devOtp ?? null);
       setOtp('');
@@ -94,6 +97,7 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
       setCooldown(60);
     } catch (e) {
       const err = toApiError(e);
+      await showError('Gửi mã OTP thất bại', 1050, err.message);
       setServerError(err.message);
     } finally {
       setLoading(false);
@@ -109,15 +113,22 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
     }
 
     setLoading(true);
+    startLoading('Đang xác thực OTP...');
     try {
       await apiClient.http.post('/api/auth/verify-reset-otp', {
         channel,
         destination: destination.trim(),
         otp: otp.trim(),
       });
+      await showSuccess('Xác thực thành công!', 650);
       setStep('RESET');
     } catch (e) {
-      setServerError(toApiError(e).message);
+      const err = toApiError(e);
+      if (err.code === 'OTP_MAX_ATTEMPTS') {
+        setOtp('');
+      }
+      await showError('Xác thực OTP thất bại', 1050, err.message);
+      setServerError(err.message);
     } finally {
       setLoading(false);
     }
@@ -137,6 +148,7 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
     }
 
     setLoading(true);
+    startLoading('Đang đặt lại mật khẩu...');
     try {
       await apiClient.http.post('/api/auth/reset-password', {
         channel,
@@ -144,10 +156,16 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
         otp: otp.trim(),
         newPassword,
       });
-      playSound('success', 0.85);
+      await showSuccess('Đặt lại mật khẩu thành công!', 750);
       setStep('DONE');
     } catch (e) {
-      setServerError(toApiError(e).message);
+      const err = toApiError(e);
+      if (err.code === 'OTP_MAX_ATTEMPTS') {
+        setOtp('');
+        setStep('VERIFY');
+      }
+      await showError('Đặt lại mật khẩu thất bại', 1050, err.message);
+      setServerError(err.message);
     } finally {
       setLoading(false);
     }
@@ -201,7 +219,7 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
                   accessibilityState={{ selected: channel === 'EMAIL' }}
                   style={[
                     styles.channelTab,
-                    channel === 'EMAIL' && { backgroundColor: palette.primary },
+                    channel === 'EMAIL' && { backgroundColor: palette.gold },
                   ]}
                 >
                   <Mail
@@ -224,7 +242,7 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
                   accessibilityState={{ selected: channel === 'PHONE' }}
                   style={[
                     styles.channelTab,
-                    channel === 'PHONE' && { backgroundColor: palette.primary },
+                    channel === 'PHONE' && { backgroundColor: palette.gold },
                   ]}
                 >
                   <Smartphone
@@ -245,7 +263,7 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
               {channel === 'EMAIL' ? (
                 <TextField
                   label="Địa chỉ Gmail / Email"
-                  placeholder="ten@gmail.com"
+                  placeholder="Nhập email của bạn"
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoComplete="email"
@@ -402,6 +420,7 @@ export function ForgotPasswordScreen({ navigation, route }: RootScreenProps<'For
           )}
         </Card>
       </Appear>
+      <ActionHud state={hudState} label={hudLabel} subLabel={hudSubLabel} />
     </Screen>
   );
 }
