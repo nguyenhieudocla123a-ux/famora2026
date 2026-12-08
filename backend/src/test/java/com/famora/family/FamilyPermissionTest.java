@@ -274,7 +274,7 @@ class FamilyPermissionTest extends IntegrationTest {
     @Test
     @DisplayName("memberCount tính cả người thân chưa có tài khoản và không đếm trùng tài khoản đã liên kết")
     void memberCountIncludesUnlinkedRelativesWithoutDoubleCounting() throws Exception {
-        String personId = TestApi.read(
+        int personId = TestApi.read(
                 api.post(admin, base() + "/persons", "{\"fullName\": \"Bé Bo\"}").andExpect(status().isCreated()),
                 "$.id");
         api.get(admin, "/api/families").andExpect(status().isOk())
