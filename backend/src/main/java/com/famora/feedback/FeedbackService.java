@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
+import com.famora.notification.realtime.AdminSyncNotifier;
 import com.famora.user.UserRepository;
 import com.famora.user.UserStatus;
 
@@ -21,10 +22,12 @@ public class FeedbackService {
 
     private final JdbcTemplate jdbc;
     private final UserRepository users;
+    private final AdminSyncNotifier adminSync;
 
-    public FeedbackService(JdbcTemplate jdbc, UserRepository users) {
+    public FeedbackService(JdbcTemplate jdbc, UserRepository users, AdminSyncNotifier adminSync) {
         this.jdbc = jdbc;
         this.users = users;
+        this.adminSync = adminSync;
     }
 
     @Transactional
@@ -54,6 +57,7 @@ public class FeedbackService {
 
         log.info("Feedback #{} submitted by user {} (category={}, platform={}, appVersion={})",
                 saved != null ? saved.id() : null, userId, req.category(), platform, appVersion);
+        adminSync.notifyAdmins();
         return saved;
     }
 

@@ -4,7 +4,6 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withSequence,
   withSpring,
@@ -25,6 +24,7 @@ import { CalendarScreen } from '../../features/calendar/screens/CalendarScreen';
 import { FamilyListScreen } from '../../features/family/screens/FamilyListScreen';
 import { UtilitiesScreen } from '../../features/utilities/screens/UtilitiesScreen';
 import { ProfileScreen } from '../../features/profile/screens/ProfileScreen';
+import { CurvedTabBar, type CurvedTabItemConfig } from './CurvedTabBar';
 import type { MainTabParamList, RootStackParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -45,57 +45,10 @@ const TAB_LABEL_KEYS: Record<keyof MainTabParamList, 'tabHome' | 'tabCalendar' |
   Profile: 'tabProfile',
 };
 
-function FloatingTabItem({
-  routeName,
-  label,
-  focused,
-  onPress,
-}: {
-  routeName: keyof MainTabParamList;
-  label: string;
-  focused: boolean;
-  onPress: () => void;
-}) {
-  const Icon = TAB_ICONS[routeName];
-  const reduce = useReducedMotion();
-  const scale = useSharedValue(1);
-
-  useEffect(() => {
-    if (focused && !reduce) {
-      scale.value = 0.88;
-      scale.value = withSpring(1, { damping: 12, stiffness: 220 });
-    }
-  }, [focused, reduce, scale]);
-
-  const anim = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  const { palette } = usePreferences();
-  const tint = focused ? palette.primary : palette.textSecondary;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.item, focused && { backgroundColor: palette.primarySoft }]}
-      accessibilityRole="tab"
-      accessibilityState={{ selected: focused }}
-      accessibilityLabel={label}
-    >
-      <Animated.View style={[styles.itemInner, anim]}>
-        <Icon color={tint} size={20} strokeWidth={focused ? 2.3 : 1.9} />
-        <AppText style={[styles.label, { color: tint }]} numberOfLines={1} maxFontSizeMultiplier={1}>
-          {label}
-        </AppText>
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 const FAB = 56;
 const FAB_EDGE = 14;
-/** Pill bar height (48 item + 2*5 padding + border). */
-const BAR_H = 60;
+/** Pill bar height + floating active bubble clearance. */
+const BAR_H = 82;
 
 /** Where the user last left the "+" button; kept for the whole app session. */
 let savedFab: { right: boolean; y: number } | null = null;
@@ -197,20 +150,12 @@ function QuickAddFab({
 function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
-  const { t, palette, themeMode, appTheme } = usePreferences();
+  const { t, palette } = usePreferences();
   const { activeFamily, personalCalendar } = useSession();
   const [quickOpen, setQuickOpen] = useState(false);
   const [fabPos, setFabPos] = useState(savedFab ?? { right: true, y: 0 });
   const { height: screenH } = useWindowDimensions();
   const today = todayVn();
-  const bottomPad = Math.max(insets.bottom, spacing.sm);
-  const glassBg =
-    appTheme === 'dem_huyen'
-      ? 'rgba(24, 32, 44, 0.96)'
-      : themeMode === 'dark'
-        ? 'rgba(43, 22, 27, 0.96)'
-        : 'rgba(255, 255, 255, 0.98)';
-  const glassBorder = themeMode === 'dark' ? 'rgba(255, 235, 220, 0.14)' : palette.border;
   if (keyboardHeight > 0 && !quickOpen) {
     return null;
   }
@@ -236,39 +181,35 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
     });
   };
 
+  const items: CurvedTabItemConfig[] = state.routes.map(route => {
+    const name = route.name as keyof MainTabParamList;
+    return {
+      key: route.key,
+      routeName: route.name,
+      label: t(TAB_LABEL_KEYS[name]),
+      icon: TAB_ICONS[name],
+    };
+  });
+
   return (
     <>
-      <View
-        style={[styles.barWrap, { paddingBottom: bottomPad }]}
-        pointerEvents="box-none"
-      >
-        <View style={[styles.pillBar, { backgroundColor: glassBg, borderColor: glassBorder }]}>
-          {state.routes.map((route, idx) => {
-            const name = route.name as keyof MainTabParamList;
-            const focused = state.index === idx;
-            return (
-              <FloatingTabItem
-                key={route.key}
-                routeName={name}
-                label={t(TAB_LABEL_KEYS[name])}
-                focused={focused}
-                onPress={() => {
-                  playSound('tab', 0.8);
-                  const event = navigation.emit({
-                    type: 'tabPress',
-                    target: route.key,
-                    canPreventDefault: true,
-                  });
-                  if (!focused && !event.defaultPrevented) {
-                    navigation.navigate(route.name);
-                  }
-                }}
-              />
-            );
-          })}
-        </View>
-
-      </View>
+      <CurvedTabBar
+        items={items}
+        activeIndex={state.index}
+        bottomInset={insets.bottom}
+        onSelect={idx => {
+          const route = state.routes[idx];
+          const focused = state.index === idx;
+          const event = navigation.emit({
+            type: 'tabPress',
+            target: route.key,
+            canPreventDefault: true,
+          });
+          if (!focused && !event.defaultPrevented) {
+            navigation.navigate(route.name);
+          }
+        }}
+      />
 
       <QuickAddFab
         open={quickOpen}

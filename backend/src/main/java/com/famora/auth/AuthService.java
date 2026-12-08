@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.famora.admin.AdminEmails;
 import com.famora.auth.dto.LoginRequest;
 import com.famora.auth.dto.RegisterRequest;
 import com.famora.auth.dto.TokenResponse;
@@ -18,7 +19,9 @@ import com.famora.common.exception.ErrorCode;
 import com.famora.common.security.RateLimiterService;
 import com.famora.common.security.TokenBlacklistService;
 import com.famora.common.security.TokenService;
+import com.famora.notification.realtime.AdminSyncNotifier;
 import com.famora.user.PhoneNormalizer;
+import com.famora.user.SystemRole;
 import com.famora.user.User;
 import com.famora.user.UserRepository;
 import com.famora.user.UserResponse;
@@ -38,17 +41,22 @@ public class AuthService {
     private final RefreshTokenService refreshTokens;
     private final TokenBlacklistService blacklist;
     private final RateLimiterService rateLimiter;
+    private final AdminEmails adminEmails;
+    private final AdminSyncNotifier adminSync;
     /** Compared against when the email is unknown, so a wrong email takes as long as a wrong password. */
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder passwords, TokenService accessTokens,
-            RefreshTokenService refreshTokens, TokenBlacklistService blacklist, RateLimiterService rateLimiter) {
+            RefreshTokenService refreshTokens, TokenBlacklistService blacklist, RateLimiterService rateLimiter,
+            AdminEmails adminEmails, AdminSyncNotifier adminSync) {
         this.users = users;
         this.passwords = passwords;
         this.accessTokens = accessTokens;
         this.refreshTokens = refreshTokens;
         this.blacklist = blacklist;
         this.rateLimiter = rateLimiter;
+        this.adminEmails = adminEmails;
+        this.adminSync = adminSync;
         this.dummyHash = passwords.encode("famora-timing-guard");
     }
 
@@ -69,6 +77,7 @@ public class AuthService {
             User user = new User(email, passwords.encode(req.password()), req.fullName().trim());
             user.setPhone(phone);
             User saved = users.saveAndFlush(user);
+            adminSync.notifyAdmins();
             return UserResponse.from(saved);
         } catch (DataIntegrityViolationException raced) {
             if (phone != null && users.existsByPhone(phone)) {
@@ -102,6 +111,7 @@ public class AuthService {
     /** A fresh session for someone already proven to be {@code user} (password, or Google in GoogleAuthService). */
     @Transactional
     public TokenResponse issueTokens(User user) {
+        promoteConfiguredAdmin(user);
         return pair(user, refreshTokens.issue(user.getId()));
     }
 
@@ -119,6 +129,17 @@ public class AuthService {
     public void logout(long userId, String jti, Instant accessExpiresAt, String refreshToken) {
         refreshTokens.revoke(refreshToken, userId);
         blacklist.blacklist(jti, accessExpiresAt);
+    }
+
+    /**
+     * {@code ADMIN_EMAILS} may name an account that did not exist when the backend started, or the operator may
+     * have added the email afterwards. Promote it the moment it signs in instead of waiting for a restart.
+     */
+    private void promoteConfiguredAdmin(User user) {
+        if (user.getSystemRole() != SystemRole.ADMIN && adminEmails.contains(user.getEmail())) {
+            user.setSystemRole(SystemRole.ADMIN);
+            users.saveAndFlush(user);
+        }
     }
 
     private TokenResponse pair(User user, RefreshTokenService.Issued refresh) {

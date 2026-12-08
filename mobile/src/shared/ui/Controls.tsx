@@ -158,5 +158,5 @@ const styles = StyleSheet.create({
     minHeight: touch.minHeight + 8,
     paddingVertical: spacing.sm,
   },
-  flex: { flex: 1, gap: 2 },
+  flex: { flex: 1, minWidth: 0, gap: 2 },
 });

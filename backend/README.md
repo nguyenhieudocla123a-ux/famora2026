@@ -57,6 +57,24 @@ Người không phải thành viên luôn nhận **404** (không lộ gia đình
 
 Mọi lỗi trả về dạng RFC 7807 `ProblemDetail` kèm `code` và `timestamp`.
 
+## Quản trị hệ thống
+
+Có hai vai trò ADMIN khác nhau:
+
+- `family_members.role = 'ADMIN'`: quản trị **một gia đình** (mời thành viên, sửa sự kiện...).
+- `users.system_role = 'ADMIN'`: quản trị **toàn hệ thống**, mới thấy mục "Quản trị" trong Hồ sơ và dùng được `/api/admin/**`.
+
+Để cấp quyền hệ thống, đặt biến môi trường `ADMIN_EMAILS` cho backend (cách nhau bằng dấu phẩy), ví dụ
+`ADMIN_EMAILS=ban@example.com`. Backend nâng quyền lúc khởi động và **mỗi lần account đó đăng nhập**, nên
+account tạo sau khi deploy vẫn được nâng quyền mà không cần khởi động lại. Sau đó mở lại app (hoặc đăng nhập
+lại) để app tải lại hồ sơ.
+
+Trên database đã có, có thể nâng trực tiếp:
+
+```sql
+UPDATE users SET system_role = 'ADMIN', updated_at = now() WHERE email = 'ban@example.com';
+```
+
 ## Âm lịch
 
 `com.famora.calendar.lunar` là Java thuần (không Spring): thuật toán thiên văn của Hồ Ngọc Đức tính theo

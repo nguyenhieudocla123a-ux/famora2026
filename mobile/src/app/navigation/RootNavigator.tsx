@@ -26,8 +26,8 @@ import { ChangePasswordScreen } from '../../features/profile/screens/ChangePassw
 import { LegalDocumentScreen } from '../../features/profile/screens/LegalDocumentScreen';
 import { FeedbackScreen } from '../../features/profile/screens/FeedbackScreen';
 import { DeleteAccountScreen } from '../../features/profile/screens/DeleteAccountScreen';
-import { AdminDashboardScreen } from '../../features/admin/screens/AdminDashboardScreen';
 import { MainTabs } from './MainTabs';
+import { AdminTabs } from './AdminTabs';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -38,6 +38,7 @@ const SPLASH_MS = 1200;
 export function RootNavigator() {
   const { palette, t } = usePreferences();
   const status = useAppSelector(s => s.auth.status);
+  const user = useAppSelector(s => s.auth.user);
   const [minSplash, setMinSplash] = useState(true);
 
   useEffect(() => {
@@ -48,6 +49,7 @@ export function RootNavigator() {
   // while booting, the stored refresh token is being exchanged for a session
   const booting = minSplash || status === 'booting';
   const signedIn = status === 'signedIn';
+  const isAdmin = user?.systemRole === 'ADMIN';
 
   return (
     <Stack.Navigator
@@ -68,6 +70,13 @@ export function RootNavigator() {
           <Stack.Screen name="Register" component={RegisterScreen} />
           <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
         </Stack.Group>
+      ) : isAdmin ? (
+        <>
+          <Stack.Screen name="AdminMain" component={AdminTabs} options={{ headerShown: false }} />
+          <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t('navSettings') }} />
+          <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: t('navEditProfile') }} />
+          <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: t('navChangePassword') }} />
+        </>
       ) : (
         <>
           <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
@@ -90,7 +99,6 @@ export function RootNavigator() {
           <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: t('navChangePassword') }} />
           <Stack.Screen name="Feedback" component={FeedbackScreen} options={{ title: t('navFeedback') }} />
           <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: t('navDeleteAccount') }} />
-          <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ title: t('navAdmin') }} />
         </>
       )}
       {!booting && (

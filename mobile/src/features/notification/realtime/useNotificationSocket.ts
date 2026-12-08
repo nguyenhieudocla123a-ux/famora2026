@@ -22,6 +22,7 @@ const VALID_SCOPES = new Set([
   'Reminders',
   'Notifications',
   'Settings',
+  'Admin',
 ]);
 
 type SyncScope =
@@ -34,9 +35,11 @@ type SyncScope =
   | 'Events'
   | 'Reminders'
   | 'Notifications'
-  | 'Settings';
+  | 'Settings'
+  | 'Admin';
 
 const RECONNECT_SCOPES: SyncScope[] = [
+  'Me',
   'Notifications',
   'Families',
   'Family',
@@ -44,21 +47,25 @@ const RECONNECT_SCOPES: SyncScope[] = [
   'Invitations',
   'Persons',
   'Events',
+  'Settings',
 ];
+
+const ADMIN_RECONNECT_SCOPES: SyncScope[] = ['Me', 'Admin'];
 
 /**
  * While signed in, keeps a STOMP connection to /ws so notifications AND shared family changes
  * (member joined/left/role changed, event created/edited/deleted, relatives updated, family edited/dissolved)
  * reflect on all connected devices immediately.
  */
-export function useNotificationSocket(enabled: boolean) {
+export function useNotificationSocket(enabled: boolean, isAdmin = false) {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
     if (!enabled) {
       return;
     }
-    const refreshAll = () => dispatch(baseApi.util.invalidateTags(RECONNECT_SCOPES));
+    const scopes = isAdmin ? ADMIN_RECONNECT_SCOPES : RECONNECT_SCOPES;
+    const refreshAll = () => dispatch(baseApi.util.invalidateTags(scopes));
 
     const client = new Client({
       brokerURL: WS_URL,
@@ -115,5 +122,5 @@ export function useNotificationSocket(enabled: boolean) {
       sub.remove();
       client.deactivate();
     };
-  }, [enabled, dispatch]);
+  }, [enabled, isAdmin, dispatch]);
 }

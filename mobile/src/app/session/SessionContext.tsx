@@ -6,6 +6,7 @@ import { logout } from '../../features/auth/authSlice';
 import { useGetFamiliesQuery, useGetPersonalCalendarQuery } from '../../features/family/api/familyApi';
 import { useGetUnreadCountQuery } from '../../features/notification/api/notificationApi';
 import { useNotificationSocket } from '../../features/notification/realtime/useNotificationSocket';
+import { useGetMeQuery } from '../../features/profile/api/profileApi';
 
 interface SessionValue {
   user: UserProfile | null;
@@ -25,16 +26,20 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const dispatch = useAppDispatch();
   const { user, status } = useAppSelector(s => s.auth);
-  const { data: families = [], isLoading: familiesLoading } = useGetFamiliesQuery(undefined, {
-    skip: status !== 'signedIn',
-  });
   const signedIn = status === 'signedIn';
+  const isAdmin = user?.systemRole === 'ADMIN';
+  const skipUserQueries = !signedIn || isAdmin;
+  // refreshes the profile (and so the system role) on start, on foreground, and on a "Me" sync event
+  useGetMeQuery(undefined, { skip: !signedIn });
+  const { data: families = [], isLoading: familiesLoading } = useGetFamiliesQuery(undefined, {
+    skip: skipUserQueries,
+  });
   const { data: personalCalendar = null } = useGetPersonalCalendarQuery(undefined, {
-    skip: !signedIn,
+    skip: skipUserQueries,
   });
   const [activeFamilyId, setActiveFamilyId] = useState<string | null>(null);
-  const { data: unreadCount = 0 } = useGetUnreadCountQuery(undefined, { skip: !signedIn });
-  useNotificationSocket(signedIn);
+  const { data: unreadCount = 0 } = useGetUnreadCountQuery(undefined, { skip: skipUserQueries });
+  useNotificationSocket(signedIn, isAdmin);
 
   const [soundOn, setSoundOn] = useState(true);
 

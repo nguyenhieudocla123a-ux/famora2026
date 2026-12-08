@@ -109,8 +109,8 @@ export function FeedbackScreen({ navigation }: RootScreenProps<'Feedback'>) {
 const styles = StyleSheet.create({
   content: { gap: spacing.md },
   introCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
-  iconWrap: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  flex: { flex: 1, gap: 2 },
+  iconWrap: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  flex: { flex: 1, minWidth: 0, gap: 2 },
   formCard: { padding: spacing.lg, gap: spacing.md },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs + 2 },
 });

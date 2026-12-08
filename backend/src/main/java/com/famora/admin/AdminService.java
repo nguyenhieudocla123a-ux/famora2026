@@ -4,9 +4,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +19,8 @@ import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
 import com.famora.feedback.FeedbackCategory;
 import com.famora.feedback.FeedbackStatus;
+import com.famora.notification.realtime.AdminSyncNotifier;
+import com.famora.notification.realtime.RealtimeSyncRequested;
 import com.famora.user.SystemRole;
 import com.famora.user.User;
 import com.famora.user.UserRepository;
@@ -28,11 +33,16 @@ public class AdminService {
     private final JdbcTemplate jdbc;
     private final UserRepository users;
     private final RefreshTokenService refreshTokens;
+    private final AdminSyncNotifier adminSync;
+    private final ApplicationEventPublisher publisher;
 
-    public AdminService(JdbcTemplate jdbc, UserRepository users, RefreshTokenService refreshTokens) {
+    public AdminService(JdbcTemplate jdbc, UserRepository users, RefreshTokenService refreshTokens,
+            AdminSyncNotifier adminSync, ApplicationEventPublisher publisher) {
         this.jdbc = jdbc;
         this.users = users;
         this.refreshTokens = refreshTokens;
+        this.adminSync = adminSync;
+        this.publisher = publisher;
     }
 
     private User requireAdmin(long callerId) {
@@ -48,6 +58,36 @@ public class AdminService {
     @Transactional(readOnly = true)
     public AdminOverviewResponse overview(long callerId) {
         requireAdmin(callerId);
+        List<AdminOverviewResponse.DailyActivity> daily = jdbc.query("""
+                SELECT d::date AS day,
+                       (SELECT COUNT(*) FROM users u
+                        WHERE u.status <> 'DELETED'
+                          AND (u.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = d::date) AS signups,
+                       (SELECT COUNT(*) FROM user_feedback f
+                        WHERE (f.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = d::date) AS feedback,
+                       (SELECT COUNT(*) FROM family_events e
+                        WHERE e.deleted_at IS NULL
+                          AND (e.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = d::date) AS events
+                FROM generate_series(
+                         (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 6,
+                         (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,
+                         interval '1 day') AS d
+                ORDER BY d
+                """, (rs, rowNum) -> new AdminOverviewResponse.DailyActivity(
+                rs.getObject("day", java.time.LocalDate.class),
+                rs.getLong("signups"),
+                rs.getLong("feedback"),
+                rs.getLong("events")));
+
+        Map<String, Long> byCategory = new LinkedHashMap<>();
+        for (FeedbackCategory c : FeedbackCategory.values()) {
+            byCategory.put(c.name(), 0L);
+        }
+        jdbc.query("SELECT category, COUNT(*) AS n FROM user_feedback GROUP BY category",
+                rs -> {
+                    byCategory.put(rs.getString("category"), rs.getLong("n"));
+                });
+
         return jdbc.queryForObject("""
                 SELECT
                     (SELECT COUNT(*) FROM users WHERE status <> 'DELETED') AS total_users,
@@ -57,6 +97,8 @@ public class AdminService {
                     (SELECT COUNT(*) FROM family_events WHERE deleted_at IS NULL) AS total_events,
                     (SELECT COUNT(*) FROM user_feedback WHERE status = 'NEW') AS new_feedback_count,
                     (SELECT COUNT(*) FROM user_feedback WHERE status = 'IN_PROGRESS') AS in_progress_feedback_count,
+                    (SELECT COUNT(*) FROM user_feedback WHERE status = 'RESOLVED') AS resolved_feedback_count,
+                    (SELECT COUNT(*) FROM user_feedback WHERE status = 'DISMISSED') AS dismissed_feedback_count,
                     (SELECT COUNT(*) FROM user_feedback) AS total_feedback_count
                 """, (rs, rowNum) -> new AdminOverviewResponse(
                 rs.getLong("total_users"),
@@ -66,7 +108,11 @@ public class AdminService {
                 rs.getLong("total_events"),
                 rs.getLong("new_feedback_count"),
                 rs.getLong("in_progress_feedback_count"),
-                rs.getLong("total_feedback_count")));
+                rs.getLong("resolved_feedback_count"),
+                rs.getLong("dismissed_feedback_count"),
+                rs.getLong("total_feedback_count"),
+                daily,
+                byCategory));
     }
 
     @Transactional(readOnly = true)
@@ -107,7 +153,7 @@ public class AdminService {
         if (updated == 0) {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
-        return jdbc.query("""
+        AdminFeedbackItem result = jdbc.query("""
                 SELECT f.id, f.user_id, u.full_name, u.email, f.category, f.message,
                        f.app_version, f.platform, f.status, f.admin_note, f.handled_at, f.created_at
                 FROM user_feedback f
@@ -117,6 +163,8 @@ public class AdminService {
                 .stream()
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        adminSync.notifyAdmins();
+        return result;
     }
 
     @Transactional(readOnly = true)
@@ -171,7 +219,9 @@ public class AdminService {
         users.saveAndFlush(target);
         if (nextStatus == UserStatus.LOCKED) {
             refreshTokens.revokeAll(targetUserId);
+            publisher.publishEvent(new RealtimeSyncRequested(List.of(targetUserId), List.of("Me")));
         }
+        adminSync.notifyAdmins();
         Long familyCount = jdbc.queryForObject("""
                 SELECT COUNT(*)
                 FROM family_members m

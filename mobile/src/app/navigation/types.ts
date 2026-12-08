@@ -11,12 +11,20 @@ export type MainTabParamList = {
   Profile: undefined;
 };
 
+export type AdminTabParamList = {
+  AdminOverview: undefined;
+  AdminFeedback: undefined;
+  AdminUsers: undefined;
+  AdminProfile: undefined;
+};
+
 export type RootStackParamList = {
   Splash: undefined;
   Login: undefined;
   Register: undefined;
   ForgotPassword: { initialEmail?: string } | undefined;
   Main: NavigatorScreenParams<MainTabParamList>;
+  AdminMain: NavigatorScreenParams<AdminTabParamList>;
   FamilyDetail: { familyId: string };
   FamilyMembers: { familyId: string };
   FamilyTree: { familyId: string };
@@ -59,7 +67,6 @@ export type RootStackParamList = {
   LegalDocument: { doc: 'privacy' | 'terms' };
   Feedback: undefined;
   DeleteAccount: undefined;
-  AdminDashboard: undefined;
 };
 
 export type RootScreenProps<T extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, T>;

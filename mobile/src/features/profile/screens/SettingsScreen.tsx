@@ -23,6 +23,7 @@ import {
   type WeekStart,
 } from '../../../shared/theme';
 import { playSound } from '../../../shared/sound/soundEngine';
+import { APP_VERSION } from '../../../shared/config/appInfo';
 import { runAction } from '../../../shared/api/runAction';
 import { useSession } from '../../../app/session/SessionContext';
 import type { RootScreenProps } from '../../../app/navigation/types';
@@ -31,7 +32,8 @@ import { MySettings, useGetMySettingsQuery, useUpdateMySettingsMutation } from '
 const TIMES = ['06:00', '08:00', '19:00'];
 
 export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
-  const { soundOn, toggleSound } = useSession();
+  const { user, soundOn, toggleSound } = useSession();
+  const isAdmin = user?.systemRole === 'ADMIN';
   const {
     appTheme,
     setAppTheme,
@@ -47,7 +49,7 @@ export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
     t,
   } = usePreferences();
 
-  const { data, isLoading, isError, refetch } = useGetMySettingsQuery();
+  const { data, isLoading, isError, refetch } = useGetMySettingsQuery(undefined, { skip: isAdmin });
   const [save, { isLoading: saving }] = useUpdateMySettingsMutation();
   const [draft, setDraft] = useState<MySettings | null>(null);
 
@@ -57,18 +59,25 @@ export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
     }
   }, [data, draft]);
 
-  if (isLoading || (data && !draft)) {
+  if (!isAdmin && (isLoading || (data && !draft))) {
     return <LoadingState />;
   }
-  if (isError || !draft) {
+  if (!isAdmin && (isError || !draft)) {
     return <ErrorState onRetry={refetch} />;
   }
 
-  const dirty = data !== undefined && JSON.stringify(draft) !== JSON.stringify(data);
-  const set = <K extends keyof MySettings>(key: K) => (value: MySettings[K]) => setDraft({ ...draft, [key]: value });
-  const times = TIMES.includes(draft.remindTime) ? TIMES : [...TIMES, draft.remindTime].sort();
+  const dirty = !isAdmin && data !== undefined && draft !== null && JSON.stringify(draft) !== JSON.stringify(data);
+  const set = <K extends keyof MySettings>(key: K) => (value: MySettings[K]) => {
+    if (draft) {
+      setDraft({ ...draft, [key]: value });
+    }
+  };
+  const times = draft ? (TIMES.includes(draft.remindTime) ? TIMES : [...TIMES, draft.remindTime].sort()) : TIMES;
 
   const onSave = async () => {
+    if (!draft) {
+      return;
+    }
     if (await runAction(() => save(draft).unwrap().then(() => true))) {
       navigation.goBack();
     }
@@ -160,76 +169,89 @@ export function SettingsScreen({ navigation }: RootScreenProps<'Settings'>) {
             value={effectsEnabled}
             onChange={setEffectsEnabled}
           />
+          {isAdmin && (
+            <>
+              <Divider />
+              <SwitchRow
+                label={t('settingsSound')}
+                description={t('settingsSoundSub')}
+                value={soundOn}
+                onChange={toggleSound}
+              />
+            </>
+          )}
         </Card>
       </View>
 
-      <View style={styles.section}>
-        <SectionHeader title={t('settingsCalendar')} />
-        <Card style={styles.card}>
-          <View style={styles.option}>
-            <AppText variant="bodyStrong">{t('settingsWeekStart')}</AppText>
-            <Segmented<WeekStart>
-              accessibilityLabel={t('settingsWeekStart')}
-              value={weekStartsOn}
-              onChange={setWeekStartsOn}
-              options={[
-                { value: 'MON', label: t('settingsWeekMon') },
-                { value: 'SUN', label: t('settingsWeekSun') },
-              ]}
+      {!isAdmin && draft && (
+        <View style={styles.section}>
+          <SectionHeader title={t('settingsCalendar')} />
+          <Card style={styles.card}>
+            <View style={styles.option}>
+              <AppText variant="bodyStrong">{t('settingsWeekStart')}</AppText>
+              <Segmented<WeekStart>
+                accessibilityLabel={t('settingsWeekStart')}
+                value={weekStartsOn}
+                onChange={setWeekStartsOn}
+                options={[
+                  { value: 'MON', label: t('settingsWeekMon') },
+                  { value: 'SUN', label: t('settingsWeekSun') },
+                ]}
+              />
+            </View>
+            <Divider />
+            <View style={styles.option}>
+              <AppText variant="bodyStrong">{t('settingsDefaultView')}</AppText>
+              <Segmented
+                accessibilityLabel={t('settingsDefaultView')}
+                value={draft.calendarView}
+                onChange={set('calendarView')}
+                options={[
+                  { value: 'SOLAR', label: t('calendarSolar') },
+                  { value: 'LUNAR', label: t('calendarLunar') },
+                ]}
+              />
+            </View>
+            <Divider />
+            <View style={styles.option}>
+              <AppText variant="bodyStrong">{t('settingsRemindTime')}</AppText>
+              <Segmented
+                accessibilityLabel={t('settingsRemindTime')}
+                value={draft.remindTime}
+                onChange={set('remindTime')}
+                options={times.map(tm => ({ value: tm, label: tm.replace(/^0/, '') }))}
+              />
+              <AppText variant="caption" color={palette.textSecondary}>
+                {t('settingsRemindTimeSub')}
+              </AppText>
+            </View>
+            <Divider />
+            <SwitchRow
+              label={t('settingsDeathExtra')}
+              description={t('settingsDeathExtraSub')}
+              value={draft.deathAnniversaryExtra}
+              onChange={set('deathAnniversaryExtra')}
             />
-          </View>
-          <Divider />
-          <View style={styles.option}>
-            <AppText variant="bodyStrong">{t('settingsDefaultView')}</AppText>
-            <Segmented
-              accessibilityLabel={t('settingsDefaultView')}
-              value={draft.calendarView}
-              onChange={set('calendarView')}
-              options={[
-                { value: 'SOLAR', label: t('calendarSolar') },
-                { value: 'LUNAR', label: t('calendarLunar') },
-              ]}
+            <Divider />
+            <SwitchRow
+              label={t('settingsNewEvents')}
+              description={t('settingsNewEventsSub')}
+              value={draft.notifyNewEvents}
+              onChange={set('notifyNewEvents')}
             />
-          </View>
-          <Divider />
-          <View style={styles.option}>
-            <AppText variant="bodyStrong">{t('settingsRemindTime')}</AppText>
-            <Segmented
-              accessibilityLabel={t('settingsRemindTime')}
-              value={draft.remindTime}
-              onChange={set('remindTime')}
-              options={times.map(tm => ({ value: tm, label: tm.replace(/^0/, '') }))}
+            <Divider />
+            <SwitchRow
+              label={t('settingsSound')}
+              description={t('settingsSoundSub')}
+              value={soundOn}
+              onChange={toggleSound}
             />
-            <AppText variant="caption" color={palette.textSecondary}>
-              {t('settingsRemindTimeSub')}
-            </AppText>
-          </View>
-          <Divider />
-          <SwitchRow
-            label={t('settingsDeathExtra')}
-            description={t('settingsDeathExtraSub')}
-            value={draft.deathAnniversaryExtra}
-            onChange={set('deathAnniversaryExtra')}
-          />
-          <Divider />
-          <SwitchRow
-            label={t('settingsNewEvents')}
-            description={t('settingsNewEventsSub')}
-            value={draft.notifyNewEvents}
-            onChange={set('notifyNewEvents')}
-          />
-          <Divider />
-          <SwitchRow
-            label={t('settingsSound')}
-            description={t('settingsSoundSub')}
-            value={soundOn}
-            onChange={toggleSound}
-          />
-        </Card>
-      </View>
+          </Card>
+        </View>
+      )}
 
       <AppText variant="caption" color={palette.textSecondary} align="center">
-        Famora 0.1.0
+        Famora v{APP_VERSION}
       </AppText>
     </Screen>
   );

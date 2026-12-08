@@ -18,7 +18,7 @@ export function SectionHeader({ title, icon: Icon, iconColor, actionLabel, onAct
     <View style={styles.row}>
       <View style={styles.title}>
         {Icon && <Icon size={iconSize.md} color={iconColor ?? palette.primary} strokeWidth={2} />}
-        <AppText variant="title" accessibilityRole="header">
+        <AppText variant="title" accessibilityRole="header" style={styles.titleText}>
           {title}
         </AppText>
       </View>
@@ -40,7 +40,8 @@ export function SectionHeader({ title, icon: Icon, iconColor, actionLabel, onAct
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
-  action: { minHeight: touch.minHeight - 8, justifyContent: 'center', paddingLeft: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  title: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  titleText: { flexShrink: 1 },
+  action: { flexShrink: 0, minHeight: touch.minHeight - 8, justifyContent: 'center', paddingLeft: spacing.sm },
 });

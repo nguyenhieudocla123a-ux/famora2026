@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
+import com.famora.notification.realtime.RealtimeSyncRequested;
 
 /** In-app notifications. Every read or change is limited to the caller's own notifications. */
 @Service
@@ -72,11 +73,13 @@ public class NotificationService {
         notifications.findByIdAndUserId(notificationId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND))
                 .markRead(Instant.now(clock));
+        publisher.publishEvent(new RealtimeSyncRequested(List.of(userId), List.of("Notifications")));
     }
 
     @Transactional
     public void markAllRead(long userId) {
         notifications.markAllRead(userId, Instant.now(clock));
+        publisher.publishEvent(new RealtimeSyncRequested(List.of(userId), List.of("Notifications")));
     }
 
     /** Housekeeping: notifications older than {@code before} are deleted for good (technical data). */

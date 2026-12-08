@@ -3,11 +3,14 @@ package com.famora.user.settings;
 import java.time.LocalTime;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.famora.notification.realtime.RealtimeSyncRequested;
 
 /**
  * Each person's own settings: when reminders arrive, extra reminders for death anniversaries, whether to hear
@@ -53,6 +56,7 @@ public class UserSettingsService {
                 || before.deathAnniversaryExtra() != next.deathAnniversaryExtra()) {
             publisher.publishEvent(new UserSettingsChanged(userId));
         }
+        publisher.publishEvent(new RealtimeSyncRequested(List.of(userId), List.of("Settings")));
         return next;
     }
 

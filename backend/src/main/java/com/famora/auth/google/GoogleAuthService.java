@@ -9,6 +9,7 @@ import com.famora.auth.AuthService;
 import com.famora.auth.dto.TokenResponse;
 import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
+import com.famora.notification.realtime.AdminSyncNotifier;
 import com.famora.user.User;
 import com.famora.user.UserRepository;
 import com.famora.user.UserStatus;
@@ -33,13 +34,15 @@ public class GoogleAuthService {
     private final UserIdentityRepository identities;
     private final UserRepository users;
     private final AuthService auth;
+    private final AdminSyncNotifier adminSync;
 
     public GoogleAuthService(GoogleTokenVerifier verifier, UserIdentityRepository identities, UserRepository users,
-            AuthService auth) {
+            AuthService auth, AdminSyncNotifier adminSync) {
         this.verifier = verifier;
         this.identities = identities;
         this.users = users;
         this.auth = auth;
+        this.adminSync = adminSync;
     }
 
     @Transactional
@@ -60,7 +63,11 @@ public class GoogleAuthService {
         }
         String email = google.email().trim().toLowerCase(Locale.ROOT);
         User user = users.findByEmail(email)
-                .orElseGet(() -> users.saveAndFlush(new User(email, null, displayName(google, email))));
+                .orElseGet(() -> {
+                    User created = users.saveAndFlush(new User(email, null, displayName(google, email)));
+                    adminSync.notifyAdmins();
+                    return created;
+                });
         identities.save(new UserIdentity(user.getId(), UserIdentity.GOOGLE, google.subject(), email));
         return user;
     }

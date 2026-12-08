@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   Camera,
   FileText,
@@ -10,7 +12,6 @@ import {
   MessageSquareHeart,
   Pencil,
   Settings,
-  ShieldAlert,
   ShieldCheck,
   Trash2,
   X,
@@ -25,7 +26,7 @@ import { formatDate } from '../../../shared/utils/date';
 import { playSound } from '../../../shared/sound/soundEngine';
 import { runAction } from '../../../shared/api/runAction';
 import { useSession } from '../../../app/session/SessionContext';
-import type { TabScreenProps } from '../../../app/navigation/types';
+import type { RootStackParamList } from '../../../app/navigation/types';
 import { useUpdateProfileMutation, useUploadPhotoMutation } from '../api/profileApi';
 
 const AVATAR_PRESETS: Array<{ key: AvatarArt; label: string }> = [
@@ -37,7 +38,8 @@ const AVATAR_PRESETS: Array<{ key: AvatarArt; label: string }> = [
   { key: 'conGai', label: 'Con gái' },
 ];
 
-export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
+export function ProfileScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user, families, signOut } = useSession();
   const { palette, t } = usePreferences();
   const keyboardHeight = useKeyboardHeight();
@@ -136,10 +138,18 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
           <AppText variant="body" color={palette.textSecondary} align="center">
             {user.email}
           </AppText>
-          {user.dateOfBirth && (
-            <AppText variant="caption" color={palette.textSecondary}>
-              {t('profileBornOn')} {formatDate(user.dateOfBirth)} · {families.length} {t('profileFamiliesCount')}
-            </AppText>
+          {user.systemRole === 'ADMIN' ? (
+            <View style={[styles.roleBadge, { backgroundColor: palette.primarySoft }]}>
+              <AppText variant="caption" color={palette.primary}>
+                {t('profileAdminBadge')}
+              </AppText>
+            </View>
+          ) : (
+            user.dateOfBirth && (
+              <AppText variant="caption" color={palette.textSecondary}>
+                {t('profileBornOn')} {formatDate(user.dateOfBirth)} · {families.length} {t('profileFamiliesCount')}
+              </AppText>
+            )
           )}
         </Card>
 
@@ -169,25 +179,18 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
           />
         </Card>
 
-        {user.systemRole === 'ADMIN' && (
-          <Card style={styles.menu}>
-            <ListRow
-              title={t('profileAdminTitle')}
-              subtitle={t('profileAdminSub')}
-              leading={<ShieldAlert size={iconSize.md} color={palette.primary} />}
-              onPress={() => navigation.navigate('AdminDashboard')}
-            />
-          </Card>
-        )}
-
         <Card style={styles.menu}>
-          <ListRow
-            title={t('profileFeedback')}
-            subtitle={t('profileFeedbackSub')}
-            leading={<MessageSquareHeart size={iconSize.md} color={palette.primary} />}
-            onPress={() => navigation.navigate('Feedback')}
-          />
-          <Divider />
+          {user.systemRole !== 'ADMIN' && (
+            <>
+              <ListRow
+                title={t('profileFeedback')}
+                subtitle={t('profileFeedbackSub')}
+                leading={<MessageSquareHeart size={iconSize.md} color={palette.primary} />}
+                onPress={() => navigation.navigate('Feedback')}
+              />
+              <Divider />
+            </>
+          )}
           <ListRow
             title={t('profilePrivacy')}
             leading={<ShieldCheck size={iconSize.md} color={palette.primary} />}
@@ -209,13 +212,17 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
             leading={<LogOut size={iconSize.md} color={palette.danger} />}
             onPress={confirmSignOut}
           />
-          <Divider />
-          <ListRow
-            title={t('profileDeleteAccount')}
-            danger
-            leading={<Trash2 size={iconSize.md} color={palette.danger} />}
-            onPress={() => navigation.navigate('DeleteAccount')}
-          />
+          {user.systemRole !== 'ADMIN' && (
+            <>
+              <Divider />
+              <ListRow
+                title={t('profileDeleteAccount')}
+                danger
+                leading={<Trash2 size={iconSize.md} color={palette.danger} />}
+                onPress={() => navigation.navigate('DeleteAccount')}
+              />
+            </>
+          )}
         </Card>
 
         <AppText variant="caption" color={palette.textSecondary} align="center">
@@ -345,8 +352,9 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: spacing.screen, gap: spacing.lg, paddingBottom: spacing.xxl },
+  content: { padding: spacing.screen, gap: spacing.lg, paddingBottom: 104 },
   profile: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xl },
+  roleBadge: { marginTop: 4, paddingHorizontal: 12, paddingVertical: 4, borderRadius: radius.pill },
   camera: {
     position: 'absolute',
     right: -4,

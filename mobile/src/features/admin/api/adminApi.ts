@@ -5,6 +5,13 @@ import type { FeedbackCategory } from '../../profile/api/profileApi';
 export type FeedbackStatus = 'NEW' | 'IN_PROGRESS' | 'RESOLVED' | 'DISMISSED';
 export type AccountStatus = 'ACTIVE' | 'LOCKED' | 'DELETED';
 
+export interface DailyActivityPoint {
+  date: string;
+  signups: number;
+  feedback: number;
+  events: number;
+}
+
 export interface AdminOverview {
   totalUsers: number;
   activeUsers: number;
@@ -13,7 +20,11 @@ export interface AdminOverview {
   totalEvents: number;
   newFeedbackCount: number;
   inProgressFeedbackCount: number;
+  resolvedFeedbackCount?: number;
+  dismissedFeedbackCount?: number;
   totalFeedbackCount: number;
+  dailyActivity?: DailyActivityPoint[];
+  feedbackByCategory?: Partial<Record<FeedbackCategory, number>>;
 }
 
 export interface AdminFeedbackItem {

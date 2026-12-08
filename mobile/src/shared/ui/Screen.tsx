@@ -2,6 +2,7 @@ import React from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  RefreshControlProps,
   ScrollView,
   StyleSheet,
   View,
@@ -19,10 +20,18 @@ interface ScreenProps {
   edges?: Edge[];
   contentStyle?: StyleProp<ViewStyle>;
   footer?: React.ReactNode;
+  refreshControl?: React.ReactElement<RefreshControlProps>;
 }
 
 /** Page wrapper: theme background, safe areas, edge-to-edge keyboard avoidance, one horizontal gutter. */
-export function Screen({ children, scroll = true, edges = ['left', 'right', 'bottom'], contentStyle, footer }: ScreenProps) {
+export function Screen({
+  children,
+  scroll = true,
+  edges = ['left', 'right', 'bottom'],
+  contentStyle,
+  footer,
+  refreshControl,
+}: ScreenProps) {
   const { palette } = usePreferences();
   const keyboardHeight = useKeyboardHeight();
   const androidKbPad = Platform.OS === 'android' ? keyboardHeight : 0;
@@ -37,6 +46,7 @@ export function Screen({ children, scroll = true, edges = ['left', 'right', 'bot
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       showsVerticalScrollIndicator={false}
+      refreshControl={refreshControl}
     >
       {children}
     </ScrollView>

@@ -15,6 +15,7 @@ import com.famora.auth.RefreshTokenService;
 import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
 import com.famora.family.FamilyAccessService;
+import com.famora.notification.realtime.AdminSyncNotifier;
 import com.famora.notification.realtime.RealtimeSyncRequested;
 
 @Service
@@ -27,10 +28,11 @@ public class UserService {
     private final ApplicationEventPublisher publisher;
     private final UserPhotoService photos;
     private final JdbcTemplate jdbc;
+    private final AdminSyncNotifier adminSync;
 
     public UserService(UserRepository users, PasswordEncoder passwords, RefreshTokenService refreshTokens,
             FamilyAccessService access, ApplicationEventPublisher publisher, UserPhotoService photos,
-            JdbcTemplate jdbc) {
+            JdbcTemplate jdbc, AdminSyncNotifier adminSync) {
         this.photos = photos;
         this.users = users;
         this.passwords = passwords;
@@ -38,6 +40,7 @@ public class UserService {
         this.access = access;
         this.publisher = publisher;
         this.jdbc = jdbc;
+        this.adminSync = adminSync;
     }
 
     @Transactional(readOnly = true)
@@ -71,6 +74,7 @@ public class UserService {
             affectedUsers.addAll(access.activeUserIds(familyId));
         }
         publisher.publishEvent(new RealtimeSyncRequested(affectedUsers, List.of("Me", "Members")));
+        adminSync.notifyAdmins();
         return UserResponse.from(user);
     }
 
@@ -155,6 +159,7 @@ public class UserService {
         if (!affectedUsers.isEmpty()) {
             publisher.publishEvent(new RealtimeSyncRequested(affectedUsers, List.of("Families", "Family", "Members")));
         }
+        adminSync.notifyAdmins();
     }
 
     /** A token for a deleted or locked account is treated as no longer valid. */

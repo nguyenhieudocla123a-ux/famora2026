@@ -50,6 +50,19 @@ export const DEFAULT_SETTINGS: MySettings = {
  */
 export const profileApi = baseApi.injectEndpoints({
   endpoints: build => ({
+    /**
+     * The account on the server. The session uses this on start and whenever the realtime socket says
+     * something about "Me" changed, so a role granted outside the app takes effect without signing out.
+     */
+    getMe: build.query<UserProfile, void>({
+      query: () => '/api/users/me',
+      transformResponse: (u: UserDto) => toUser(u),
+      providesTags: ['Me'],
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        const { data } = await queryFulfilled;
+        dispatch(userUpdated(data));
+      },
+    }),
     /** A photo from the camera or the gallery (base64 of a shrunk JPEG); becomes the avatar for the family. */
     uploadPhoto: build.mutation<UserProfile, { data: string }>({
       query: body => ({ url: '/api/users/me/photo', method: 'PUT', body }),
@@ -102,6 +115,7 @@ export const profileApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetMeQuery,
   useUpdateProfileMutation,
   useUploadPhotoMutation,
   useChangePasswordMutation,

@@ -157,8 +157,8 @@ export function LegalDocumentScreen({ route }: RootScreenProps<'LegalDocument'>)
 const styles = StyleSheet.create({
   content: { gap: spacing.md },
   heroCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
-  iconWrap: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  heroText: { flex: 1, gap: 2 },
+  iconWrap: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  heroText: { flex: 1, minWidth: 0, gap: 2 },
   bodyCard: { padding: spacing.lg, gap: spacing.md },
   sectionWrap: { gap: spacing.xs + 2 },
   bodyText: { lineHeight: 22 },

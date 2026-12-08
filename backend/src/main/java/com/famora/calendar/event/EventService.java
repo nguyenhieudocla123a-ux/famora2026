@@ -28,6 +28,7 @@ import com.famora.common.config.ClockConfig;
 import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
 import com.famora.family.FamilyAccessService;
+import com.famora.notification.realtime.AdminSyncNotifier;
 import com.famora.notification.realtime.RealtimeSyncRequested;
 
 /**
@@ -44,14 +45,16 @@ public class EventService {
     private final FamilyAccessService access;
     private final PersonLookup persons;
     private final ApplicationEventPublisher publisher;
+    private final AdminSyncNotifier adminSync;
     private final Clock clock;
 
     public EventService(FamilyEventRepository events, FamilyAccessService access, PersonLookup persons,
-            ApplicationEventPublisher publisher, Clock clock) {
+            ApplicationEventPublisher publisher, AdminSyncNotifier adminSync, Clock clock) {
         this.events = events;
         this.access = access;
         this.persons = persons;
         this.publisher = publisher;
+        this.adminSync = adminSync;
         this.clock = clock;
     }
 
@@ -66,6 +69,7 @@ public class EventService {
         publisher.publishEvent(new EventCreated(saved.getId(), userId));
         publisher.publishEvent(
                 new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Events", "Family")));
+        adminSync.notifyAdmins();
         return EventResponse.from(saved);
     }
 
@@ -105,6 +109,7 @@ public class EventService {
         publisher.publishEvent(new EventChanged(event.getId()));
         publisher.publishEvent(
                 new RealtimeSyncRequested(access.activeUserIds(familyId), List.of("Events", "Family")));
+        adminSync.notifyAdmins();
     }
 
     /** A live event as other modules (reminders) need it; empty if deleted. */

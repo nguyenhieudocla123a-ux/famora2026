@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   content: { gap: spacing.md },
   warnCard: { padding: spacing.lg, gap: spacing.sm, borderWidth: 1 },
   warnHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
   bodyText: { lineHeight: 22 },
   formCard: { padding: spacing.lg, gap: spacing.md },
   confirmRow: { alignItems: 'flex-start' },

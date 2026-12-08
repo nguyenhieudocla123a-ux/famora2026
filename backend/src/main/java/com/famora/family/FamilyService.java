@@ -12,6 +12,7 @@ import com.famora.common.exception.BusinessException;
 import com.famora.common.exception.ErrorCode;
 import com.famora.family.dto.FamilyRequests;
 import com.famora.family.dto.FamilySummary;
+import com.famora.notification.realtime.AdminSyncNotifier;
 import com.famora.notification.realtime.RealtimeSyncRequested;
 
 /** Creating, reading, editing and dissolving families. Every method checks access first. */
@@ -22,14 +23,16 @@ public class FamilyService {
     private final FamilyMemberRepository members;
     private final FamilyAccessService access;
     private final ApplicationEventPublisher publisher;
+    private final AdminSyncNotifier adminSync;
     private final Clock clock;
 
     public FamilyService(FamilyRepository families, FamilyMemberRepository members, FamilyAccessService access,
-            ApplicationEventPublisher publisher, Clock clock) {
+            ApplicationEventPublisher publisher, AdminSyncNotifier adminSync, Clock clock) {
         this.families = families;
         this.members = members;
         this.access = access;
         this.publisher = publisher;
+        this.adminSync = adminSync;
         this.clock = clock;
     }
 
@@ -41,6 +44,7 @@ public class FamilyService {
                 userId));
         members.save(new FamilyMember(family.getId(), userId, FamilyRole.OWNER, blankToNull(req.nickname()),
                 Instant.now(clock)));
+        adminSync.notifyAdmins();
         return summary(family, FamilyRole.OWNER, 1);
     }
 
@@ -88,6 +92,7 @@ public class FamilyService {
         families.saveAndFlush(family);
         publisher.publishEvent(
                 new RealtimeSyncRequested(affectedUsers, List.of("Families", "Family", "Members", "Events")));
+        adminSync.notifyAdmins();
     }
 
     /** Idempotently adds a user as an active member of the family and returns their FamilyMember id. */
